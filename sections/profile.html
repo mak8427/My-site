@@ -1,23 +1,23 @@
 <section id="profile">
   <div class="scene" aria-hidden="true">
     <svg class="tracks" viewBox="0 0 1600 900" preserveAspectRatio="none">
-      <g transform="rotate(-17 800 440)">
-        <ellipse cx="800" cy="440" rx="846" ry="304"/>
-        <ellipse cx="800" cy="440" rx="885" ry="319" stroke-dasharray="3 7"/>
-        <circle cx="1584" cy="326" r="5" id="orbit-point"/>
-        <circle cx="136" cy="629" r="6"/>
+      <g transform="matrix(1 -.09 0 1 800 400)">
+        <ellipse id="landsat-orbit" rx="668" ry="283"/>
+        <ellipse rx="706" ry="298" stroke-dasharray="3 7"/>
+        <circle id="orbit-point" transform="translate(0 -283)" r="5"/>
       </g>
-      <g transform="rotate(19 800 440)">
-        <ellipse cx="800" cy="440" rx="1020" ry="316"/>
-        <circle cx="382" cy="152" r="4" id="crossing-point"/>
-        <circle cx="1482" cy="675" r="4"/>
+      <g transform="matrix(1 .08 0 1 800 400)">
+        <ellipse id="sentinel-orbit" rx="698" ry="301"/>
+        <circle id="crossing-point" transform="translate(0 301)" r="4"/>
       </g>
     </svg>
-    <canvas hidden></canvas>
     <div class="model globe"><img src="assets/orbit/globe.webp" alt=""></div>
-    <div class="model imager"><img src="assets/orbit/satellite.webp" alt=""></div>
-    <div class="model cubesat"><img src="assets/orbit/cube.webp" alt=""></div>
+    <div class="model landsat"><img src="assets/orbit/landsat.webp" alt=""></div>
+    <div class="model sentinel"><img src="assets/orbit/sentinel-2.webp" alt=""></div>
   </div>
+  <div class="mission landsat"><a href="https://science.nasa.gov/mission/landsat-8/">Landsat 8 <svg aria-hidden="true"><use href="#out"/></svg></a></div>
+  <div class="mission sentinel"><a href="https://sentiwiki.copernicus.eu/web/s2-mission">Sentinel-2 <svg aria-hidden="true"><use href="#out"/></svg></a></div>
+  <div class="mission aqua" hidden><a href="https://science.nasa.gov/mission/aqua/">Aqua <svg aria-hidden="true"><use href="#out"/></svg></a></div>
   <div class="intro">
     <div class="eyebrow" data-it="Dottorando · Università di Göttingen" data-de="Doktorand · Universität Göttingen">PhD Student · University of Göttingen</div>
     <h1>Davide Mattioli</h1>

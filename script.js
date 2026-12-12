@@ -6,9 +6,9 @@ const selector = document.querySelector("select");
 const pause = document.querySelector("#pause");
 const slider = document.querySelector(".compare input");
 const languages = {
-    en: ["Light theme", "Pause animation", "Compare natural color and infrared imagery"],
-    it: ["Tema chiaro", "Pausa animazione", "Confronta colori naturali e infrarosso"],
-    de: ["Helles Design", "Animation anhalten", "Echtfarben und Infrarot vergleichen"]
+    en: ["Light theme", "Pause animation", "Reveal original image"],
+    it: ["Tema chiaro", "Pausa animazione", "Mostra la foto originale"],
+    de: ["Helles Design", "Animation anhalten", "Originalbild einblenden"]
 };
 
 function preference(key, value) {
@@ -70,24 +70,66 @@ document.addEventListener("keydown", event => {
     }
 });
 const links = [...nav.querySelectorAll("a")];
+const targets = links.map(link => document.querySelector(link.hash));
+let currentLink;
 function trackSection() {
-    const current = links.findLast(link => document.querySelector(link.hash).getBoundingClientRect().top <= 150);
-    links.forEach(link => {
-        if (link === current) link.setAttribute("aria-current", "location");
-        else link.removeAttribute("aria-current");
-    });
+    const current = links[targets.findLastIndex(section => section.getBoundingClientRect().top <= 150)];
+    if (current === currentLink) return;
+    currentLink?.removeAttribute("aria-current");
+    current?.setAttribute("aria-current", "location");
+    currentLink = current;
 }
 document.addEventListener("scroll", trackSection, { passive: true });
 trackSection();
 
+const annotation = document.querySelector(".annotation");
+const enlarge = annotation.querySelector(".expand");
+const bands = annotation.querySelectorAll("[data-band]");
+for (const button of bands) {
+    button.addEventListener("click", () => {
+        annotation.querySelector(".infrared").hidden = button.dataset.band !== "cir";
+        bands.forEach(band => band.setAttribute("aria-pressed", String(band === button)));
+    });
+}
+
+function resizeAnnotation(expanded) {
+    annotation.classList.toggle("expanded", expanded);
+    enlarge.setAttribute("aria-expanded", String(expanded));
+    if (expanded) annotation.setAttribute("role", "dialog");
+    else annotation.removeAttribute("role");
+    document.querySelectorAll("header, footer, main > :not(#research), #research > :not(figure)").forEach(el => {
+        el.inert = expanded;
+    });
+    enlarge.focus({ preventScroll: true });
+}
+enlarge.addEventListener("click", () => resizeAnnotation(!annotation.classList.contains("expanded")));
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && annotation.classList.contains("expanded")) resizeAnnotation(false);
+});
+
+const comparison = slider.parentElement;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const hint = new IntersectionObserver(([entry]) => {
+    if (entry.intersectionRatio < .55) return;
+    hint.disconnect();
+    if (!motionPreference.matches) comparison.classList.add("hint");
+}, { threshold: .55 });
+hint.observe(comparison);
+function dismissHint() {
+    hint.disconnect();
+    comparison.classList.remove("hint");
+}
+slider.addEventListener("pointerdown", dismissHint);
+slider.addEventListener("focus", dismissHint);
 slider.addEventListener("input", () => {
-    slider.parentElement.style.setProperty("--cut", slider.value + "%");
+    dismissHint();
+    comparison.style.setProperty("--cut", slider.value + "%");
 });
 
 async function loadScene() {
-    if (location.protocol === "file:" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (location.protocol === "file:" || motionPreference.matches) return;
     const canvas = document.querySelector("canvas");
-    const context = canvas.getContext("webgl2", { alpha: true, antialias: true });
+    const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
         const { start } = await import("./assets/orbit/satellite.js");

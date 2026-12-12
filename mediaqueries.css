@@ -29,8 +29,8 @@
   }
   nav.open { display: grid; gap: 0; }
   nav a { padding-block: 11px; }
-  .imager { width: 26%; top: 17%; left: 84%; }
-  .cubesat { width: 19%; top: 63%; }
+  .landsat { width: 26%; top: 17%; left: 84%; }
+  .sentinel { width: 19%; top: 63%; }
   .globe { width: 106%; }
   .intro p { max-width: min(19em, 62%); }
   .split { gap: 4%; }
@@ -47,8 +47,8 @@
   .social { gap: 15px; }
   .scene-footer { bottom: auto; top: 2%; }
   .intro { top: 43%; }
-  .imager { top: 16%; width: 31%; left: 76%; }
-  .cubesat { width: 22%; top: 67%; left: 16%; }
+  .landsat { top: 16%; width: 31%; left: 76%; }
+  .sentinel { width: 22%; top: 67%; left: 16%; }
   h1 { font-size: 9vw; }
   .block { padding-block: 58px; }
   .paper { grid-template-columns: 1fr 24px; gap: 16px; padding-block: 26px; }
@@ -71,8 +71,8 @@
   .actions { margin-top: 25px; gap: 8px; }
   .actions .button { font-size: clamp(9px,2.5vw,11px); min-height: 45px; gap: 7px; padding-inline: 4vw; }
   .actions svg { width: 16px; }
-  .imager { top: 13%; left: 67%; width: min(48%, 200px); }
-  .cubesat { width: min(28%, 138px); top: 74%; left: 19%; }
+  .landsat { top: 13%; left: 67%; width: min(48%, 200px); }
+  .sentinel { width: min(28%, 138px); top: 74%; left: 19%; }
   .globe { width: 153%; top: 82%; }
   .scene-footer { left: 5%; right: 5%; }
   .project-grid a { grid-template-columns: 1fr; gap: 20px; }
@@ -94,7 +94,7 @@
   * { transition: none; }
 }
 @media print {
-  header, #pause, .scene, .social, .actions, footer { display: none; }
+  header, #pause, .scene, .mission, .social, .actions, footer { display: none; }
   #profile { height: auto; }
   .intro { position: static; transform: none; }
   .block { padding-block: 24px; }
@@ -106,13 +106,28 @@
   .project-grid a { min-width: 0; }
 }
 @media (min-width: 460px) and (max-width: 600px) and (max-height: 800px) {
-  .imager { width: 155px; top: 11%; }
+  .landsat { width: 155px; top: 11%; }
   h1 { font-size: 15vw; }
   .intro { top: 42%; }
-  .cubesat { top: 75%; width: 20%; }
+  .sentinel { top: 75%; width: 20%; }
   .globe { top: 84%; }
 }
 @media (min-aspect-ratio: 19/10) and (min-width: 1100px) {
-  .imager { width: min(21%, 42svh); }
-  .cubesat { width: min(16%, 31svh); }
+  .landsat { width: min(21%, 42svh); }
+  .sentinel { width: min(16%, 31svh); }
+}
+@media (max-width: 760px) {
+  #experience { grid-template-columns: 1fr; gap: 42px; }
+  .timeline-heading { position: static; }
+  .timeline li { padding-left: 22px; }
+  .figure-tools button { padding: 8px; font-size: 10px; }
+}
+@media (max-width: 760px) {
+  #contact > p { max-width: none; }
+  .landing { position: relative; width: min(64%, 280px); inset: auto; margin: 65px auto 16px; transform: none; }
+}
+@media (max-width: 760px) {
+  .mission { --dx: -55px; --dy: 30px; --leader: 63; --angle: 151deg; }
+  .mission.sentinel { --dy: 32px; --leader: 77; --angle: 25deg; }
+  .mission a { font-size: 9px; gap: 3px; padding: 4px; }
 }
