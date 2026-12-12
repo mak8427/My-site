@@ -4,7 +4,8 @@ The portfolio runs on a static host. Serve the repository from its root with
 `python3 -m http.server 8080` and open [localhost](http://localhost:8080).
 The index contains the complete English content. Scripted controls provide
 Italian and German translations, a theme switch, a comparison slider and
-interactive models. Direct file access, reduced motion and devices without
+interactive models. Dark mode is the default until a visitor saves a theme.
+Direct file access, reduced motion and devices without
 WebGL use still renders.
 
 ## Editing the portfolio
@@ -16,32 +17,74 @@ WebGL use still renders.
 - The [interactive scene source](tools/satellite.js) uses Three.js. Run
   `sh tools/build-satellite.sh` after edits. It builds with temporary npm
   dependencies and leaves the self-hosted module in `assets/orbit/`.
-- The Blender source files for [Landsat 8](tools/spacecraft/landsat.blend)
-  and [Aqua](tools/spacecraft/aqua.blend) contain the centered NASA meshes
-  before decimation. For web export, select the mesh, apply a Decimate
-  modifier in Collapse mode (ratio 0.22 for Landsat 8 and 0.33 for Aqua)
-  and export the selection as glTF Binary with default axes, without Draco
+- The Blender source for [Landsat 8](tools/spacecraft/landsat.blend)
+  contains the centered NASA mesh before decimation. For web export, select
+  the mesh, apply a Decimate modifier in Collapse mode (ratio 0.22) and
+  export the selection as glTF Binary with default axes, without Draco
   compression. Replace the corresponding GLB and transparent square WebP
   still in `assets/orbit/`. The stills use the scene’s initial rotations.
 - [Sentinel-2](tools/spacecraft/sentinel-2.blend) is an original, simplified
   model. From the repository root, `blender -b --factory-startup --python
   tools/spacecraft/sentinel.py` regenerates its editable Blender file and
   GLB, overwriting any manual changes.
-- Test the navigation, CV, language preferences, model dragging, pause and
-  image comparison. Check mobile layouts, both themes, and reduced motion.
-  The scene uses illustrative motion and does not display live telemetry.
-  The opening orbit takes 144 seconds. Scroll position drives the passes
-  between sections and the approach to the globe at Contact. Mission labels
-  track points on each spacecraft and link to Copernicus and NASA. Landsat 8
-  and Sentinel-2 appear in the opening. Aqua takes over the second orbit
-  during the passes between sections. Hovering over a label
-  or focusing it with the keyboard stops the automatic motion.
+- Regenerate both detailed spacecraft with
+  `blender -b --factory-startup --python tools/spacecraft/detail.py`.
+  It uses the Landsat Blender file and Sentinel Python source directly.
+- Run `blender -b --factory-startup --python tools/marks/render.py` to
+  regenerate the metallic WebP marks for the header and timeline.
+
+## Exploring the spacecraft
+
+The opening orbit takes 144 seconds. Scroll position drives a pass every
+two sections and the approach to Earth at Contact. A procedural Sun and
+corona rise behind the globe there. The spacecraft move at illustrative
+speeds and scales. This scene does not use live tracking data.
+
+Click a satellite or activate its name to zoom in at the current scroll
+position. [The inspector](tools/inspector.js) shares the orbit scene,
+camera and canvas. It loads a detailed GLB on first use and retains the
+lighter model if that request fails. The mission details link opens NASA
+or Copernicus. Those are also the fallback destinations of the labels.
+
+Drag or use arrow keys to rotate. Select a dot, its label or the detailed
+mesh to focus on a component. The component groups, highlights and solar
+cell patterns are illustrative. [The component data](tools/instruments.js)
+holds local anchor points, camera poses and multilingual explanations.
+Use All components to see the labels again. Back to orbit or Escape
+restores the original view and playback state.
+
+Test both spacecraft, navigation, CV, language preferences, dragging,
+pause and image comparison. Check mobile layouts, both themes, and
+reduced motion. When testing a build, confirm that the detail files load
+only after selection and the page still scrolls after leaving the view.
+
+## Local time and Earth
+
+The interactive globe uses the representative city of the browser's IANA
+time zone to frame the opening view. For an unknown zone, the UTC offset
+estimates longitude at the equator. No location permissions or external
+lookups are involved. The static fallback shows Europe in daylight.
+
+The shader estimates sunlight from UTC and the season once per minute.
+The textures are composites, and the cloud motion is illustrative. Dragging
+the globe moves the map and its day–night boundary together. To refresh
+the public-domain [IANA time zone data](https://www.iana.org/time-zones),
+run `python3 tools/build-zones.py` on Linux with tzdata installed, then
+rebuild the satellite module.
 
 ## Credits and data
 
+- The timeline marks use adapted symbols from the
+  [University of Göttingen](https://www.uni-goettingen.de/img/redesign/logo.svg),
+  [University of Turin](https://cdn.unito.it/unito-loghi/logo_sigillo.svg)
+  and [GWDG](https://gwdg.de/images/logos/gwdg_logo.min.svg).
+  The network motif for the Machine Learning Journal Club is an original
+  illustration. The header uses a custom orbital symbol.
+- The component descriptions use the
+  [USGS Landsat 8 specifications](https://www.usgs.gov/landsat-missions/landsat-8)
+  and the [Copernicus Sentinel-2 mission guide](https://sentiwiki.copernicus.eu/web/s2-mission).
 - Spacecraft geometry from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models),
-  [Landsat 8](https://science.nasa.gov/mission/landsat-8/) and
-  [Aqua (B)](https://science.nasa.gov/mission/aqua/). The models were
+  [Landsat 8](https://science.nasa.gov/mission/landsat-8/). The model was
   reoriented, normalized and simplified in Blender for the browser.
   Landsat’s materials were adjusted for contrast. The spacecraft and Earth
   are shown at illustrative scales.
@@ -54,6 +97,9 @@ WebGL use still renders.
 - The Earth uses NASA Earth Observatory’s [Blue Marble Next Generation,
   July 2004 with topography](https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-topography/july/world.topo.200407.3x5400x2700.jpg)
   (Reto Stöckli, NASA GSFC), a true-color MODIS composite resized for WebGL.
+  The city lights use a grayscale intensity map derived from NASA Earth
+  Observatory’s [Black Marble](https://blackmarble.gsfc.nasa.gov/) 2016
+  nighttime composite (NASA Earth Observatory, Joshua Stevens).
   The separately animated [Solar System Scope cloud texture](https://www.solarsystemscope.com/textures/)
   is resized and converted to grayscale under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   Lighting, atmospheric scattering and cloud movement are illustrative.

@@ -1,0 +1,360 @@
+import { Euler, Quaternion, Raycaster, Vector2, Vector3 } from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { missions } from "./instruments.js";
+
+// The NASA mesh has panel boundaries but no cell texture. Use the wing's
+// local axes for the illustrative cell pattern so it turns with the model.
+function panelSurface(shader) {
+    shader.vertexShader = "varying vec2 cells;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>",
+        `#include <begin_vertex>
+        mat2 axes = mat2(.9205, .3907, -.3907, .9205);
+        cells = (axes * position.xy - vec2(-.1739,-.0594)) / vec2(.5812,.1625);`
+    );
+    shader.fragmentShader = "varying vec2 cells;\n" + shader.fragmentShader.replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        vec2 cell = cells * vec2(48., 14.);
+        vec2 edge = abs(fract(cell - .5) - .5) / max(fwidth(cell), vec2(.001));
+        float wire = 1. - smoothstep(.05, .9, min(edge.x, edge.y));
+        float shade = fract(sin(dot(floor(cell), vec2(12.9898,78.233))) * 43758.54);
+        diffuseColor.rgb *= .53 + .46 * shade;
+        diffuseColor.rgb += vec3(.12,.19,.28) * wire;`
+    );
+}
+
+// A short sweep follows the selected geometry as the camera turns.
+// Use model coordinates so dragging never separates the effect from its part.
+function detailSurface(material, panel) {
+    const sweep = { value: -1 };
+    material.onBeforeCompile = shader => {
+        if (panel) panelSurface(shader);
+        shader.uniforms.sweep = sweep;
+        shader.vertexShader = "varying float scanPosition;\n" + shader.vertexShader.replace(
+            "#include <begin_vertex>",
+            `#include <begin_vertex>
+            scanPosition = position.x + .28 * position.y;`
+        );
+        shader.fragmentShader = "varying float scanPosition; uniform float sweep;\n" + shader.fragmentShader.replace(
+            "#include <opaque_fragment>",
+            `float beam = abs(scanPosition - sweep);
+            outgoingLight += vec3(.2,.68,1.) * (1. - smoothstep(.0,.038,beam));
+            #include <opaque_fragment>`
+        );
+    };
+    material.customProgramCacheKey = () => panel ? "panel-sweep" : "sweep";
+    return sweep;
+}
+
+export function createInspector({ links, scene, camera, models, sun, draw, onOpenChange }) {
+    const notes = document.querySelector("#inspector");
+    const find = selector => notes.querySelector(selector);
+    const stage = find(".viewer-stage");
+    const story = find(".viewer-info");
+    const pins = find(".pins");
+    const page = document.querySelectorAll("main, footer, .skip");
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+    const loader = new GLTFLoader();
+    const cached = new Map();
+    const ray = new Raycaster();
+    const focus = new Vector3();
+    const projected = new Vector3();
+    const orientation = new Quaternion();
+    const limit = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
+    const local = words => words[({ it: 1, de: 2 })[document.documentElement.lang] || 0];
+    let id, mission, detail, selected, animation, drag, bounds, closing, returnFocus;
+    let zoom, approach, phase, previous, ticket = 0;
+
+    // Project local anchors through exactly the same transform as the visible mesh.
+    // The labels fan out above and below the spacecraft, leaving the points clear.
+    function positionPins(craft) {
+        craft.updateMatrixWorld();
+        const { width, height, left, top } = bounds;
+        const pads = Array.from(pins.children, pin => pin.firstElementChild.offsetWidth / 2 + 2);
+        for (const pin of pins.children) {
+            const index = +pin.dataset.part;
+            projected.fromArray(mission.parts[index].point).applyMatrix4(craft.matrixWorld);
+            const x = projected.x - left, y = camera.top - projected.y - top;
+            const pad = pads[index - 1];
+            const side = id ? 1 : -1;
+            const dir = index === 3 ? -side : side;
+            const up = index === (id ? 1 : 2);
+            const mid = width / 2;
+            const anchor = x + dir * width * .16;
+            const dx = (up ? limit(anchor, pad, width - pad)
+                : dir > 0 ? limit(anchor, mid + pad + 3, width - pad)
+                    : limit(anchor, pad, mid - pad - 3)) - x;
+            const dy = (up ? .065 : .81) * height - y;
+            pin.style.transform = "translate(" + x + "px," + y + "px)";
+            pin.style.setProperty("--dx", dx + "px");
+            pin.style.setProperty("--dy", dy + "px");
+            pin.style.setProperty("--length", Math.hypot(dx, dy) + "px");
+            pin.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
+        }
+    }
+
+    // Called after the orbit poses have been calculated and before the single
+    // scene render. Interpolate from the actual click position, even mid-pass.
+    function frame() {
+        const [earth] = models;
+        const origin = models[id + 1], other = models[2 - id];
+        const craft = detail || origin;
+        const t = approach;
+        const { left, top, width, height } = bounds;
+        const size = Math.min(width * 1.03, height * 1.16) * zoom;
+        const scale = origin.scale.x * (1 - t) + size * t;
+        projected.copy(focus).applyQuaternion(orientation).multiplyScalar(scale);
+        const x = left + width / 2 - projected.x;
+        const y = camera.top - top - height * .47 - projected.y;
+        if (detail) origin.visible = false;
+        craft.position.set(origin.position.x * (1 - t) + x * t, origin.position.y * (1 - t) + y * t,
+            origin.position.z * (1 - t) + 2300 * t);
+        craft.scale.setScalar(scale);
+        craft.quaternion.slerpQuaternions(origin.quaternion, orientation, t);
+        other.scale.multiplyScalar(1 - t);
+        other.visible = t < 1;
+        if (earth.visible) {
+            const shift = (earth.position.y + earth.scale.x - camera.top * .09) * t;
+            earth.position.y -= shift;
+            sun.position.y -= shift;
+        }
+        if (detail) {
+            detail.traverse(mesh => {
+                if (!mesh.isMesh) return;
+                const active = mesh.userData.part === mission.parts[selected].key;
+                const old = mesh.userData.part === mission.parts[previous].key;
+                const fade = (previous && !old ? 1 - phase : 0) + (selected && !active ? phase : 0);
+                const light = (old ? 1 - phase : 0) + (active ? phase + Math.sin(phase * Math.PI) : 0);
+                mesh.material.color.copy(mesh.userData.base).multiplyScalar(1 - .78 * fade);
+                mesh.material.emissiveIntensity = .42 * light;
+                mesh.userData.sweep.value = active ? (phase - .5) * 1.17 : -1;
+            });
+        }
+        if (!pins.hidden) positionPins(craft);
+    }
+
+    function measure() {
+        bounds = stage.getBoundingClientRect();
+    }
+    new ResizeObserver(() => {
+        if (notes.hidden) return;
+        measure();
+        draw();
+    }).observe(stage);
+
+    function describe() {
+        const part = mission.parts[selected];
+        find("#craft-source").textContent = local(mission.source);
+        find("#craft-name").textContent = mission.name;
+        find("#part-name").textContent = selected ? local(part.name) : "";
+        find("#part-info").textContent = local(part.text);
+        find("#part-fact").textContent = part.fact ? local(part.fact) : "";
+        find(".part-nav").hidden = !selected;
+        find("#mission-link").hidden = !!selected;
+        const zoomLabels = [["Zoom out","Riduci","Verkleinern"],["Zoom in","Ingrandisci","Vergrößern"]];
+        notes.querySelectorAll("[data-zoom]").forEach((el, i) => el.setAttribute("aria-label", local(zoomLabels[i])));
+        for (const pin of pins.children) {
+            const item = mission.parts[pin.dataset.part];
+            pin.querySelector("span").textContent = local(item.short || item.name);
+            pin.setAttribute("aria-label", local(item.name));
+        }
+    }
+
+    function transition(index, leaving = false) {
+        if (closing && !leaving) return;
+        cancelAnimationFrame(animation);
+        previous = selected;
+        selected = index;
+        closing = leaving;
+        drag = null;
+        pins.hidden = true;
+        if (!leaving) {
+            describe();
+            story.scrollTop = 0;
+            story.classList.remove("reveal");
+            if (approach === 1) {
+                void story.offsetWidth;
+                story.classList.add("reveal");
+            }
+        }
+        const part = mission.parts[index];
+        const from = orientation.clone(), origin = focus.clone();
+        const target = new Quaternion().setFromEuler(new Euler(...part.pose, "ZYX"));
+        const center = part.point ? new Vector3(...(part.focus || part.point)) : new Vector3();
+        const start = performance.now(), oldZoom = zoom, distance = approach;
+        const duration = leaving ? 620 : distance === 1 ? 740 : 930;
+        function step(now) {
+            const t = reduce.matches ? 1 : limit((now - start) / duration);
+            phase = t * t * (3 - 2 * t);
+            approach = distance + ((leaving ? 0 : 1) - distance) * phase;
+            // Keep the user's final orientation as the camera pulls back.
+            if (!leaving) orientation.slerpQuaternions(from, target, phase);
+            focus.lerpVectors(origin, center, phase);
+            zoom = oldZoom + ((part.zoom || 1) - oldZoom) * phase;
+            if (distance < 1 || leaving) {
+                document.body.style.setProperty("--page-opacity", limit(1 - approach * 2.8));
+                notes.style.setProperty("--notes-opacity", limit((approach - .54) * 2.2));
+            }
+            if (leaving && t === 1) return finish();
+            if (t === 1 && !selected) pins.hidden = false;
+            draw();
+            if (t < 1) animation = requestAnimationFrame(step);
+        }
+        step(start);
+    }
+
+    function loadDetail(index) {
+        if (!cached.has(index)) {
+            const request = loader.loadAsync(missions[index].url).then(({ scene: model }) => {
+                for (const part of model.children) {
+                    part.traverse(mesh => {
+                        if (!mesh.isMesh) return;
+                        mesh.material = mesh.material.clone();
+                        const panel = !index && /solarpanel-(face|[1-7])$/.test(mesh.material.name);
+                        mesh.userData.sweep = detailSurface(mesh.material, panel);
+                        mesh.material.emissive.setHex(0x176087);
+                        mesh.userData.base = mesh.material.color.clone();
+                        mesh.userData.part = part.name;
+                    });
+                }
+                return model;
+            }).catch(() => {
+                cached.delete(index);
+                return null;
+            });
+            cached.set(index, request);
+        }
+        return cached.get(index);
+    }
+
+    async function open(index) {
+        if (!notes.hidden) return;
+        const version = ++ticket;
+        id = index;
+        returnFocus = links[index].matches(":focus-visible");
+        mission = missions[index];
+        closing = false;
+        selected = approach = 0;
+        zoom = 1;
+        focus.set(0, 0, 0);
+        orientation.copy(models[index + 1].quaternion);
+        find("#mission-link").href = links[index].href;
+        stage.setAttribute("aria-label", mission.name + " · 3D");
+        pins.replaceChildren();
+        mission.parts.forEach((part, i) => {
+            if (!i) return;
+            const pin = document.createElement("button");
+            pin.dataset.part = i;
+            pin.append(document.createElement("span"));
+            pin.addEventListener("click", () => {
+                stage.focus({ preventScroll: true });
+                transition(i);
+            });
+            pins.append(pin);
+        });
+        links[id].setAttribute("aria-expanded", "true");
+        onOpenChange(true);
+        notes.hidden = false;
+        document.body.classList.add("exploring");
+        page.forEach(el => el.inert = true);
+        measure();
+        stage.focus({ preventScroll: true });
+        transition(0);
+        // Keep the orbit mesh moving even on slow connections. Both versions
+        // use the same normalized coordinates, so the detail swap preserves pose.
+        const loaded = await loadDetail(index);
+        if (!loaded || version !== ticket || closing) return;
+        detail = loaded;
+        scene.add(detail);
+        draw();
+    }
+
+    function finish() {
+        ticket++;
+        cancelAnimationFrame(animation);
+        if (detail) scene.remove(detail);
+        detail = drag = null;
+        notes.hidden = true;
+        document.body.classList.remove("exploring");
+        document.body.style.removeProperty("--page-opacity");
+        page.forEach(el => el.inert = false);
+        links[id].setAttribute("aria-expanded", "false");
+        onOpenChange(false);
+        if (returnFocus && !links[id].parentElement.hidden) links[id].focus({ preventScroll: true });
+    }
+    function close(immediate = false) {
+        if (notes.hidden) return;
+        if (immediate) finish();
+        else if (!closing) transition(0, true);
+    }
+    function rotate(dx, dy) {
+        if (closing || approach < 1) return;
+        cancelAnimationFrame(animation);
+        phase = 1;
+        pins.hidden = !!selected;
+        const turn = new Quaternion().setFromEuler(new Euler(dy, dx, 0, "YXZ"));
+        orientation.premultiply(turn).normalize();
+        draw();
+    }
+    function changeZoom(factor) {
+        if (closing || approach < 1) return;
+        cancelAnimationFrame(animation);
+        phase = 1;
+        pins.hidden = !!selected;
+        zoom = limit(zoom * factor, .65, selected ? 3.4 : 1.45);
+        draw();
+    }
+    stage.addEventListener("pointerdown", event => {
+        if (closing || approach < 1 || event.button || !event.isPrimary || event.target.closest("button")) return;
+        stage.setPointerCapture(event.pointerId);
+        drag = { x: event.clientX, y: event.clientY, moved: false };
+    });
+    stage.addEventListener("pointermove", event => {
+        if (!drag || !stage.hasPointerCapture(event.pointerId)) return;
+        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+        if (!drag.moved && Math.hypot(dx,dy) < 4) return;
+        drag = { x: event.clientX, y: event.clientY, moved: true };
+        rotate(dx * .009, dy * .009);
+    });
+    stage.addEventListener("pointerup", event => {
+        const pick = drag && !drag.moved && event.isPrimary;
+        drag = null;
+        if (!pick || !detail) return;
+        ray.setFromCamera(new Vector2(2 * event.clientX / camera.right - 1, 1 - 2 * event.clientY / camera.top), camera);
+        const hit = ray.intersectObject(detail)[0];
+        const i = hit && mission.parts.findIndex(part => part.key === hit.object.userData.part);
+        if (i > 0) transition(i);
+    });
+    stage.addEventListener("pointercancel", () => drag = null);
+    stage.addEventListener("keydown", event => {
+        const axis = { ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[event.key];
+        if (!axis) return;
+        event.preventDefault();
+        rotate(axis[0] * .18, axis[1] * .18);
+    });
+    stage.addEventListener("wheel", event => {
+        if (event.ctrlKey) return;
+        event.preventDefault();
+        changeZoom(Math.exp(-event.deltaY * .001));
+    }, { passive: false });
+    find("[data-zoom=in]").onclick = () => changeZoom(1.2);
+    find("[data-zoom=out]").onclick = () => changeZoom(1/1.2);
+    find(".overview").onclick = () => {
+        stage.focus({ preventScroll: true });
+        transition(0);
+    };
+    find(".next").onclick = () => transition(selected % (mission.parts.length - 1) + 1);
+    find(".dismiss").onclick = () => close();
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !document.querySelector("nav.open")) close();
+    }, true);
+    document.querySelector("select").addEventListener("change", () => {
+        if (notes.hidden) return;
+        describe();
+        draw();
+    });
+    document.querySelector("header").addEventListener("click", event => {
+        if (event.target.closest("a")) close(true);
+    });
+    return { open, frame, close };
+}

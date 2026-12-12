@@ -99,7 +99,8 @@ for i in range(3):
     for z in (-.96,0,.96):
         tube((x+.91,0,z-.088),(x+.91,0,z+.088),.071,dark)
         box(x+.88,-.057,z,.168,.03,.072,silver)
-finish("Solar array", Matrix.Translation((0,-.55,.18)) @ Matrix.Rotation(.44,4,'X'))
+# Turn the array on its hinge to keep the cells in view from the imaging side.
+finish("Solar array", Matrix.Translation((0,-.55,.18)) @ Matrix.Rotation(1.34,4,'X'))
 
 # Bus and imaging instrument, with faceted thermal blankets and taped seams.
 box(.77,.37,0,1.75,3.37,1.76,bronze)
@@ -123,9 +124,22 @@ for y,depth in [(-.55,1.54),(1.14,1.8)]:
 box(.72,-.55,-1.035,1.42,1.3,.28,foil)
 box(.72,-.55,-1.20,1.22,1.16,.058,dark)
 tube((.7,-.55,-1.21),(.7,-.55,-1.29),.47,silver,24)
-tube((.7,-.55,-1.29),(.7,-.55,-1.30),.425,black,24)
+tube((.7,-.55,-1.29),(.7,-.55,-1.30),.425,black,32)
+# Concentric baffle and inset glass on the visible face of the imager.
+tube((.7,-.55,-1.30),(.7,-.55,-1.31),.345,bronze,32)
+tube((.7,-.55,-1.31),(.7,-.55,-1.32),.318,dark,32)
+tube((.7,-.55,-1.32),(.7,-.55,-1.33),.253,black,32)
+tube((.7,-.55,-1.33),(.7,-.55,-1.34),.191,indigo,32)
+for x in (.19,1.21):
+    for y in (-1.02,-.08):
+        tube((x,y,-1.23),(x,y,-1.26),.035,silver,8)
 tube((.82,1.15,-.93),(.82,1.15,-1.20),.67,dark,28)
 tube((.82,1.15,-1.20),(.82,1.15,-1.23),.69,silver,28)
+tube((.82,1.15,-1.23),(.82,1.15,-1.24),.605,white,28)
+for i in range(12):
+    x = .82 + .646*cos(tau*i/12)
+    y = 1.15 + .646*sin(tau*i/12)
+    tube((x,y,-1.23),(x,y,-1.25),.025,dark,8)
 tube((-.08,-.55,.18),(-.32,-.55,.18),.19,dark)
 finish("Instrument and platform")
 

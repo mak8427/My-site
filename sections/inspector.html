@@ -1,0 +1,27 @@
+<section id="inspector" hidden aria-labelledby="craft-name">
+  <div class="viewer-controls">
+    <button class="dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg><span data-it="Torna in orbita" data-de="Zurück zur Umlaufbahn">Back to orbit</span></button>
+    <div>
+      <button data-zoom="out" aria-label="Zoom out">−</button>
+      <button data-zoom="in" aria-label="Zoom in">+</button>
+    </div>
+  </div>
+  <div class="viewer-stage" tabindex="0" role="group" aria-describedby="gesture">
+    <div class="pins"></div>
+    <span id="gesture" data-it="Trascina o usa le frecce per ruotare" data-de="Ziehen oder mit Pfeiltasten drehen">Drag or use arrow keys to rotate</span>
+  </div>
+  <div class="viewer-info">
+    <div id="craft-source" class="eyebrow"></div>
+    <h2 id="craft-name"></h2>
+    <div aria-live="polite">
+      <h3 id="part-name"></h3>
+      <p id="part-info"></p>
+      <p id="part-fact"></p>
+    </div>
+    <div class="part-nav">
+      <button class="overview" data-it="Tutti i componenti" data-de="Alle Bauteile">All components</button>
+      <button class="next"><span data-it="Avanti" data-de="Weiter">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>
+    </div>
+    <a class="text-link" id="mission-link"><span data-it="Dettagli della missione" data-de="Missionsdetails">Mission details</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+  </div>
+</section>

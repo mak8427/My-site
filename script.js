@@ -46,9 +46,10 @@ selector.addEventListener("change", () => {
 
 function setLight(light) {
     root.classList.toggle("light", light);
+    document.querySelector('meta[name="theme-color"]').content = light ? "#f6f5ef" : "#101117";
     theme.setAttribute("aria-pressed", String(light));
 }
-setLight(preference("theme") !== "dark");
+setLight(preference("theme") === "light");
 theme.addEventListener("click", () => {
     setLight(!root.classList.contains("light"));
     preference("theme", root.classList.contains("light") ? "light" : "dark");
@@ -128,7 +129,7 @@ slider.addEventListener("input", () => {
 
 async function loadScene() {
     if (location.protocol === "file:" || motionPreference.matches) return;
-    const canvas = document.querySelector("canvas");
+    const canvas = document.querySelector("#orbit-view");
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
