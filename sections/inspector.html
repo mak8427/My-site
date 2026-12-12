@@ -2,12 +2,22 @@
   <div class="viewer-controls">
     <button class="dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg><span data-it="Torna in orbita" data-de="Zurück zur Umlaufbahn">Back to orbit</span></button>
     <div>
+      <button id="effect-playback" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop" d="M9 5v14m6-14v14"/><path class="play" d="M7 4v16l12-8Z"/></svg>
+      </button>
       <button data-zoom="out" aria-label="Zoom out">−</button>
       <button data-zoom="in" aria-label="Zoom in">+</button>
     </div>
   </div>
   <div class="viewer-stage" tabindex="0" role="group" aria-describedby="gesture">
     <div class="pins"></div>
+    <div class="scan" hidden>
+      <label for="wavelength" class="response"></label>
+      <button data-it="Scansione" data-de="Durchlauf">Auto scan</button>
+      <div class="prism" aria-hidden="true"></div>
+      <input id="wavelength" type="range" step="1" dir="rtl">
+      <div class="ticks" aria-hidden="true"></div>
+    </div>
     <span id="gesture" data-it="Trascina o usa le frecce per ruotare" data-de="Ziehen oder mit Pfeiltasten drehen">Drag or use arrow keys to rotate</span>
   </div>
   <div class="viewer-info">
@@ -15,6 +25,44 @@
     <h2 id="craft-name"></h2>
     <div aria-live="polite">
       <h3 id="part-name"></h3>
+    </div>
+    <div class="experiment" hidden>
+      <div class="sim-metric"><span class="sim-first"></span><strong class="sim-a"></strong></div>
+      <div class="sim-metric"><span class="sim-second"></span><strong class="sim-b"></strong></div>
+      <div class="sim-track"><div class="sim-fill"></div></div>
+      <span class="sim-time"></span>
+      <button data-it="Riavvia" data-de="Neustart">Restart</button>
+      <label for="sim-input"></label><span class="sim-level"></span>
+      <input id="sim-input" type="range">
+      <p class="sim-note"></p>
+    </div>
+    <div class="flight-board" hidden>
+      <div class="thrusters" role="group" aria-labelledby="thrust-guide">
+        <button data-thrust="w" aria-label="W ↑">W</button>
+        <button data-thrust="a" aria-label="A ←">A</button>
+        <button data-thrust="s" aria-label="S ↓">S</button>
+        <button data-thrust="d" aria-label="D →">D</button>
+      </div>
+      <div class="reserve">
+        <label for="propellant" data-it="Riserva simulata" data-de="Simulierter Vorrat">Simulated fuel</label>
+        <output for="propellant" aria-live="off">100%</output>
+        <meter id="propellant" min="0" max="100" value="100" low="20" optimum="100"></meter>
+        <button class="reset-flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span data-it="Ripristina" data-de="Zurücksetzen">Reset</span></button>
+      </div>
+      <p id="thrust-guide" data-it="Tieni premuto WASD per muoverti. Rilascia per proseguire per inerzia." data-de="WASD zum Steuern gedrückt halten. Loslassen zum Weitergleiten.">Hold WASD to thrust. Release to coast.</p>
+    </div>
+    <div class="spectrum" hidden>
+      <div class="regions">
+        <button data-region="visible" data-it="Visibile" data-de="Sichtbar">Visible</button>
+        <button data-region="infrared" data-it="Infrarosso" data-de="Infrarot">Infrared</button>
+        <button data-region="thermal" data-it="Termico" data-de="Thermisch">Thermal</button>
+      </div>
+      <select class="band-picker" aria-label="Spectral band / Banda spettrale / Spektralband"></select>
+      <div class="band-value"></div>
+      <div class="band-note"></div>
+      <p class="scan-help" data-it="Trascina sullo spettro per cambiare lunghezza d’onda. Trascina in verticale per inclinarlo." data-de="Horizontal ziehen, um die Wellenlänge zu wählen. Vertikal ziehen, um das Spektrum zu kippen.">Drag across the spectrum to sample light. Drag up or down to tilt it.</p>
+    </div>
+    <div>
       <p id="part-info"></p>
       <p id="part-fact"></p>
     </div>

@@ -724,3 +724,496 @@ body.exploring { overflow: hidden; }
 }
 .pins span { animation: label-in .22s .25s backwards; }
 @keyframes label-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Each spectral control addresses one ray in the instrument view. */
+#effect-playback:not([hidden]) {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid var(--line);
+  margin-right: 8px;
+}
+.spectrum { margin: 14px 0 18px; }
+.regions { display: flex; margin-bottom: 12px; }
+.regions button {
+  flex: 1;
+  padding: 8px 0;
+  font: 500 11px var(--mono);
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--line);
+}
+.regions button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.band-picker {
+  appearance: auto;
+  width: 100%;
+  border: 1px solid var(--line);
+  padding: 10px 8px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 15px;
+}
+.scan-help { font-size: 13px; margin-top: 6px; color: var(--accent); }
+.band-value { margin: 12px 0 3px; white-space: pre-line; font: 500 14px/1.5 var(--mono); }
+.band-note { color: var(--body); font-size: 12px; }
+.viewer-info:has(.spectrum:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
+.viewer-info:has(.spectrum:not([hidden])) #part-info { font-size: 15px; }
+
+.flight-board:not([hidden]) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 12px clamp(12px, 1.5vw, 26px);
+  margin: 18px 0;
+}
+.thrusters {
+  display: grid;
+  grid-template-columns: repeat(3, clamp(37px, 3.2vw, 52px));
+  gap: 5px;
+}
+.thrusters button {
+  aspect-ratio: 1;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-bottom-width: 3px;
+  border-radius: 2px;
+  font: 500 16px var(--mono);
+  user-select: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+}
+.thrusters [data-thrust=w] { grid-column: 2; }
+.thrusters [data-thrust=a] { grid-column: 1; }
+.thrusters button:hover { border-color: var(--accent); }
+.thrusters button.firing {
+  transform: translateY(2px);
+  color: var(--bg);
+  background: var(--accent);
+  box-shadow: 0 0 22px #51b8ff55;
+}
+.reserve {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px;
+  font: 500 11px/1.35 var(--mono);
+  text-transform: uppercase;
+}
+.reserve meter {
+  grid-column: 1 / -1;
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 0;
+}
+.reserve meter::-webkit-meter-bar {
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 18%, transparent) 0 1px, transparent 1px 10%);
+  border: 0;
+  border-radius: 0;
+  height: 100%;
+}
+.reserve meter::-webkit-meter-optimum-value {
+  background: linear-gradient(90deg, #2ca9a0, #55e2d8);
+  border-radius: 0;
+}
+.reserve meter::-webkit-meter-suboptimum-value {
+  background: #ff9c52;
+  border-radius: 0;
+}
+.reserve meter::-moz-meter-bar {
+  background: linear-gradient(90deg, #2ca9a0, #55e2d8);
+  border-radius: 0;
+}
+.reset-flight {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  grid-column: 1 / -1;
+  min-height: 36px;
+  text-transform: inherit;
+  color: var(--accent);
+}
+.reset-flight svg { width: 15px; }
+#thrust-guide { grid-column: 1 / -1; font-size: 13px; color: var(--accent); }
+.viewer-stage:has(.scan:not([hidden])) #gesture { display: none; }
+.scan:not([hidden]) {
+  position: absolute;
+  inset: auto 5% 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  font: 500 11px/1.3 var(--mono);
+  cursor: default;
+  pointer-events: none;
+  height: 46%;
+  grid-template-rows: 32px 1fr 28px 20px;
+  font-size: clamp(11px, .95vw, 15px);
+}
+.scan button { color: var(--accent); pointer-events: auto; min-height: 34px; text-transform: uppercase; }
+.prism { grid-column: 1 / -1; height: 100%; pointer-events: auto; touch-action: none; cursor: grab; }
+.prism:active { cursor: grabbing; }
+
+/* Precision graduated ruler sliders matching the architectural hairline aesthetic. */
+.scan input, .experiment input {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 28px;
+  background-color: transparent;
+  background-repeat: no-repeat;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.scan input:focus-visible, .experiment input:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+.scan input {
+  --bar-accent: var(--light, var(--accent));
+  grid-area: 3 / 1 / 4 / -1;
+  width: calc(100% - 8px);
+  margin: 0 4px;
+  pointer-events: auto;
+  background-image:
+    linear-gradient(90deg, transparent calc(var(--u, .5) * 100% - 14%), var(--bar-accent) calc(var(--u, .5) * 100%), transparent calc(var(--u, .5) * 100% + 14%)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 55%, transparent), color-mix(in srgb, var(--ink) 55%, transparent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 16%, transparent), color-mix(in srgb, var(--ink) 16%, transparent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 62%, transparent), color-mix(in srgb, var(--ink) 62%, transparent)),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 62%, transparent) 0 1px, transparent 1px 40px),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 26%, transparent) 0 1px, transparent 1px 8px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--surface) 45%, transparent), color-mix(in srgb, var(--surface) 88%, transparent));
+  background-size:
+    calc(100% - 10px) 2px,
+    calc(100% - 10px) 1px,
+    calc(100% - 10px) 1px,
+    1px 12px,
+    calc(100% - 10px) 12px,
+    calc(100% - 10px) 6px,
+    calc(100% - 10px) 18px;
+  background-position:
+    5px calc(100% - 4px),
+    5px calc(100% - 4px),
+    5px 5px,
+    calc(100% - 6px) calc(100% - 5px),
+    5px calc(100% - 5px),
+    5px calc(100% - 5px),
+    5px 5px;
+}
+.experiment input {
+  --bar-accent: var(--accent);
+  width: 100%;
+  margin: 6px 0 4px;
+  background-image:
+    linear-gradient(90deg, var(--bar-accent), var(--bar-accent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 52%, transparent), color-mix(in srgb, var(--ink) 52%, transparent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 18%, transparent), color-mix(in srgb, var(--ink) 18%, transparent)),
+    linear-gradient(90deg, color-mix(in srgb, var(--ink) 72%, transparent), color-mix(in srgb, var(--ink) 72%, transparent)),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 72%, transparent) 0 1px, transparent 1px 25%),
+    repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 36%, transparent) 0 1px, transparent 1px 5%),
+    linear-gradient(90deg, color-mix(in srgb, var(--bar-accent) 22%, transparent), color-mix(in srgb, var(--bar-accent) 8%, transparent)),
+    linear-gradient(to bottom, color-mix(in srgb, var(--surface) 45%, transparent), color-mix(in srgb, var(--surface) 88%, transparent));
+  background-size:
+    calc(5px + (100% - 10px) * var(--u, 1)) 2px,
+    100% 1px,
+    100% 1px,
+    1px 12px,
+    100% 12px,
+    100% 6px,
+    calc(5px + (100% - 10px) * var(--u, 1)) 18px,
+    100% 18px;
+  background-position:
+    0 calc(100% - 4px),
+    0 calc(100% - 4px),
+    0 5px,
+    right calc(100% - 5px),
+    0 calc(100% - 5px),
+    0 calc(100% - 5px),
+    0 5px,
+    0 5px;
+}
+.scan input::-webkit-slider-runnable-track, .experiment input::-webkit-slider-runnable-track {
+  height: 28px;
+  background: transparent;
+}
+.scan input::-moz-range-track, .experiment input::-moz-range-track {
+  height: 28px;
+  background: transparent;
+  border: 0;
+}
+.scan input::-webkit-slider-thumb, .experiment input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 10px;
+  height: 28px;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--bar-accent), var(--bar-accent)) center top / 10px 3px no-repeat,
+    linear-gradient(var(--bar-accent), var(--bar-accent)) center bottom / 10px 3px no-repeat,
+    linear-gradient(90deg, transparent 3px, var(--bg) 3px 4px, var(--ink) 4px 6px, var(--bg) 6px 7px, transparent 7px),
+    linear-gradient(90deg, transparent 2px, color-mix(in srgb, var(--bar-accent) 55%, transparent) 2px 8px, transparent 8px);
+  filter: drop-shadow(0 0 5px var(--bar-accent));
+  transition: filter .15s;
+}
+.scan input::-moz-range-thumb, .experiment input::-moz-range-thumb {
+  width: 10px;
+  height: 28px;
+  border: 0;
+  border-radius: 0;
+  background:
+    linear-gradient(var(--bar-accent), var(--bar-accent)) center top / 10px 3px no-repeat,
+    linear-gradient(var(--bar-accent), var(--bar-accent)) center bottom / 10px 3px no-repeat,
+    linear-gradient(90deg, transparent 3px, var(--bg) 3px 4px, var(--ink) 4px 6px, var(--bg) 6px 7px, transparent 7px),
+    linear-gradient(90deg, transparent 2px, color-mix(in srgb, var(--bar-accent) 55%, transparent) 2px 8px, transparent 8px);
+  filter: drop-shadow(0 0 5px var(--bar-accent));
+}
+.scan input:hover::-webkit-slider-thumb, .experiment input:hover::-webkit-slider-thumb,
+.scan input:active::-webkit-slider-thumb, .experiment input:active::-webkit-slider-thumb {
+  filter: drop-shadow(0 0 9px var(--bar-accent));
+}
+.ticks { grid-area: 4 / 1 / 5 / -1; position: relative; margin: 0 9px; height: 100%; }
+.ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+  color: color-mix(in srgb, var(--ink) 72%, transparent);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.ticks span::before { content: ""; display: block; width: 1px; height: 5px; background: color-mix(in srgb, var(--ink) 55%, transparent); margin: 0 auto 3px; }
+.response { color: var(--ink); font-variant-numeric: tabular-nums; }
+.experiment:not([hidden]) {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  font: 500 11px/1.45 var(--mono);
+  text-transform: uppercase;
+  margin: 18px 0;
+  color: var(--body);
+}
+.sim-metric strong {
+  display: block;
+  font: 630 clamp(20px, 1.8vw, 30px) Archivo, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-transform: none;
+  color: var(--ink);
+  margin: 4px 0 12px;
+}
+.sim-track, .sim-note, .experiment input { grid-column: 1 / -1; }
+.sim-track {
+  position: relative;
+  height: 8px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+.sim-track::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 18%, transparent) 0 1px, transparent 1px 10%);
+  pointer-events: none;
+}
+.sim-fill {
+  position: relative;
+  transform-origin: left center;
+  height: 100%;
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+[data-lesson=array] .sim-track {
+  border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  padding: 2px;
+  height: 18px;
+  width: calc(100% - 6px);
+  border-radius: 0;
+}
+[data-lesson=array] .sim-track::before { display: none; }
+[data-lesson=array] .sim-track::after {
+  content: "";
+  position: absolute;
+  width: 3px;
+  height: 8px;
+  top: 4px;
+  right: -5px;
+  background: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+[data-lesson=array] .sim-fill {
+  background: repeating-linear-gradient(90deg, #49d9aa 0 12px, transparent 12px 14px);
+  box-shadow: none;
+  filter: drop-shadow(0 0 4px #49d9aa55);
+}
+.experiment button, .sim-level { text-align: right; color: var(--accent); text-transform: uppercase; font-variant-numeric: tabular-nums; }
+.experiment button { min-height: 36px; }
+.sim-note { font: 400 13px/1.45 Inter, sans-serif; text-transform: none; margin-top: 6px; }
+.viewer-info:has(.experiment:not([hidden]), .flight-board:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
+.viewer-info:has(.experiment:not([hidden])) #part-info { font-size: 15px; }
+
+/* Precision right-edge scroll ruler inspired by technical drafting scales. */
+@media (min-width: 761px) {
+  html { scrollbar-width: none; }
+  html::-webkit-scrollbar { display: none; }
+}
+#scroll-ruler {
+  position: fixed;
+  top: var(--header);
+  right: 0;
+  bottom: 76px;
+  width: 38px;
+  z-index: 4;
+  cursor: crosshair;
+  overflow: visible;
+  user-select: none;
+  touch-action: none;
+  transition: opacity .25s;
+}
+#scroll-ruler:focus-visible {
+  outline: 1px solid var(--accent);
+  outline-offset: -2px;
+}
+body.exploring #scroll-ruler,
+body:has(.annotation.expanded) #scroll-ruler {
+  opacity: 0;
+  pointer-events: none;
+}
+.ruler-blur {
+  position: absolute;
+  inset: 0 0 0 -16px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 56%, transparent);
+  mask-image: linear-gradient(to left, #000 38%, #000000b3 56%, #0000004d 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to left, #000 38%, #000000b3 56%, #0000004d 78%, transparent 100%);
+  pointer-events: none;
+}
+.ruler-track {
+  position: absolute;
+  inset: 20px 0 18px;
+  pointer-events: none;
+}
+.ruler-scale, .ruler-sections {
+  position: absolute;
+  inset: 0;
+}
+.ruler-tick {
+  position: absolute;
+  right: 0;
+  width: 9px;
+  height: 1px;
+  background: var(--ink);
+  opacity: .3;
+  transform-origin: right center;
+  transition: opacity .2s, transform .2s;
+}
+.ruler-tick.major {
+  width: 17px;
+  opacity: .74;
+}
+.ruler-tick.major::before {
+  content: attr(data-value);
+  position: absolute;
+  right: 20px;
+  top: 0;
+  transform: translateY(-50%);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: .06em;
+  color: var(--ink);
+  opacity: .68;
+  font-variant-numeric: tabular-nums;
+}
+#scroll-ruler:hover .ruler-tick,
+#scroll-ruler.scrubbing .ruler-tick {
+  opacity: .44;
+}
+#scroll-ruler:hover .ruler-tick.major,
+#scroll-ruler.scrubbing .ruler-tick.major {
+  opacity: .92;
+}
+.ruler-mark {
+  position: absolute;
+  right: 0;
+  width: 21px;
+  height: 1px;
+  background: var(--accent);
+  opacity: .55;
+  transition: width .2s, opacity .2s, box-shadow .2s;
+}
+.ruler-mark::before {
+  content: "";
+  position: absolute;
+  right: 23px;
+  top: -1.5px;
+  width: 4px;
+  height: 4px;
+  background: var(--accent);
+  opacity: .45;
+  transition: opacity .2s, transform .2s;
+}
+.ruler-mark.active {
+  width: 25px;
+  opacity: 1;
+  box-shadow: 0 0 8px var(--accent);
+}
+.ruler-mark.active::before {
+  opacity: 1;
+  transform: scale(1.2);
+}
+.ruler-cursor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  z-index: 2;
+}
+.ruler-needle {
+  position: absolute;
+  right: 0;
+  top: -1px;
+  width: 38px;
+  height: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent), 0 0 2px var(--ink);
+  transition: width .18s, box-shadow .18s;
+}
+#scroll-ruler:hover .ruler-needle,
+#scroll-ruler.scrubbing .ruler-needle {
+  width: 46px;
+  box-shadow: 0 0 14px var(--accent), 0 0 3px var(--ink);
+}
+.ruler-readout {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  padding: 2px 3px;
+  background: color-mix(in srgb, var(--bg) 86%, transparent);
+  font: 500 9.5px/1 var(--mono);
+  letter-spacing: .06em;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.ruler-label {
+  position: absolute;
+  right: 52px;
+  top: 0;
+  transform: translate(4px, -50%);
+  padding: 3px 6px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  border: 1px solid var(--line);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity .18s, transform .18s;
+}
+#scroll-ruler:hover .ruler-label,
+#scroll-ruler.scrubbing .ruler-label,
+#scroll-ruler:focus-visible .ruler-label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}

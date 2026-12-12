@@ -1,5 +1,9 @@
 import { Euler, Quaternion, Raycaster, Vector2, Vector3 } from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { demonstration } from "./demonstrations.js";
+import { flightControls } from "./flight-controls.js";
+import { createEffect } from "./component-effects.js";
+import { bandSelector } from "./bands.js";
 import { missions } from "./instruments.js";
 
 // The NASA mesh has panel boundaries but no cell texture. Use the wing's
@@ -52,7 +56,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const stage = find(".viewer-stage");
     const story = find(".viewer-info");
     const pins = find(".pins");
-    const page = document.querySelectorAll("main, footer, .skip");
+    const page = document.querySelectorAll("main, footer, .skip, #scroll-ruler");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const loader = new GLTFLoader();
     const cached = new Map();
@@ -64,6 +68,59 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const local = words => words[({ it: 1, de: 2 })[document.documentElement.lang] || 0];
     let id, mission, detail, selected, animation, drag, bounds, closing, returnFocus;
     let zoom, approach, phase, previous, ticket = 0;
+    let scanSpace = 0;
+    const departure = new Vector2();
+
+    const demo = demonstration(find(".experiment"),local,draw);
+    const play = find("#effect-playback");
+    const bands = bandSelector(scene, find(".spectrum"), find(".scan"), local,
+        (...values) => effect?.setBand(...values), draw);
+    let effect, effectFrame, lastEffect, elapsed, paused;
+
+    const flight = flightControls(find(".flight-board"), () => {
+        if (paused) {
+            paused = false;
+            playLabel();
+            startEffect();
+        }
+    });
+
+    function stopEffect() {
+        flight.show(false);
+        cancelAnimationFrame(effectFrame);
+        effect?.dispose();
+        effect = null;
+    }
+    function playLabel() {
+        play.setAttribute("aria-label", local(paused
+            ? ["Play demonstration", "Riproduci animazione", "Animation abspielen"]
+            : ["Pause demonstration", "Pausa animazione", "Animation pausieren"]));
+        play.setAttribute("aria-pressed", String(paused));
+    }
+    function tickEffect(now) {
+        if (!effect || paused || closing) return;
+        effectFrame = requestAnimationFrame(tickEffect);
+        if (now - lastEffect < 30) return;
+        const dt = Math.min(.1, (now - lastEffect) / 1000);
+        elapsed += dt;
+        flight.tick(dt);
+        demo.tick(dt);
+        lastEffect = now;
+        bands.update(dt);
+        draw();
+    }
+    function startEffect() {
+        cancelAnimationFrame(effectFrame);
+        if (!effect || paused || phase < 1) return;
+        lastEffect = performance.now();
+        effectFrame = requestAnimationFrame(tickEffect);
+    }
+    play.onclick = () => {
+        flight.clear();
+        paused = !paused;
+        playLabel();
+        startEffect();
+    };
 
     // Project local anchors through exactly the same transform as the visible mesh.
     // The labels fan out above and below the spacecraft, leaving the points clear.
@@ -76,15 +133,11 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             projected.fromArray(mission.parts[index].point).applyMatrix4(craft.matrixWorld);
             const x = projected.x - left, y = camera.top - projected.y - top;
             const pad = pads[index - 1];
-            const side = id ? 1 : -1;
-            const dir = index === 3 ? -side : side;
-            const up = index === (id ? 1 : 2);
-            const mid = width / 2;
-            const anchor = x + dir * width * .16;
-            const dx = (up ? limit(anchor, pad, width - pad)
-                : dir > 0 ? limit(anchor, mid + pad + 3, width - pad)
-                    : limit(anchor, pad, mid - pad - 3)) - x;
-            const dy = (up ? .065 : .81) * height - y;
+            const slots = id ? [1,2,0,4,3] : [0,1,2,3,4];
+            const slot = slots[index - 1];
+            const anchor = width * [.09,.5,.91,.16,.84][slot];
+            const dx = limit(anchor, pad, width - pad) - x;
+            const dy = (slot < 3 ? .07 : .84) * height - y;
             pin.style.transform = "translate(" + x + "px," + y + "px)";
             pin.style.setProperty("--dx", dx + "px");
             pin.style.setProperty("--dy", dy + "px");
@@ -101,11 +154,13 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         const craft = detail || origin;
         const t = approach;
         const { left, top, width, height } = bounds;
-        const size = Math.min(width * 1.03, height * 1.16) * zoom;
+        const scanning = mission.parts[selected].key === "payload";
+        const available = height * (1 - scanSpace * .46);
+        const size = Math.min(width * 1.03, available * 1.16) * zoom;
         const scale = origin.scale.x * (1 - t) + size * t;
         projected.copy(focus).applyQuaternion(orientation).multiplyScalar(scale);
-        const x = left + width / 2 - projected.x;
-        const y = camera.top - top - height * .47 - projected.y;
+        const x = left + width / 2 - projected.x + (flight.position.x + departure.x * (1-phase)) * width;
+        const y = camera.top - top - available * .47 - projected.y + (flight.position.y + departure.y * (1-phase)) * height;
         if (detail) origin.visible = false;
         craft.position.set(origin.position.x * (1 - t) + x * t, origin.position.y * (1 - t) + y * t,
             origin.position.z * (1 - t) + 2300 * t);
@@ -118,10 +173,21 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             earth.position.y -= shift;
             sun.position.y -= shift;
         }
+        effect?.render(craft, elapsed, phase > .72, flight, demo);
+        bands.render(bounds,camera.top,scanning && phase > .6,phase,elapsed);
         if (detail) {
             detail.traverse(mesh => {
                 if (!mesh.isMesh) return;
-                const active = mesh.userData.part === mission.parts[selected].key;
+                const key = mission.parts[selected].key;
+                const cutaway = key === "tank";
+                const transparent = cutaway || mesh.userData.transparent;
+                if (mesh.material.transparent !== transparent) {
+                    mesh.material.transparent = transparent;
+                    mesh.material.needsUpdate = true;
+                }
+                mesh.material.depthWrite = !cutaway && mesh.userData.depthWrite;
+                mesh.material.opacity = cutaway ? 1 - (mesh.userData.part === "bus" ? .92 : .80) * phase : mesh.userData.opacity;
+                const active = mesh.userData.part === key;
                 const old = mesh.userData.part === mission.parts[previous].key;
                 const fade = (previous && !old ? 1 - phase : 0) + (selected && !active ? phase : 0);
                 const light = (old ? 1 - phase : 0) + (active ? phase + Math.sin(phase * Math.PI) : 0);
@@ -144,6 +210,10 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
 
     function describe() {
         const part = mission.parts[selected];
+        play.hidden = !selected;
+        playLabel();
+        bands.show(id, part.key === "payload");
+        demo.show(id,part.key);
         find("#craft-source").textContent = local(mission.source);
         find("#craft-name").textContent = mission.name;
         find("#part-name").textContent = selected ? local(part.name) : "";
@@ -163,11 +233,21 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     function transition(index, leaving = false) {
         if (closing && !leaving) return;
         cancelAnimationFrame(animation);
+        departure.copy(flight.position);
+        const initialSpace = scanSpace;
+        stopEffect();
         previous = selected;
         selected = index;
         closing = leaving;
         drag = null;
         pins.hidden = true;
+        elapsed = paused ? 1.07 : 0;
+        phase = 0;
+        if (selected) {
+            const key = mission.parts[index].key;
+            effect = createEffect(scene, id, key);
+            flight.show(key === "tank");
+        }
         if (!leaving) {
             describe();
             story.scrollTop = 0;
@@ -186,6 +266,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         function step(now) {
             const t = reduce.matches ? 1 : limit((now - start) / duration);
             phase = t * t * (3 - 2 * t);
+            scanSpace = initialSpace + ((part.key === "payload" ? 1 : 0) - initialSpace) * phase;
             approach = distance + ((leaving ? 0 : 1) - distance) * phase;
             // Keep the user's final orientation as the camera pulls back.
             if (!leaving) orientation.slerpQuaternions(from, target, phase);
@@ -199,6 +280,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             if (t === 1 && !selected) pins.hidden = false;
             draw();
             if (t < 1) animation = requestAnimationFrame(step);
+            else startEffect();
         }
         step(start);
     }
@@ -214,6 +296,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                         mesh.userData.sweep = detailSurface(mesh.material, panel);
                         mesh.material.emissive.setHex(0x176087);
                         mesh.userData.base = mesh.material.color.clone();
+                        const { transparent, opacity, depthWrite } = mesh.material;
+                        Object.assign(mesh.userData, { transparent, opacity, depthWrite });
                         mesh.userData.part = part.name;
                     });
                 }
@@ -233,8 +317,9 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         id = index;
         returnFocus = links[index].matches(":focus-visible");
         mission = missions[index];
+        paused = document.querySelector("#pause").getAttribute("aria-pressed") === "true";
         closing = false;
-        selected = approach = 0;
+        selected = approach = scanSpace = 0;
         zoom = 1;
         focus.set(0, 0, 0);
         orientation.copy(models[index + 1].quaternion);
@@ -271,6 +356,9 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
 
     function finish() {
         ticket++;
+        bands.show(id,false);
+        demo.show(id,null);
+        stopEffect();
         cancelAnimationFrame(animation);
         if (detail) scene.remove(detail);
         detail = drag = null;
@@ -290,7 +378,11 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     function rotate(dx, dy) {
         if (closing || approach < 1) return;
         cancelAnimationFrame(animation);
-        phase = 1;
+        if (phase < 1) {
+            scanSpace = mission.parts[selected].key === "payload" ? 1 : 0;
+            phase = 1;
+            startEffect();
+        }
         pins.hidden = !!selected;
         const turn = new Quaternion().setFromEuler(new Euler(dy, dx, 0, "YXZ"));
         orientation.premultiply(turn).normalize();
@@ -299,13 +391,17 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     function changeZoom(factor) {
         if (closing || approach < 1) return;
         cancelAnimationFrame(animation);
-        phase = 1;
+        if (phase < 1) {
+            scanSpace = mission.parts[selected].key === "payload" ? 1 : 0;
+            phase = 1;
+            startEffect();
+        }
         pins.hidden = !!selected;
         zoom = limit(zoom * factor, .65, selected ? 3.4 : 1.45);
         draw();
     }
     stage.addEventListener("pointerdown", event => {
-        if (closing || approach < 1 || event.button || !event.isPrimary || event.target.closest("button")) return;
+        if (closing || approach < 1 || event.button || !event.isPrimary || event.target.closest("button, .scan")) return;
         stage.setPointerCapture(event.pointerId);
         drag = { x: event.clientX, y: event.clientY, moved: false };
     });
@@ -327,6 +423,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     });
     stage.addEventListener("pointercancel", () => drag = null);
     stage.addEventListener("keydown", event => {
+        if (event.target.closest(".scan")) return;
         const axis = { ArrowRight:[1,0], ArrowLeft:[-1,0], ArrowUp:[0,-1], ArrowDown:[0,1] }[event.key];
         if (!axis) return;
         event.preventDefault();

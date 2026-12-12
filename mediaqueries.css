@@ -1,5 +1,10 @@
 @media (max-width: 1150px) {
   .wrap:not(.bar) { width: 89%; }
+  #scroll-ruler { width: 32px; }
+  .ruler-tick.major { width: 13px; }
+  .ruler-tick.major::before { right: 16px; font-size: 8px; }
+  .ruler-needle { width: 30px; }
+  .ruler-label { display: none; }
   nav { gap: 22px; }
   .controls button { width: 52px; }
   .contact-link { padding-inline: 20px; }
@@ -40,6 +45,7 @@
   .paper { grid-template-columns: 20% 1fr 22px; gap: 3%; }
 }
 @media (max-width: 760px) {
+  #scroll-ruler { display: none; }
   .brand { font-size: 19px; gap: 6px; }
   .brand img { width: 34px; height: 34px; }
   .globe { width: 125%; top: 78%; }
@@ -95,7 +101,7 @@
   .timeline li:hover .timeline-mark { transform: none; }
 }
 @media print {
-  header, #pause, .scene, .mission, .social, .actions, footer { display: none; }
+  header, #pause, #scroll-ruler, .scene, .mission, .social, .actions, footer { display: none; }
   #profile { height: auto; }
   .intro { position: static; transform: none; }
   .block { padding-block: 24px; }
@@ -124,7 +130,6 @@
   .timeline-column, .timeline { display: block; grid-row: auto; }
   .timeline { --mark: 48px; }
   .timeline li { padding-left: 60px; }
-  .timeline li { padding-left: 22px; }
   .figure-tools button { padding: 8px; font-size: 10px; }
 }
 @media (max-width: 760px) {
@@ -167,4 +172,36 @@
 }
 @media (max-width: 760px), (max-height: 640px) {
   #part-fact:not(:empty) { font-size: 13px; margin-top: 12px; padding-left: 10px; }
+}
+@media (max-width: 760px), (max-height: 690px) {
+  .spectrum { margin: 8px 0 12px; }
+  .band-value { font-size: 12px; margin-top: 8px; }
+  .band-note { font-size: 11px; }
+  .regions button { font-size: 10px; }
+  .viewer-info:has(.spectrum:not([hidden])) #part-info { font-size: 14px; }
+  .viewer-info:has(.spectrum:not([hidden])) #part-fact { display: none; }
+}
+@media (max-width: 400px) {
+  #effect-playback:not([hidden]), .viewer-controls [data-zoom] { width: 35px; height: 36px; }
+  .dismiss { gap: 5px; letter-spacing: 0; }
+}
+@media (max-width: 960px) {
+  .reserve { font-size: 10px; }
+  .flight-board:not([hidden]) { margin: 8px 0 12px; gap: 8px 12px; }
+}
+@media (max-width: 760px), (max-height: 650px) {
+  .scan:not([hidden]) { font-size: 10px; }
+}
+@media (max-width: 760px), (max-height: 690px) {
+  .experiment:not([hidden]) { margin: 6px 0 12px; }
+  .sim-metric strong { margin: 2px 0 6px; }
+  .sim-note { font-size: 12px; }
+}
+@media (max-width: 930px) {
+  .ticks span { font-size: 9px; }
+  .ticks span:nth-child(3), .ticks span:nth-child(6) { display: none; }
+  .scan button { letter-spacing: 0; }
+}
+@media (max-width: 380px) {
+  .scan:not([hidden]) { font-size: 9px; }
 }

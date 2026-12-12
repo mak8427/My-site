@@ -56,6 +56,18 @@
 <!-- inspector -->
   <main id="main-content">
 <!-- sections -->
+    <div id="scroll-ruler" role="scrollbar" tabindex="0" aria-controls="main-content" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page position">
+      <div class="ruler-blur" aria-hidden="true"></div>
+      <div class="ruler-track" aria-hidden="true">
+        <div class="ruler-scale"></div>
+        <div class="ruler-sections"></div>
+        <div class="ruler-cursor">
+          <span class="ruler-needle"></span>
+          <span class="ruler-readout">000%</span>
+          <span class="ruler-label"></span>
+        </div>
+      </div>
+    </div>
   </main>
   <footer class="wrap">
     <span>© 2026 Davide Mattioli</span>
