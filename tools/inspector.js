@@ -64,6 +64,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const focus = new Vector3();
     const projected = new Vector3();
     const orientation = new Quaternion();
+    const attitude = new Quaternion();
+    const attitudeEuler = new Euler();
     const limit = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
     const local = words => words[({ it: 1, de: 2 })[document.documentElement.lang] || 0];
     let id, mission, detail, selected, animation, drag, bounds, closing, returnFocus;
@@ -166,6 +168,11 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             origin.position.z * (1 - t) + 2300 * t);
         craft.scale.setScalar(scale);
         craft.quaternion.slerpQuaternions(origin.quaternion, orientation, t);
+        if (mission.parts[selected].key === "bus" && demo.angle) {
+            attitudeEuler.set(demo.angle * .28 * phase, demo.angle * .35 * phase, demo.angle * phase, "YXZ");
+            attitude.setFromEuler(attitudeEuler);
+            craft.quaternion.premultiply(attitude);
+        }
         other.scale.multiplyScalar(1 - t);
         other.visible = t < 1;
         if (earth.visible) {

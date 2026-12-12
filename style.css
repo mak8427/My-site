@@ -735,23 +735,36 @@ body.exploring { overflow: hidden; }
   margin-right: 8px;
 }
 .spectrum { margin: 14px 0 18px; }
-.regions { display: flex; margin-bottom: 12px; }
-.regions button {
-  flex: 1;
-  padding: 8px 0;
-  font: 500 11px var(--mono);
-  text-transform: uppercase;
-  border-bottom: 1px solid var(--line);
-}
-.regions button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
-.band-picker {
-  appearance: auto;
-  width: 100%;
+.band-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
   border: 1px solid var(--line);
-  padding: 10px 8px;
-  color: var(--ink);
   background: var(--surface);
-  font-size: 15px;
+}
+.band-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 500 14px/1.2 Archivo, sans-serif;
+  color: var(--ink);
+}
+.band-badge::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  background: var(--band-color, var(--accent));
+  box-shadow: 0 0 8px var(--band-color, var(--accent));
+  flex: none;
+}
+.band-region {
+  font: 500 10px/1 var(--mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--accent);
+  white-space: nowrap;
 }
 .scan-help { font-size: 13px; margin-top: 6px; color: var(--accent); }
 .band-value { margin: 12px 0 3px; white-space: pre-line; font: 500 14px/1.5 var(--mono); }
@@ -856,6 +869,19 @@ body.exploring { overflow: hidden; }
 .scan button { color: var(--accent); pointer-events: auto; min-height: 34px; text-transform: uppercase; }
 .prism { grid-column: 1 / -1; height: 100%; pointer-events: auto; touch-action: none; cursor: grab; }
 .prism:active { cursor: grabbing; }
+.edge-cue {
+  position: absolute;
+  bottom: 24px;
+  font: 600 17px/1 var(--mono);
+  color: var(--accent);
+  opacity: .72;
+  pointer-events: none;
+  transition: opacity .2s, transform .2s;
+  text-shadow: 0 0 8px var(--bg);
+}
+.edge-left { left: -6px; }
+.edge-right { right: -6px; }
+.edge-cue.active { opacity: 1; transform: scale(1.25); text-shadow: 0 0 10px var(--accent); }
 
 /* Precision graduated ruler sliders matching the architectural hairline aesthetic. */
 .scan input, .experiment input {
@@ -1023,27 +1049,44 @@ body.exploring { overflow: hidden; }
   background: var(--accent);
   box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 45%, transparent);
 }
+.battery-cells { display: none; }
 [data-lesson=array] .sim-track {
   border: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
   padding: 2px;
-  height: 18px;
+  height: 20px;
   width: calc(100% - 6px);
   border-radius: 0;
+  --charge-color: #ff4b4b;
 }
-[data-lesson=array] .sim-track::before { display: none; }
+[data-lesson=array] .sim-track::before,
+[data-lesson=array] .sim-fill { display: none; }
+[data-lesson=array] .battery-cells {
+  display: grid;
+  grid-template-columns: repeat(20, 1fr);
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+}
+[data-lesson=array] .battery-cell {
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  transition: background-color .18s;
+}
+[data-lesson=array] .battery-cell.on {
+  background: var(--charge-color);
+  box-shadow: 0 0 6px color-mix(in srgb, var(--charge-color) 65%, transparent);
+}
 [data-lesson=array] .sim-track::after {
   content: "";
   position: absolute;
   width: 3px;
   height: 8px;
-  top: 4px;
+  top: 5px;
   right: -5px;
   background: color-mix(in srgb, var(--ink) 45%, transparent);
+  transition: background-color .2s;
 }
-[data-lesson=array] .sim-fill {
-  background: repeating-linear-gradient(90deg, #49d9aa 0 12px, transparent 12px 14px);
-  box-shadow: none;
-  filter: drop-shadow(0 0 4px #49d9aa55);
+[data-lesson=array] .sim-track.full::after {
+  background: var(--charge-color);
 }
 .experiment button, .sim-level { text-align: right; color: var(--accent); text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .experiment button { min-height: 36px; }
@@ -1051,17 +1094,75 @@ body.exploring { overflow: hidden; }
 .viewer-info:has(.experiment:not([hidden]), .flight-board:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
 .viewer-info:has(.experiment:not([hidden])) #part-info { font-size: 15px; }
 
-/* Precision right-edge scroll ruler inspired by technical drafting scales. */
+/* ArtCraft-inspired moving vernier ruler & curved section-title conveyor. */
 @media (min-width: 761px) {
   html { scrollbar-width: none; }
   html::-webkit-scrollbar { display: none; }
 }
+#title-rail {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+  transition: opacity .25s;
+}
+body.exploring #title-rail,
+body:has(.annotation.expanded) #title-rail,
+body.exploring #scroll-ruler,
+body:has(.annotation.expanded) #scroll-ruler {
+  opacity: 0;
+  pointer-events: none;
+}
+.rail-vignette {
+  position: absolute;
+  right: 0;
+  width: 340px;
+  pointer-events: none;
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+}
+.rail-vignette-top {
+  top: var(--header);
+  width: 225px;
+  height: 112px;
+  mask-image: radial-gradient(100% 100% at 100% 0%, #000 32%, #000000b8 54%, #00000040 76%, transparent 96%);
+  -webkit-mask-image: radial-gradient(100% 100% at 100% 0%, #000 32%, #000000b8 54%, #00000040 76%, transparent 96%);
+}
+.rail-vignette-bottom {
+  bottom: 68px;
+  width: 245px;
+  height: 165px;
+  mask-image: radial-gradient(100% 100% at 100% 100%, #000 32%, #000000b8 54%, #00000040 76%, transparent 96%);
+  -webkit-mask-image: radial-gradient(100% 100% at 100% 100%, #000 32%, #000000b8 54%, #00000040 76%, transparent 96%);
+}
+.rail-letters {
+  position: absolute;
+  inset: 0;
+}
+.rail-char {
+  position: absolute;
+  top: 0;
+  left: 0;
+  font: 700 24px/1 Archivo, sans-serif;
+  letter-spacing: .04em;
+  white-space: pre;
+  will-change: transform, opacity;
+  text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg);
+}
+.rail-probe {
+  position: fixed;
+  visibility: hidden;
+  pointer-events: none;
+}
+
 #scroll-ruler {
   position: fixed;
   top: var(--header);
   right: 0;
   bottom: 76px;
-  width: 38px;
+  width: 40px;
   z-index: 4;
   cursor: crosshair;
   overflow: visible;
@@ -1072,11 +1173,6 @@ body.exploring { overflow: hidden; }
 #scroll-ruler:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -2px;
-}
-body.exploring #scroll-ruler,
-body:has(.annotation.expanded) #scroll-ruler {
-  opacity: 0;
-  pointer-events: none;
 }
 .ruler-blur {
   position: absolute;
@@ -1090,46 +1186,65 @@ body:has(.annotation.expanded) #scroll-ruler {
 }
 .ruler-track {
   position: absolute;
-  inset: 20px 0 18px;
+  inset: 14px 0 14px;
+  overflow: hidden;
   pointer-events: none;
 }
-.ruler-scale, .ruler-sections {
+.ruler-scale {
+  position: absolute;
+  inset: 0 0 auto;
+  will-change: transform;
+}
+.ruler-sections {
   position: absolute;
   inset: 0;
 }
 .ruler-tick {
   position: absolute;
+  left: 0;
   right: 0;
+  height: 0;
+}
+.ruler-tick-bar {
+  position: absolute;
+  right: 0;
+  top: 0;
   width: 9px;
   height: 1px;
   background: var(--ink);
   opacity: .3;
   transform-origin: right center;
-  transition: opacity .2s, transform .2s;
+  transition: opacity .15s;
 }
-.ruler-tick.major {
+.ruler-tick.major .ruler-tick-bar {
   width: 17px;
   opacity: .74;
 }
-.ruler-tick.major::before {
-  content: attr(data-value);
+.ruler-tick-num {
   position: absolute;
-  right: 20px;
+  right: 21px;
   top: 0;
   transform: translateY(-50%);
-  font: 500 9px/1 var(--mono);
+  font: 500 8.5px/1 var(--mono);
   letter-spacing: .06em;
   color: var(--ink);
-  opacity: .68;
+  opacity: .56;
   font-variant-numeric: tabular-nums;
 }
-#scroll-ruler:hover .ruler-tick,
-#scroll-ruler.scrubbing .ruler-tick {
-  opacity: .44;
+.ruler-bracket {
+  position: absolute;
+  left: 2px;
+  right: 0;
+  top: 0;
+  opacity: 0;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  border-block: 1px solid color-mix(in srgb, var(--ink) 45%, transparent);
+  transition: opacity .2s;
+  will-change: transform;
 }
-#scroll-ruler:hover .ruler-tick.major,
-#scroll-ruler.scrubbing .ruler-tick.major {
-  opacity: .92;
+#scroll-ruler:hover .ruler-bracket,
+#scroll-ruler.scrubbing .ruler-bracket {
+  opacity: 1;
 }
 .ruler-mark {
   position: absolute;
@@ -1167,6 +1282,7 @@ body:has(.annotation.expanded) #scroll-ruler {
   top: 0;
   height: 0;
   z-index: 2;
+  will-change: transform;
 }
 .ruler-needle {
   position: absolute;
@@ -1180,40 +1296,34 @@ body:has(.annotation.expanded) #scroll-ruler {
 }
 #scroll-ruler:hover .ruler-needle,
 #scroll-ruler.scrubbing .ruler-needle {
-  width: 46px;
+  width: 44px;
   box-shadow: 0 0 14px var(--accent), 0 0 3px var(--ink);
 }
 .ruler-readout {
   position: absolute;
-  right: 4px;
+  right: 3px;
   top: 4px;
+  display: inline-flex;
+  align-items: center;
   padding: 2px 3px;
-  background: color-mix(in srgb, var(--bg) 86%, transparent);
-  font: 500 9.5px/1 var(--mono);
-  letter-spacing: .06em;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  font: 500 9px/1 var(--mono);
+  letter-spacing: .04em;
   color: var(--accent);
   font-variant-numeric: tabular-nums;
 }
-.ruler-label {
-  position: absolute;
-  right: 52px;
-  top: 0;
-  transform: translate(4px, -50%);
-  padding: 3px 6px;
-  background: color-mix(in srgb, var(--bg) 88%, transparent);
-  border: 1px solid var(--line);
-  font: 500 9px/1 var(--mono);
-  letter-spacing: .08em;
-  text-transform: uppercase;
-  color: var(--ink);
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity .18s, transform .18s;
+.ruler-digits {
+  display: inline-flex;
+  height: 1em;
+  overflow: hidden;
+  line-height: 1;
 }
-#scroll-ruler:hover .ruler-label,
-#scroll-ruler.scrubbing .ruler-label,
-#scroll-ruler:focus-visible .ruler-label {
-  opacity: 1;
-  transform: translate(0, -50%);
+.ruler-digit-col {
+  display: flex;
+  flex-direction: column;
+  transition: transform .18s cubic-bezier(.22, 1, .36, 1);
+}
+.ruler-digit-col span {
+  height: 1em;
+  line-height: 1;
 }

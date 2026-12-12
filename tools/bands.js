@@ -40,33 +40,88 @@ export const spectra = [
     label: "B" + number, color: types[type][0], name: types[type].slice(1), wavelength, resolution
 })));
 
-const regions = [
-    { min:380, max:740, ticks:[740,625,590,565,520,500,435,380] },
-    { min:680, max:2400, ticks:[2400,2000,1600,1200,900,680] },
-    { min:10000, max:13000, ticks:[13000,12500,12000,11500,11000,10500,10000] }
+// Single continuous piecewise-linear spectral coordinate s in [0, 1] per spacecraft.
+// Initial viewport shows the entire rich visible rainbow; pushing past either extreme
+// smoothly pans into Red Edge, NIR, SWIR, and (for Landsat 8) Thermal IR.
+const ribbons = [
+    {
+        span: .42,
+        thermalBreak: .80,
+        segments: [
+            [0.00, 0.42, 380, 740],
+            [0.42, 0.58, 740, 1000],
+            [0.58, 0.80, 1000, 2450],
+            [0.80, 1.00, 10000, 12900]
+        ],
+        ticks: [380, 440, 500, 560, 620, 680, 740, 860, 980, 1380, 1650, 2200, 10500, 11500, 12500]
+    },
+    {
+        span: .48,
+        thermalBreak: -1,
+        segments: [
+            [0.00, 0.48, 380, 740],
+            [0.48, 0.72, 740, 1020],
+            [0.72, 1.00, 1020, 2450]
+        ],
+        ticks: [380, 440, 500, 560, 620, 680, 740, 800, 865, 945, 1375, 1615, 2200]
+    }
 ];
 
+function createMapper(ribbon) {
+    const { segments } = ribbon;
+    function sToNm(s) {
+        const c = Math.max(0, Math.min(1, s));
+        for (const [s0, s1, nm0, nm1] of segments) {
+            if (c <= s1 + 1e-6) return nm0 + ((c - s0) / (s1 - s0)) * (nm1 - nm0);
+        }
+        return segments.at(-1)[3];
+    }
+    function nmToS(nm) {
+        for (let i = 0; i < segments.length; i++) {
+            const [s0, s1, nm0, nm1] = segments[i];
+            if (nm <= nm1 || i === segments.length - 1) {
+                const t = Math.max(0, Math.min(1, (nm - nm0) / (nm1 - nm0)));
+                return s0 + t * (s1 - s0);
+            }
+            // Jump gap between SWIR (2450) and Thermal (10000) cleanly at the thermal break.
+            const next = segments[i + 1];
+            if (nm > nm1 && nm < next[2]) return nm < (nm1 + next[2]) / 2 ? s1 : next[0];
+        }
+        return 0;
+    }
+    return { sToNm, nmToS };
+}
+
 export function bandSelector(scene, container, scan, local, change, draw) {
-    const list = container.querySelector(".band-picker");
+    const bandBadge = container.querySelector(".band-badge");
+    const regionTag = container.querySelector(".band-region");
     const result = container.querySelector(".band-value");
     const note = container.querySelector(".band-note");
-    const tabs = [...container.querySelectorAll("[data-region]")];
     const control = scan.querySelector("input");
     const readout = scan.querySelector(".response");
     const ticks = scan.querySelector(".ticks");
     const dragArea = scan.querySelector(".prism");
+    const edgeLeft = scan.querySelector(".edge-left");
+    const edgeRight = scan.querySelector(".edge-right");
     const plot = responsePlot(scene);
-    let active = -1, id, region, manual, locked, phase, drag;
+
+    let active = -1, id = 0, manual = false, drag = null, phase = 0;
+    let viewStart = 0, viewSpan = .42, cursorU = .65, panVelocity = 0, mapper = createMapper(ribbons[0]);
+    let sliderActive = false;
+
     const peak = index => {
-        const {start,step,samples} = curves[id][index];
-        return start+step*samples.indexOf(Math.max(...samples));
+        const { start, step, samples } = curves[id][index];
+        return start + step * samples.indexOf(Math.max(...samples));
     };
+
     function nearest(nm) {
-        // Prefer narrow colour channels unless the visitor selects PAN.
-        let best, score = -Infinity;
-        curves[id].forEach((curve,i) => {
-            if ((!id && i === 7) || (region === 2) !== (!id && i >= 9)) return;
-            const candidate = sensitivity(curve,nm) - Math.abs(peak(i)-nm)*.00001;
+        // Prefer narrow colour channels over broad PAN unless no other band responds.
+        let best = 0, score = -Infinity;
+        curves[id].forEach((curve, i) => {
+            if (!id && i === 7) return;
+            const s = sensitivity(curve, nm);
+            const dist = Math.abs(peak(i) - nm) / Math.max(400, nm);
+            const candidate = s - dist * .04;
             if (candidate > score) {
                 best = i;
                 score = candidate;
@@ -74,122 +129,181 @@ export function bandSelector(scene, container, scan, local, change, draw) {
         });
         return best;
     }
-    function select(index) {
-        active = index;
-        list.value = index;
+
+    function regionName(nm) {
+        if (nm <= 740) return local(["Visible", "Visibile", "Sichtbar"]);
+        if (nm <= 1050) return local(["Near infrared", "Vicino infrarosso", "Nahes Infrarot"]);
+        if (nm <= 3000) return local(["Shortwave IR", "Infrarosso SWIR", "Kurzwelliges IR"]);
+        return local(["Thermal IR", "Infrarosso termico", "Thermisches IR"]);
+    }
+
+    function renderTicks() {
+        const ribbon = ribbons[id];
+        ticks.replaceChildren();
+        const sEnd = viewStart + viewSpan;
+        let lastPct = -15;
+        for (const nm of ribbon.ticks) {
+            const s = mapper.nmToS(nm);
+            if (s < viewStart - .002 || s > sEnd + .002) continue;
+            const pct = ((s - viewStart) / viewSpan) * 100;
+            if (pct - lastPct < 7.5 && nm !== ribbon.ticks.at(-1)) continue;
+            lastPct = pct;
+            const label = document.createElement("span");
+            label.style.left = pct.toFixed(2) + "%";
+            label.textContent = nm >= 10000 ? (nm / 1000).toFixed(1) + "µ" : String(nm);
+            ticks.append(label);
+        }
+    }
+
+    function updateEdges() {
+        const maxStart = 1 - viewSpan;
+        const hasLeft = viewStart > .003;
+        const hasRight = viewStart < maxStart - .003;
+        if (edgeLeft) {
+            edgeLeft.hidden = !hasLeft;
+            edgeLeft.classList.toggle("active", panVelocity < -.01);
+        }
+        if (edgeRight) {
+            edgeRight.hidden = !hasRight;
+            edgeRight.classList.toggle("active", panVelocity > .01);
+        }
+    }
+
+    function updateReadout(nm, response, color) {
         const band = spectra[id][active];
-        const sensor = id ? "S2A · MSI" : index < 9 ? "OLI" : "TIRS";
+        const sensor = id ? "S2A · MSI" : active < 9 ? "OLI" : "TIRS";
         const wavelength = typeof band.wavelength === "number"
             ? band.wavelength.toLocaleString(document.documentElement.lang, { useGrouping: false })
             : band.wavelength;
+        if (bandBadge) {
+            bandBadge.textContent = band.label + " · " + local(band.name);
+            bandBadge.style.setProperty("--band-color", band.color);
+        }
+        if (regionTag) regionTag.textContent = regionName(nm);
         result.textContent = sensor + "  /  " + wavelength + " nm  /  " + band.resolution + " m";
-        const { min,max } = regions[region];
-        plot.build(curves[id][index],region,min,max);
-    }
-    function sample(nm) {
-        const {min,max} = regions[region];
-        const index = locked ? active : nearest(nm);
-        if (index !== active) select(index);
-        const response = sensitivity(curves[id][active],nm);
+        note.textContent = nm > 740
+            ? local([
+                "Infrared in false colour · push past either edge to pan through all bands",
+                "Infrarosso in falsi colori · spingi ai bordi per scorrere tutte le bande",
+                "Infrarot in Falschfarben · an die Ränder ziehen, um weitere Bänder zu zeigen"
+            ])
+            : local([
+                "Visible spectrum · push right past 740 nm to reveal infrared bands",
+                "Spettro visibile · spingi oltre 740 nm per rivelare le bande infrarosse",
+                "Sichtbares Spektrum · über 740 nm hinausziehen, um Infrarotbänder zu zeigen"
+            ]);
         const label = local(["Response", "Risposta", "Empfindlichkeit"]);
-        const text = nm + " nm  ·  " + spectra[id][active].label + "  " + label + " " + Math.round(response*100) + "%";
-        const u = (max - nm) / (max - min);
-        control.value = nm;
+        const text = Math.round(nm) + " nm  ·  " + band.label + "  " + label + " " + Math.round(response * 100) + "%";
+        control.value = Math.round(cursorU * 1000);
         control.setAttribute("aria-valuetext", text);
-        control.style.setProperty("--u", u.toFixed(4));
+        control.style.setProperty("--u", cursorU.toFixed(4));
         readout.textContent = text;
-        plot.sample(u, response);
-        const color = wavelengthColor(nm,region);
         scan.style.setProperty("--light", "#" + color.getHexString());
-        change(active,nm,response,color);
     }
-    function zone(index) {
-        region = index;
-        active = -1;
-        const range = regions[index];
-        control.min = range.min;
-        control.max = range.max;
-        tabs.forEach((tab,i) => {
-            tab.hidden = i === 2 && !!id;
-            tab.setAttribute("aria-pressed", i === index);
-        });
-        note.textContent = region
-            ? local(["Infrared in false colour · white line shows relative sensitivity", "Infrarosso in falsi colori · la linea bianca indica la sensibilità relativa", "Infrarot in Falschfarben · weiße Linie zeigt relative Empfindlichkeit"])
-            : local(["Visible spectrum · white line shows relative sensitivity", "Spettro visibile · la linea bianca indica la sensibilità relativa", "Sichtbares Spektrum · weiße Linie zeigt relative Empfindlichkeit"]);
-        ticks.replaceChildren();
-        range.ticks.forEach(nm => {
-            const label = document.createElement("span");
-            label.style.left = 100*(range.max-nm)/(range.max-range.min) + "%";
-            label.textContent = nm;
-            ticks.append(label);
-        });
+
+    function apply(rebuildPlot = true) {
+        const s = Math.max(0, Math.min(1, viewStart + cursorU * viewSpan));
+        const nm = mapper.sToNm(s);
+        active = nearest(nm);
+        const response = sensitivity(curves[id][active], nm);
+        const color = wavelengthColor(nm);
+        if (rebuildPlot) plot.updateWindow(curves[id], active, viewStart, viewSpan, mapper.sToNm, mapper.nmToS);
+        plot.sample(cursorU, response);
+        renderTicks();
+        updateEdges();
+        updateReadout(nm, response, color);
+        change(active, nm, response, color);
     }
-    function sweep() {
-        const {min,max} = regions[region];
-        const x = 1 - Math.abs(1 - phase % 2);
-        sample(Math.round(max - x*(max-min)));
+
+    function panBy(delta) {
+        const maxStart = 1 - viewSpan;
+        const next = Math.max(0, Math.min(maxStart, viewStart + delta));
+        if (Math.abs(next - viewStart) < 1e-6) return false;
+        viewStart = next;
+        return true;
     }
+
+    function computeEdgePan(u, overshoot = 0) {
+        const maxStart = 1 - viewSpan;
+        if ((u > .86 || overshoot > 0) && viewStart < maxStart) {
+            const strength = Math.max(0, (u - .86) / .14) + Math.min(1.4, Math.max(0, overshoot));
+            return .34 * strength;
+        }
+        if ((u < .14 || overshoot < 0) && viewStart > 0) {
+            const strength = Math.max(0, (.14 - u) / .14) + Math.min(1.4, Math.max(0, -overshoot));
+            return -.34 * strength;
+        }
+        return 0;
+    }
+
     function show(mission, visible) {
         container.hidden = scan.hidden = !visible;
         if (!visible) {
             active = -1;
             drag = null;
+            sliderActive = false;
+            panVelocity = 0;
             plot.hide();
             return;
         }
+        const missionChanged = id !== mission || active < 0;
         id = mission;
-        list.replaceChildren();
-        spectra[id].forEach((band, index) => {
-            const option = document.createElement("option");
-            option.value = index;
-            option.textContent = band.label + " · " + local(band.name);
-            list.append(option);
-        });
-        if (active < 0) {
-            manual = locked = false;
-            phase = .21;
-            zone(0);
-            sweep();
-        } else {
-            const previous = active, nm = Number(control.value);
-            zone(region);
-            select(previous);
-            sample(nm);
+        const ribbon = ribbons[id];
+        mapper = createMapper(ribbon);
+        viewSpan = ribbon.span;
+        control.min = 0;
+        control.max = 1000;
+        plot.setRibbon(id, mapper.sToNm, ribbon.thermalBreak);
+        if (missionChanged) {
+            manual = false;
+            panVelocity = 0;
+            viewStart = 0;
+            // Start cleanly inside the visible rainbow (around green-red).
+            const startS = mapper.nmToS(560);
+            phase = (startS - .02) / .96;
+            cursorU = Math.max(0, Math.min(1, (startS - viewStart) / viewSpan));
         }
+        apply(true);
     }
-    list.onchange = () => {
-        const index = +list.value, nm = peak(index);
-        manual = locked = true;
-        zone(nm > 3000 ? 2 : nm > 740 ? 1 : 0);
-        select(index);
-        sample(nm);
-        draw();
-    };
-    tabs.forEach((tab,i) => tab.onclick = () => {
-        manual = locked = false;
-        phase = .21;
-        zone(i);
-        sweep();
-        draw();
-    });
+
     control.oninput = () => {
         manual = true;
-        sample(Number(control.value));
+        cursorU = Number(control.value) / 1000;
+        panVelocity = sliderActive ? computeEdgePan(cursorU) : 0;
+        apply(true);
         draw();
     };
+    control.onpointerdown = () => { sliderActive = true; manual = true; };
+    const endSlider = () => { sliderActive = false; panVelocity = 0; updateEdges(); };
+    control.onpointerup = endSlider;
+    control.onpointercancel = endSlider;
+    control.onblur = endSlider;
+    control.onkeydown = event => {
+        if (event.key === "ArrowRight" && cursorU >= .92) {
+            if (panBy(.035)) { apply(true); draw(); }
+        } else if (event.key === "ArrowLeft" && cursorU <= .08) {
+            if (panBy(-.035)) { apply(true); draw(); }
+        }
+    };
+
     scan.querySelector("button").onclick = () => {
-        manual = locked = false;
-        const {min,max} = regions[region];
-        phase = (max-Number(control.value))/(max-min);
-        sweep();
+        manual = false;
+        panVelocity = 0;
+        const s = viewStart + cursorU * viewSpan;
+        phase = Math.max(0, Math.min(1, (s - .02) / .96));
+        apply(true);
         draw();
     };
-    function pick(x) {
-        const {min,max} = regions[region];
+
+    function pick(clientX) {
         const rect = dragArea.getBoundingClientRect();
-        const fraction = Math.max(0, Math.min(1,(x-rect.left-9)/(rect.width-18)));
-        sample(Math.round(max - fraction*(max-min)));
+        const raw = (clientX - rect.left - 9) / Math.max(1, rect.width - 18);
+        cursorU = Math.max(0, Math.min(1, raw));
+        const overshoot = raw > 1 ? raw - 1 : raw < 0 ? raw : 0;
+        panVelocity = computeEdgePan(cursorU, overshoot * 2.2);
+        apply(true);
     }
+
     dragArea.onpointerdown = event => {
         if (!event.isPrimary || event.button) return;
         dragArea.setPointerCapture(event.pointerId);
@@ -200,17 +314,39 @@ export function bandSelector(scene, container, scan, local, change, draw) {
     };
     dragArea.onpointermove = event => {
         if (drag == null || !dragArea.hasPointerCapture(event.pointerId)) return;
-        plot.tilt((event.clientY-drag)*.012);
+        plot.tilt((event.clientY - drag) * .012);
         drag = event.clientY;
         pick(event.clientX);
         draw();
     };
-    dragArea.onlostpointercapture = () => drag = null;
+    dragArea.onlostpointercapture = () => {
+        drag = null;
+        panVelocity = 0;
+        updateEdges();
+    };
+
     function update(dt) {
-        if (!manual && !container.hidden) {
-            phase += dt/12;
-            sweep();
+        if (container.hidden) return;
+        if (!manual) {
+            phase += dt / 16;
+            // Smooth triangle sweep across the entire continuous ribbon [0.02, 0.98].
+            const tri = 1 - Math.abs(1 - phase % 2);
+            const s = .02 + tri * .96;
+            const maxStart = 1 - viewSpan;
+            const margin = viewSpan * .18;
+            if (s > viewStart + viewSpan - margin) viewStart = Math.min(maxStart, s - viewSpan + margin);
+            else if (s < viewStart + margin) viewStart = Math.max(0, s - margin);
+            cursorU = Math.max(0, Math.min(1, (s - viewStart) / viewSpan));
+            panVelocity = 0;
+            apply(true);
+        } else if (panVelocity) {
+            if (panBy(panVelocity * dt)) apply(true);
+            else {
+                panVelocity = 0;
+                updateEdges();
+            }
         }
     }
-    return { show, update, render:plot.render };
+
+    return { show, update, render: plot.render };
 }

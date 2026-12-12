@@ -1,10 +1,12 @@
+@media (max-width: 1199px) {
+  #title-rail { display: none; }
+}
 @media (max-width: 1150px) {
   .wrap:not(.bar) { width: 89%; }
   #scroll-ruler { width: 32px; }
-  .ruler-tick.major { width: 13px; }
-  .ruler-tick.major::before { right: 16px; font-size: 8px; }
+  .ruler-tick.major .ruler-tick-bar { width: 13px; }
+  .ruler-tick-num { right: 16px; font-size: 8px; }
   .ruler-needle { width: 30px; }
-  .ruler-label { display: none; }
   nav { gap: 22px; }
   .controls button { width: 52px; }
   .contact-link { padding-inline: 20px; }
@@ -99,9 +101,10 @@
   :root { scroll-behavior: auto; }
   * { transition: none; }
   .timeline li:hover .timeline-mark { transform: none; }
+  #title-rail { display: none; }
 }
 @media print {
-  header, #pause, #scroll-ruler, .scene, .mission, .social, .actions, footer { display: none; }
+  header, #pause, #scroll-ruler, #title-rail, .scene, .mission, .social, .actions, footer { display: none; }
   #profile { height: auto; }
   .intro { position: static; transform: none; }
   .block { padding-block: 24px; }

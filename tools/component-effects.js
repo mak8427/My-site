@@ -1,7 +1,7 @@
 import {
-    BufferGeometry, Color, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-    Mesh, MeshBasicMaterial, MeshStandardMaterial, ShaderMaterial, SphereGeometry,
-    TorusGeometry, Vector3
+    BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
+    Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
+    ShaderMaterial, SphereGeometry, TorusGeometry, Vector3
 } from "three";
 import { spectra } from "./bands.js";
 
@@ -112,31 +112,100 @@ function cylinder(root, start, end, a, b, material) {
     return item;
 }
 
-// A spectral fan is a diagram of the measured bands. Neither the fan angle
-// nor the oscillation period represents a physical optical path or scale.
+// Pushbroom spectral scanner for both Landsat 8 (OLI/TIRS) and Sentinel-2 (MSI).
+// Rays fan out from the optical aperture while an animated scan bar sweeps the swath.
 function imager(root, id, clock, band) {
     const sensor = id ? v(.294,-.157,.079) : v(-.346,.139,-.074);
-    const axis = id ? v(0,-1,0) : v(-1,0,0);
-    const across = id ? v(-.56,0,.83).normalize() : v(0,1,0);
+    const axis = id ? v(0,-1,0) : v(-1,-.18,.12).normalize();
+    const across = id ? v(-.56,0,.83).normalize() : v(.18,1,0).normalize();
+    const forward = axis.clone().cross(across).normalize();
+    const reach = id ? .40 : .40;
+    const width = id ? .35 : .34;
     const bands = spectra[id];
     const paths = bands.map((entry, index) => {
         const spread = index / (bands.length - 1) - .5;
         const aperture = sensor.clone();
         if (!id && index >= 9) aperture.set(-.33,.16,-.115);
-        const start = sensor.clone().addScaledVector(axis,id ? .39 : .5).addScaledVector(across,spread * .34);
+        const start = sensor.clone().addScaledVector(axis, reach).addScaledVector(across, spread * width);
         const wavelength = parseFloat(entry.wavelength);
-        return { start, end: aperture.addScaledVector(across, spread * .015), index, color: entry.color,
-            normal: across, frequency: 9 * Math.pow(440 / wavelength,.42) };
+        return { start, end: aperture.addScaledVector(across, spread * .018), index, color: entry.color,
+            normal: across, frequency: 9 * Math.pow(440 / wavelength, .42) };
     });
     const rays = field(root, paths, clock, band);
-    const halo = ring(root,sensor,axis,id ? .023 : .011,.0017,0xffffff);
+    const halo = ring(root, sensor, axis, id ? .023 : .014, .0018, 0xffffff);
+
+    // Pushbroom swath footprint & sweeping scan line at the far end of the fan.
+    const swathCenter = sensor.clone().addScaledVector(axis, reach);
+    const swathDepth = .12;
+    const swath = new Group();
+    swath.position.copy(swathCenter);
+    const basis = new Group();
+    // Orient plane so local X = across, local Y = forward, local Z = axis.
+    const matPlane = new MeshBasicMaterial({
+        color: 0x58d6ff, transparent: true, opacity: .11, side: DoubleSide, depthWrite: false
+    });
+    const plane = new Mesh(new PlaneGeometry(width * 1.06, swathDepth), matPlane);
+    // Build orthonormal frame aligned with (across, forward, axis).
+    const m = plane.matrix;
+    m.makeBasis(across, forward, axis);
+    plane.quaternion.setFromRotationMatrix(m);
+    swath.add(plane);
+
+    // Crisp wireframe border around the ground-track swath strip.
+    const hw = width * .53, hd = swathDepth * .5;
+    const corners = [
+        v(-hw, -hd, 0), v(hw, -hd, 0), v(hw, hd, 0), v(-hw, hd, 0), v(-hw, -hd, 0)
+    ].map(pt => across.clone().multiplyScalar(pt.x).addScaledVector(forward, pt.y));
+    const borderMat = new LineBasicMaterial({ color: 0x7cd8ff, transparent: true, opacity: .48 });
+    swath.add(new Line(new BufferGeometry().setFromPoints(corners), borderMat));
+
+    // Travelling luminous pushbroom scan bar sweeping continuously across the swath.
+    const scanBarMat = lit(0xffffff, .92);
+    const scanBar = new Mesh(new CylinderGeometry(.0024, .0024, swathDepth * 1.08, 12), scanBarMat);
+    scanBar.quaternion.setFromUnitVectors(v(0, 1, 0), forward);
+    scanBar.renderOrder = 6;
+    const scanGlowMat = lit(0x58d6ff, .26);
+    const scanGlow = new Mesh(new PlaneGeometry(.028, swathDepth * 1.06), scanGlowMat);
+    scanGlow.quaternion.copy(plane.quaternion);
+    scanGlow.renderOrder = 5;
+    swath.add(scanBar, scanGlow);
+
+    // Secondary cross-track sweep beam from aperture to the moving scan bar.
+    const sweepBeamMat = new LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .65 });
+    const sweepGeom = new BufferGeometry().setFromPoints([v(), v(), v()]);
+    const sweepLine = new Line(sweepGeom, sweepBeamMat);
+    root.add(swath, sweepLine);
+
+    const tmpA = new Vector3(), tmpB = new Vector3();
     return time => {
-        halo.position.copy(paths[band.value].end);
-        halo.material.color.copy(band.color);
-        halo.material.opacity = .15 + .85 * band.response;
-        halo.scale.setScalar(1 + .18 * Math.sin(time*5) * band.response);
-        rays.material.uniforms.frequency.value = 10 * 440/band.wavelength;
-        rays.material.uniforms.selectedHue.value.copy(band.color);
+        const entry = paths[band.value] || paths[0];
+        const col = band.color || new Color(0x58d6ff);
+        const resp = band.response ?? 1;
+        halo.position.copy(entry.end);
+        halo.material.color.copy(col);
+        halo.material.opacity = .22 + .78 * resp;
+        halo.scale.setScalar(1 + .2 * Math.sin(time * 5) * Math.max(.2, resp));
+        rays.material.uniforms.frequency.value = 10 * 440 / Math.max(380, band.wavelength || 550);
+        rays.material.uniforms.selectedHue.value.copy(col);
+
+        // Smooth ping-pong pushbroom scan across the swath width.
+        const sweep = Math.sin(time * 1.65) * .48;
+        const offset = across.clone().multiplyScalar(sweep * width);
+        scanBar.position.copy(offset);
+        scanGlow.position.copy(offset);
+        scanGlowMat.color.copy(col);
+        matPlane.color.copy(col);
+        borderMat.color.copy(col);
+        sweepBeamMat.color.copy(col);
+        sweepBeamMat.opacity = .25 + .55 * Math.max(.25, resp);
+
+        tmpA.copy(swathCenter).add(offset).addScaledVector(forward, -hd);
+        tmpB.copy(swathCenter).add(offset).addScaledVector(forward, hd);
+        const pos = sweepGeom.attributes.position;
+        pos.setXYZ(0, tmpA.x, tmpA.y, tmpA.z);
+        pos.setXYZ(1, entry.end.x, entry.end.y, entry.end.z);
+        pos.setXYZ(2, tmpB.x, tmpB.y, tmpB.z);
+        pos.needsUpdate = true;
     };
 }
 
@@ -267,21 +336,116 @@ function propulsion(root, id, clock, band) {
     };
 }
 
-// Three reference circles show the axes of attitude control.
-function guidance(root,id) {
-    const center = id ? v(.305,0,-.108) : v(-.252,.132,.061);
-    const radius = id ? .19 : .132;
-    const axes = [v(0,0,1),v(0,1,0),v(1,0,0)];
-    const dots = axes.map((axis,i) => {
-        const color = [0x6bbaff,0xffb85c,0x49f1c7][i];
-        ring(root,center,axis,radius,.00085,color).material.opacity = .68;
-        return mesh(root,new SphereGeometry(.004,16,12),lit(color),center);
+// Interactive 3-axis reaction wheels, star-tracker sightlines, and nadir pointing swath.
+function guidance(root, id) {
+    const center = id ? v(.305, 0, -.108) : v(-.252, .132, .061);
+    const radius = id ? .165 : .125;
+    const axes = [v(0, 0, 1), v(0, 1, 0), v(1, 0, 0)];
+    const palette = [0x58c8ff, 0xffb85c, 0x49f1c7];
+
+    // Build 3 orthogonal reaction-wheel flywheel assemblies (Pitch / Roll / Yaw).
+    const wheels = axes.map((axis, i) => {
+        const color = palette[i];
+        const holder = new Group();
+        holder.position.copy(center);
+        holder.quaternion.setFromUnitVectors(v(0, 0, 1), axis);
+        root.add(holder);
+
+        // Outer reference ring.
+        const guideRing = new Mesh(new TorusGeometry(radius * (1 + i * .06), .0016, 10, 72), lit(color, .55));
+        holder.add(guideRing);
+
+        // Spinning flywheel rotor with metallic rim, spokes, and luminous momentum arc.
+        const rotor = new Group();
+        const wheelR = radius * (.44 + i * .05);
+        const rim = new Mesh(new TorusGeometry(wheelR, .0045, 12, 48), metal(0x9cb8d9));
+        rim.material.emissive.setHex(color);
+        rim.material.emissiveIntensity = .22;
+        const arc = new Mesh(new TorusGeometry(wheelR + .007, .0022, 8, 36, Math.PI * .75), lit(color, .95));
+        const arc2 = new Mesh(new TorusGeometry(wheelR + .007, .0022, 8, 36, Math.PI * .75), lit(color, .95));
+        arc2.rotation.z = Math.PI;
+        rotor.add(rim, arc, arc2);
+        for (let s = 0; s < 3; s++) {
+            const spoke = new Mesh(new CylinderGeometry(.0016, .0016, wheelR * 2, 8), metal(0xd4e4f7));
+            spoke.rotation.z = s * Math.PI / 3;
+            rotor.add(spoke);
+        }
+        const hub = new Mesh(new SphereGeometry(.011, 14, 10), metal(0xeaf4ff));
+        rotor.add(hub);
+        holder.add(rotor);
+        return { rotor, rim, arc, arc2, guideRing };
     });
-    return (time,flight,demo) => dots.forEach((dot,i) => {
-        const t = demo.seconds / 120 * (.75 + i*.12) + 2*i;
-        dot.position.copy(center).addScaledVector(axes[(i+1)%3],radius*Math.cos(t))
-            .addScaledVector(axes[(i+2)%3],radius*Math.sin(t));
+
+    // Nadir pointing laser + translucent ground-track swath cone projecting downward.
+    const nadirDir = id ? v(0, -1, 0) : v(-.85, -.52, 0).normalize();
+    const beamLen = id ? .30 : .33;
+    const beamEnd = center.clone().addScaledVector(nadirDir, beamLen);
+    const beamMat = lit(0x49f1c7, .92);
+    const beam = cylinder(root, center, beamEnd, .0024, .0024, beamMat);
+    beam.renderOrder = 6;
+
+    const coneMat = new MeshBasicMaterial({
+        color: 0x49f1c7, transparent: true, opacity: .13, side: DoubleSide, depthWrite: false
     });
+    const cone = new Mesh(new ConeGeometry(radius * .46, beamLen, 32, 1, true), coneMat);
+    cone.position.copy(interpolate(center, beamEnd, .5));
+    cone.quaternion.setFromUnitVectors(v(0, -1, 0), nadirDir);
+    cone.renderOrder = 4;
+    root.add(cone);
+
+    // Ground-target crosshair reticle at the nadir footprint.
+    const reticleOuter = ring(root, beamEnd, nadirDir, radius * .46, .0022, 0x49f1c7);
+    const reticleInner = ring(root, beamEnd, nadirDir, radius * .17, .0018, 0xffffff);
+    const targetDot = mesh(root, new SphereGeometry(.0065, 14, 10), lit(0xffffff, .95), beamEnd);
+
+    // Two star-tracker sightlines reaching toward tiny reference stars.
+    const starDirs = [
+        id ? v(-.6, .7, .38).normalize() : v(.55, .75, .36).normalize(),
+        id ? v(.45, .65, -.6).normalize() : v(.35, .62, -.7).normalize()
+    ];
+    const stars = starDirs.map(dir => {
+        const tip = center.clone().addScaledVector(dir, radius * 1.75);
+        const lineMat = new LineBasicMaterial({ color: 0x9ec8ff, transparent: true, opacity: .45 });
+        const line = new Line(new BufferGeometry().setFromPoints([center, tip]), lineMat);
+        const star = mesh(root, new SphereGeometry(.006, 12, 8), lit(0xeef6ff, .95), tip);
+        const glow = mesh(root, new SphereGeometry(.014, 12, 8), lit(0x88bfff, .26), tip);
+        root.add(line);
+        return { star, glow };
+    });
+
+    const lockColor = new Color(0x3de085);
+    const slewColor = new Color(0xffb44e);
+    const curColor = new Color();
+
+    return (time, flight, demo) => {
+        const spin = demo.wheelSpin || time * 1.4;
+        const torqueLevel = Math.min(1, Math.abs(demo.torque || 0) / 30);
+        const locked = demo.locked;
+        curColor.copy(locked ? lockColor : slewColor);
+
+        wheels.forEach(({ rotor, rim, arc, arc2, guideRing }, i) => {
+            const dir = i === 1 ? -1 : 1;
+            rotor.rotation.z = dir * (spin * (1.2 + i * .35) + time * .8);
+            rim.material.emissiveIntensity = .18 + .55 * torqueLevel;
+            arc.material.opacity = arc2.material.opacity = .55 + .45 * torqueLevel;
+            guideRing.material.opacity = .35 + .4 * torqueLevel;
+        });
+
+        beamMat.color.copy(curColor);
+        coneMat.color.copy(curColor);
+        coneMat.opacity = locked ? .11 : .2;
+        reticleOuter.material.color.copy(curColor);
+        const pulse = locked ? 1 + .05 * Math.sin(time * 3.5) : 1 + .14 * Math.sin(time * 12);
+        reticleOuter.scale.setScalar(pulse);
+        reticleInner.scale.setScalar(1 + .08 * Math.sin(time * 5));
+        targetDot.material.color.copy(locked ? lockColor : new Color(0xffffff));
+
+        stars.forEach(({ star, glow }, i) => {
+            const twinkle = .82 + .22 * Math.sin(time * (3.1 + i * 1.3) + i * 2);
+            star.scale.setScalar(twinkle);
+            glow.scale.setScalar(twinkle * 1.15);
+        });
+    };
 }
 
 const builders = { payload: imager, array: solar, antenna: downlink, tank: propulsion, bus: guidance };

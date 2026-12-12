@@ -71,7 +71,9 @@
       <label for="wavelength" class="response"></label>
       <button data-it="Scansione" data-de="Durchlauf">Auto scan</button>
       <div class="prism" aria-hidden="true"></div>
-      <input id="wavelength" type="range" step="1" dir="rtl">
+      <span class="edge-cue edge-left" aria-hidden="true" hidden>‹</span>
+      <span class="edge-cue edge-right" aria-hidden="true" hidden>›</span>
+      <input id="wavelength" type="range" min="0" max="1000" step="1">
       <div class="ticks" aria-hidden="true"></div>
     </div>
     <span id="gesture" data-it="Trascina o usa le frecce per ruotare" data-de="Ziehen oder mit Pfeiltasten drehen">Drag or use arrow keys to rotate</span>
@@ -108,15 +110,13 @@
       <p id="thrust-guide" data-it="Tieni premuto WASD per muoverti. Rilascia per proseguire per inerzia." data-de="WASD zum Steuern gedrückt halten. Loslassen zum Weitergleiten.">Hold WASD to thrust. Release to coast.</p>
     </div>
     <div class="spectrum" hidden>
-      <div class="regions">
-        <button data-region="visible" data-it="Visibile" data-de="Sichtbar">Visible</button>
-        <button data-region="infrared" data-it="Infrarosso" data-de="Infrarot">Infrared</button>
-        <button data-region="thermal" data-it="Termico" data-de="Thermisch">Thermal</button>
+      <div class="band-head">
+        <span class="band-badge"></span>
+        <span class="band-region"></span>
       </div>
-      <select class="band-picker" aria-label="Spectral band / Banda spettrale / Spektralband"></select>
       <div class="band-value"></div>
       <div class="band-note"></div>
-      <p class="scan-help" data-it="Trascina sullo spettro per cambiare lunghezza d’onda. Trascina in verticale per inclinarlo." data-de="Horizontal ziehen, um die Wellenlänge zu wählen. Vertikal ziehen, um das Spektrum zu kippen.">Drag across the spectrum to sample light. Drag up or down to tilt it.</p>
+      <p class="scan-help" data-it="Trascina sullo spettro e spingi ai bordi per esplorare tutte le bande. Trascina in verticale per inclinarlo." data-de="Über das Spektrum ziehen und an den Rändern weiterfahren, um alle Bänder zu zeigen. Vertikal ziehen zum Kippen.">Drag across the spectrum and push past either edge to reveal more wavelengths. Drag vertically to tilt.</p>
     </div>
     <div>
       <p id="part-info"></p>
@@ -336,15 +336,26 @@
   </div>
 </section>
 
+    <div id="title-rail" aria-hidden="true">
+      <div class="rail-vignette rail-vignette-top"></div>
+      <div class="rail-vignette rail-vignette-bottom"></div>
+      <div class="rail-letters"></div>
+    </div>
     <div id="scroll-ruler" role="scrollbar" tabindex="0" aria-controls="main-content" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page position">
       <div class="ruler-blur" aria-hidden="true"></div>
       <div class="ruler-track" aria-hidden="true">
         <div class="ruler-scale"></div>
+        <div class="ruler-bracket"></div>
         <div class="ruler-sections"></div>
         <div class="ruler-cursor">
           <span class="ruler-needle"></span>
-          <span class="ruler-readout">000%</span>
-          <span class="ruler-label"></span>
+          <span class="ruler-readout">
+            <span class="ruler-digits">
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+            </span>%
+          </span>
         </div>
       </div>
     </div>

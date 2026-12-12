@@ -56,15 +56,26 @@
 <!-- inspector -->
   <main id="main-content">
 <!-- sections -->
+    <div id="title-rail" aria-hidden="true">
+      <div class="rail-vignette rail-vignette-top"></div>
+      <div class="rail-vignette rail-vignette-bottom"></div>
+      <div class="rail-letters"></div>
+    </div>
     <div id="scroll-ruler" role="scrollbar" tabindex="0" aria-controls="main-content" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page position">
       <div class="ruler-blur" aria-hidden="true"></div>
       <div class="ruler-track" aria-hidden="true">
         <div class="ruler-scale"></div>
+        <div class="ruler-bracket"></div>
         <div class="ruler-sections"></div>
         <div class="ruler-cursor">
           <span class="ruler-needle"></span>
-          <span class="ruler-readout">000%</span>
-          <span class="ruler-label"></span>
+          <span class="ruler-readout">
+            <span class="ruler-digits">
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+            </span>%
+          </span>
         </div>
       </div>
     </div>
