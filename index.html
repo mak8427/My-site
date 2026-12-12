@@ -1,47 +1,207 @@
-<!DOCTYPE html>
-<html lang="en">
+<!-- Generated with python3 tools/build-page.py from sections/ -->
+<!doctype html>
+<html lang="en" class="light">
 <head>
-    <meta charset="UTF-8"/>
-    <meta http-equiv="X-UA-Compatible" content="IE=edge"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>Davide Mattioli | ML Engineer, Data Engineer, and PhD Candidate</title>
-
-    <link rel="stylesheet" href="style.css"/>
-    <link rel="stylesheet" href="mediaqueries.css"/>
-    <script src="script.js" defer></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Davide Mattioli · Earth Observation &amp; Deep Learning</title>
+  <meta name="description" content="Davide Mattioli, PhD student at the University of Göttingen. I use deep learning and satellite and drone imagery to map vegetation across agricultural landscapes.">
+  <meta name="theme-color" content="#f6f5ef">
+  <meta property="og:title" content="Davide Mattioli · Earth Observation &amp; Deep Learning">
+  <meta property="og:description" content="PhD research, publications and open-source remote sensing projects at the University of Göttingen.">
+  <meta property="og:image" content="https://www.davidemattioli.net/assets/orbit/share.jpg">
+  <link rel="icon" href="assets/orbit/mark.svg">
+  <link rel="preload" href="assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mediaqueries.css">
+  <script src="script.js" defer></script>
 </head>
 <body>
-
-<nav id="desktop-nav" aria-label="Primary">
-    <div class="logo">Davide Mattioli</div>
-    <div>
-        <ul class="nav-links"><!-- built dynamically --></ul>
-    </div>
-</nav>
-<div id="scroll-progress" aria-hidden="true"></div>
-<nav id="hamburger-nav" aria-label="Mobile">
-    <div class="logo">Davide Mattioli</div>
-    <div class="hamburger-menu">
-        <button class="hamburger-icon" aria-label="Toggle menu" aria-expanded="false" aria-controls="mobile-menu">
-            <span></span>
-            <span></span>
-            <span></span>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/></symbol>
+    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0.6a11.7 11.7 0 0 0-3.7 22.8c.59.1.8-.26.8-.56v-2.17c-3.26.7-3.94-1.37-3.94-1.37-.53-1.36-1.3-1.72-1.3-1.72-1.06-.73.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.33-1.3-5.33-5.8 0-1.28.46-2.33 1.2-3.15-.12-.3-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.85 0c2.23-1.52 3.21-1.2 3.21-1.2.65 1.61.25 2.8.13 3.1.75.82 1.2 1.87 1.2 3.15 0 4.5-2.74 5.5-5.35 5.79.42.36.8 1.07.8 2.17v3.2c0 .31.2.68.8.56A11.7 11.7 0 0 0 12 .6Z"/></symbol>
+    <symbol id="linkedin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.5 2h-17A1.5 1.5 0 0 0 2 3.5v17A1.5 1.5 0 0 0 3.5 22h17a1.5 1.5 0 0 0 1.5-1.5v-17A1.5 1.5 0 0 0 20.5 2ZM8 19H5V9.5h3ZM6.5 8a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 1 1 0 3.5ZM19 19h-3v-5c0-2.75-3-2.45-3 0v5h-3V9.5h2.9v1.3c1.3-2.4 6.1-2.57 6.1 2.3Z"/></symbol>
+  </svg>
+  <a class="skip" href="#main-content" data-it="Vai al contenuto" data-de="Zum Inhalt">Skip to content</a>
+  <header>
+    <div class="wrap bar">
+      <a class="brand" href="#profile"><img src="assets/orbit/mark.svg" width="41" height="41" alt="">D. Mattioli</a>
+      <nav id="navigation" aria-label="Navigation">
+        <a href="#research" data-it="Ricerca" data-de="Forschung">Research</a>
+        <a href="#publications" data-it="Pubblicazioni" data-de="Publikationen">Publications</a>
+        <a href="#projects" data-it="Progetti" data-de="Projekte">Projects</a>
+        <a href="#about" data-it="Chi sono" data-de="Über mich">About</a>
+      </nav>
+      <div class="controls">
+        <label class="language">
+          <select aria-label="Language / Lingua / Sprache">
+            <option value="en" lang="en">EN</option>
+            <option value="it" lang="it">IT</option>
+            <option value="de" lang="de">DE</option>
+          </select>
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
+        </label>
+        <button id="theme" type="button" aria-label="Light theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></g><path class="moon" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>
         </button>
-        <div class="menu-links" id="mobile-menu">
-            <ul><!-- built dynamically --></ul>
-        </div>
+        <a class="button contact-link" href="#contact"><span data-it="Contatti" data-de="Kontakt">Contact</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+        <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="navigation"><span></span><span></span></button>
+      </div>
     </div>
-</nav>
+  </header>
+  <main id="main-content">
+<section id="profile">
+  <div class="scene" aria-hidden="true">
+    <svg class="tracks" viewBox="0 0 1600 900" preserveAspectRatio="none">
+      <g transform="rotate(-17 800 440)">
+        <ellipse cx="800" cy="440" rx="846" ry="304"/>
+        <ellipse cx="800" cy="440" rx="885" ry="319" stroke-dasharray="3 7"/>
+        <circle cx="1584" cy="326" r="5" id="orbit-point"/>
+        <circle cx="136" cy="629" r="6"/>
+      </g>
+      <g transform="rotate(19 800 440)">
+        <ellipse cx="800" cy="440" rx="1020" ry="316"/>
+        <circle cx="382" cy="152" r="4" id="crossing-point"/>
+        <circle cx="1482" cy="675" r="4"/>
+      </g>
+    </svg>
+    <canvas hidden></canvas>
+    <div class="model globe"><img src="assets/orbit/globe.webp" alt=""></div>
+    <div class="model imager"><img src="assets/orbit/satellite.webp" alt=""></div>
+    <div class="model cubesat"><img src="assets/orbit/cube.webp" alt=""></div>
+  </div>
+  <div class="intro">
+    <div class="eyebrow" data-it="Dottorando · Università di Göttingen" data-de="Doktorand · Universität Göttingen">PhD Student · University of Göttingen</div>
+    <h1>Davide Mattioli</h1>
+    <p><span data-it="Lavoro all’intersezione tra" data-de="Ich arbeite an der Schnittstelle von">I work at the intersection of</span> <em data-it="osservazione della Terra" data-de="Erdbeobachtung">Earth observation</em> <span data-it="e" data-de="und">and</span> <em data-it="deep learning." data-de="Deep Learning.">deep learning.</em></p>
+    <div class="actions">
+      <a class="button primary" href="#research"><span data-it="La mia ricerca" data-de="Zur Forschung">Explore research</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+      <a class="button" href="assets/CV.pdf" download="Davide-Mattioli-CV.pdf"><svg aria-hidden="true"><use href="#download"/></svg><span data-it="Scarica CV" data-de="CV herunterladen">Download CV</span></a>
+    </div>
+  </div>
+  <div class="scene-footer">
+    <div class="social">
+      <a href="https://github.com/mak8427" aria-label="GitHub"><svg aria-hidden="true"><use href="#github"/></svg></a>
+      <a href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/" aria-label="LinkedIn"><svg aria-hidden="true"><use href="#linkedin"/></svg></a>
+      <a href="mailto:davide.mattioli.2001@gmail.com" aria-label="Email"><svg aria-hidden="true"><use href="#mail"/></svg></a>
+    </div>
+    <div class="playback">
+      <span data-it="Trascina per ruotare" data-de="Zum Drehen ziehen">Drag to rotate</span>
+      <button id="pause" aria-label="Pause animation" aria-pressed="false" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop" d="M9 5v14m6-14v14"/><path class="play" d="M7 4v16l12-8Z"/></svg>
+      </button>
+    </div>
+  </div>
+</section>
 
-<main id="main-content"></main>
+<section id="research" class="wrap block split">
+  <div>
+    <div class="eyebrow" data-it="Ricerca di dottorato" data-de="Promotionsforschung">PhD research</div>
+    <h2 data-it="Dove finisce una siepe?" data-de="Wo endet eine Hecke?">Where does a hedgerow end?</h2>
+    <p data-it="Sulle carte, spesso una siepe è solo una linea. Vista dall’alto, la sua larghezza varia da un albero all’altro. Studio come insegnare a una rete neurale a riconoscere questi contorni partendo da mappe approssimative." data-de="Auf Karten ist eine Hecke oft nur eine Linie. Aus der Luft sieht man, wie sich ihre Breite von Baum zu Baum verändert. Ich untersuche, wie neuronale Netze diese Grenzen aus groben Kartendaten lernen können.">On a map, a hedgerow is often a single line. From above, its width changes from tree to tree. I study how neural networks can learn those boundaries when the only labels available are rough outlines.</p>
+    <p data-it="Con DINOv3 abbiamo affinato le annotazioni prima dell’addestramento. Con lo stesso modello DINO-FusionGate, la IoU media è passata da 0,46 a 0,83 su un campione indipendente annotato a mano." data-de="Mit DINOv3 haben wir die Trainingsdaten verfeinert. Beim gleichen DINO-FusionGate-Modell stieg die mittlere IoU auf einem unabhängigen, manuell annotierten Datensatz von 0,46 auf 0,83.">We used DINOv3 to refine the labels before training. With the same DINO-FusionGate model, mean intersection over union rose from 0.46 to 0.83 on an independent, hand-labeled sample.</p>
+    <a class="text-link" href="https://doi.org/10.1109/JSTARS.2026.3754258"><span data-it="Leggi l’articolo" data-de="Zum Fachartikel">Read the paper</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+  </div>
+  <figure>
+    <div class="compare">
+      <img src="assets/fields-cir.webp" loading="lazy" width="1500" height="1000" alt="">
+      <img class="rgb" src="assets/fields-rgb.webp" loading="lazy" width="1500" height="1000" alt="">
+      <span>RGB</span><span data-it="Infrarosso" data-de="Infrarot">Color infrared</span>
+      <div class="divider"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></div>
+      <input type="range" min="0" max="100" value="50" aria-label="Compare natural color and infrared imagery" aria-describedby="caption">
+    </div>
+    <figcaption id="caption"><span data-it="Esempio aereo · Trascina per vedere la vegetazione in rosso." data-de="Luftbildbeispiel · Regler verschieben, um Vegetation in Rot zu sehen.">Aerial example · Drag to see vegetation in red.</span> <a href="https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/">Geobasis NRW</a></figcaption>
+  </figure>
+</section>
 
-<footer>
-    <nav aria-label="Footer">
-        <div class="nav-links-container">
-            <ul class="nav-links" id="footer-nav-links"><!-- built dynamically --></ul>
-        </div>
-    </nav>
-    <p>Copyright &#169; 2026 Davide Mattioli. All Rights Reserved.</p>
-</footer>
+<section id="publications" class="wrap block">
+  <div class="eyebrow" data-it="Lavori selezionati" data-de="Ausgewählte Arbeiten">Selected work</div>
+  <h2 data-it="Pubblicazioni" data-de="Publikationen">Publications</h2>
+  <a class="paper" href="https://doi.org/10.1109/JSTARS.2026.3754258">
+    <div class="meta">2026 <span data-it="Articolo" data-de="Fachartikel">Journal article</span></div>
+    <div lang="en">
+      <h3>Coarse-to-Refined Label Conversion for Segmenting Linear Woody Features With Foundation Models</h3>
+      <p><strong>D. Mattioli</strong>, N. Okole, T. Lüddecke, C. Pape, A. Ecker, J. Muro &amp; R. H. J. Heim</p>
+      <p>IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing</p>
+    </div>
+    <svg aria-hidden="true"><use href="#out"/></svg>
+  </a>
+  <a class="paper" href="https://doi.org/10.1007/978-3-032-20311-3_12">
+    <div class="meta">2026 <span data-it="Capitolo" data-de="Buchkapitel">Book chapter</span></div>
+    <div lang="en">
+      <h3>The Role of Artificial Intelligence (AI) and Geographic Information Systems (GIS) in Powering Digital Twins for Digital Plant Pathology</h3>
+      <p>R. Heim, P. K. Garg, P. Kumar, <strong>D. Mattioli</strong> &amp; M. Kappas</p>
+      <p>Digital Twin Technology in Geospatial Science · Springer, pp. 219–235</p>
+    </div>
+    <svg aria-hidden="true"><use href="#out"/></svg>
+  </a>
+</section>
+
+<section id="projects" class="wrap block">
+  <div class="eyebrow" data-it="Codice e strumenti" data-de="Code und Werkzeuge">Code &amp; tools</div>
+  <h2 data-it="Progetti selezionati" data-de="Ausgewählte Projekte">Selected projects</h2>
+  <div class="project-grid" id="technologies">
+    <a href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 15V4h11m18 0h11v11M4 33v11h11m18 0h11V33M9 29l5-16 17-4 8 19-13 11Z"/><path d="m14 13 12 26 5-30" stroke-dasharray="2 4"/></svg>
+      <h3>SegEdge <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Identifico le chiome degli alberi con DINOv3 e i confini dei campi con SAM 2. Gli script SLURM permettono di elaborare intere raccolte di ortofoto." data-de="Mit DINOv3 erkenne ich Baumkronen, mit SAM 2 Feldgrenzen. SLURM-Skripte verarbeiten ganze Orthofoto-Sammlungen.">I use DINOv3 to outline tree crowns and SAM 2 to trace field boundaries. SLURM scripts run both pipelines across large orthophoto collections.</p>
+      <div class="meta">DINOv3 · SAM 2 · SLURM</div>
+    </a>
+    <a href="https://github.com/ReneHeim/proj_on_uav">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 39h40M8 10l16 29 16-29M24 39V5M12 19a22 22 0 0 1 24 0" stroke-dasharray="4 3"/><circle cx="8" cy="10" r="3"/><circle cx="40" cy="10" r="3"/><circle cx="24" cy="5" r="3"/></svg>
+      <h3>ONCERCO UAV <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Studio come varia la riflettanza delle colture con l’angolo di osservazione. Il pacchetto estrae e filtra dati multispettrali da drone per singola particella." data-de="Ich untersuche, wie sich die Reflexion von Pflanzen mit dem Blickwinkel ändert. Das Paket extrahiert und filtert multispektrale Drohnendaten für einzelne Parzellen.">I study how crop reflectance changes with viewing angle. This package extracts and filters multispectral drone observations for individual field plots.</p>
+      <div class="meta">Python · MicaSense · RPV</div>
+    </a>
+    <a href="https://github.com/ESAOpenSR/opensr-model">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="m3 14 21-10 21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10M14 9l21 10M14 19 35 9"/></svg>
+      <h3>ESA OpenSR <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Ho contribuito alla struttura del pacchetto e all’esecuzione su cluster di un modello di diffusione latente per la super-risoluzione di immagini Sentinel-2 nel visibile e vicino infrarosso." data-de="Ich habe an Paketstruktur und Cluster-Ausführung eines latenten Diffusionsmodells mitgearbeitet, das die Auflösung von Sentinel-2-Bildern im sichtbaren und nahen Infrarotbereich erhöht.">I contributed to packaging and cluster workflows for a latent diffusion model that increases the resolution of Sentinel-2 visible and near-infrared imagery.</p>
+      <div class="meta">Sentinel-2 · PyTorch · HPC</div>
+    </a>
+  </div>
+</section>
+
+<section id="about" class="wrap block split">
+  <img class="portrait" src="assets/portrait.webp" alt="Davide Mattioli" width="618" height="618">
+  <div>
+    <div class="eyebrow" data-it="Chi sono" data-de="Über mich">About me</div>
+    <h2>Davide Mattioli</h2>
+    <p data-it="Sono dottorando in telerilevamento all’Università di Göttingen. Studio come capire quali indizi visivi usa un modello per riconoscere la vegetazione e se funzionano anche in nuovi paesaggi." data-de="Ich promoviere an der Universität Göttingen im Bereich Fernerkundung. Mich interessiert, an welchen Bildmerkmalen ein Modell Vegetation erkennt und ob diese Merkmale auch in anderen Landschaften funktionieren.">I’m a PhD student in remote sensing at the University of Göttingen. I want to understand which visual cues a model uses to identify vegetation and whether those cues still work in a different landscape.</p>
+    <p id="experience" data-it="Ho studiato economia e scienza dei dati a Torino e conseguito una laurea magistrale in Applied Data Science a Göttingen. Nel laboratorio di telerilevamento ho sviluppato strumenti per le immagini da drone. Alla GWDG ho analizzato il consumo energetico dei carichi di calcolo scientifico." data-de="Ich habe Wirtschaft und Data Science in Turin studiert und meinen Master in Applied Data Science in Göttingen gemacht. Im Fernerkundungslabor entwickelte ich Werkzeuge für Drohnenbilder. Bei der GWDG analysierte ich den Energieverbrauch wissenschaftlicher Rechenjobs.">I studied economics and data science in Turin and earned my MSc in Applied Data Science in Göttingen. At the Remote Sensing Lab, I built tools to process drone imagery. At GWDG, I worked on measuring energy use across scientific computing workloads.</p>
+    <a class="text-link" href="assets/CV.pdf"><span data-it="Apri il curriculum" data-de="Lebenslauf ansehen">View my CV</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+  </div>
+</section>
+
+<section id="contact" class="wrap block">
+  <div class="eyebrow" data-it="Contatti" data-de="Kontakt">Contact</div>
+  <h2 data-it="Collaboriamo" data-de="Zusammenarbeiten">Get in touch</h2>
+  <p data-it="Mi interessa confrontarmi su nuovi dati, collaborazioni scientifiche e strumenti open source per il telerilevamento." data-de="Ich freue mich über Gespräche zu neuen Datensätzen, Forschungskooperationen und Open-Source-Werkzeugen für die Fernerkundung.">I welcome questions about my research, new datasets and collaborations on open-source remote sensing tools.</p>
+  <a class="text-link" href="mailto:davide.mattioli.2001@gmail.com">davide.mattioli.2001@gmail.com <svg aria-hidden="true"><use href="#out"/></svg></a>
+  <div class="social">
+    <a href="https://github.com/mak8427"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
+    <a href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/"><svg aria-hidden="true"><use href="#linkedin"/></svg>LinkedIn</a>
+  </div>
+</section>
+
+  </main>
+  <footer class="wrap">
+    <span>© 2026 Davide Mattioli</span>
+    <details>
+      <summary data-it="Altri progetti" data-de="Weitere Projekte">Other projects</summary>
+      <div>
+        <a href="./Rp!/landing.html">Roleplay Wikis</a>
+        <a href="./CompNeur/Comp_landing.html">CompNeur</a>
+        <a href="./finance/finance.html">Finance</a>
+        <a href="./indovina-il-comune-il-gioco/">Indovina il comune!</a>
+      </div>
+    </details>
+    <a href="https://www.solarsystemscope.com/textures/">Globe adapted from Solar System Scope</a>
+    <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>
+    <a class="top" href="#profile" aria-label="Top"><svg aria-hidden="true"><use href="#down"/></svg></a>
+  </footer>
 </body>
 </html>

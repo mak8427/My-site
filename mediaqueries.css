@@ -1,110 +1,118 @@
-@media screen and (max-width: 1100px) {
-  .hero-section,
-  .section-split,
-  .experience-layout,
-  .publication-feature {
-    grid-template-columns: 1fr;
-  }
-
-  .hero-proof-list,
-  .capability-matrix {
-    grid-template-columns: 1fr;
-  }
-
-  .project-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .project-card--feature,
-  .project-card--wide {
-    grid-column: auto;
-    grid-row: auto;
-  }
-
-  .case-study__intro,
-  .case-study__layout {
-    grid-template-columns: 1fr;
-  }
+@media (max-width: 1150px) {
+  .wrap:not(.bar) { width: 89%; }
+  nav { gap: 22px; }
+  .controls button { width: 52px; }
+  .contact-link { padding-inline: 20px; }
+  .bar, .meta, .eyebrow, .text-link, .button { font-size: 11px; }
+  .project-grid { grid-template-columns: 1fr; }
+  .project-grid a { display: grid; grid-template-columns: 64px 1fr; gap: 10px 20px; }
+  .project-grid a + a { border: 0; border-bottom: 1px solid var(--line); }
+  .glyph { margin: 0; grid-row: span 3; }
+  .project-grid p { margin: 0; }
 }
-
-@media screen and (max-width: 820px) {
-  #desktop-nav {
+@media (max-width: 960px) {
+  :root { --header: 56px; }
+  .menu { display: grid; gap: 6px; }
+  .menu span { background: currentColor; width: 22px; height: 2px; }
+  .menu[aria-expanded=true] span:first-child { transform: translateY(4px) rotate(45deg); }
+  .menu[aria-expanded=true] span:last-child { transform: translateY(-4px) rotate(-45deg); }
+  nav {
     display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    border-block: 1px solid var(--line);
+    background: var(--bg);
+    padding: 18px 5.5%;
+    font-size: 14px;
   }
-
-  #hamburger-nav {
-    display: flex;
-  }
-
-  .hero-title {
-    max-width: 10ch;
-  }
-
-  .capability-item {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-
-  .contact-row {
-    grid-template-columns: 1fr;
-    gap: 0.35rem;
-  }
+  nav.open { display: grid; gap: 0; }
+  nav a { padding-block: 11px; }
+  .imager { width: 26%; top: 17%; left: 84%; }
+  .cubesat { width: 19%; top: 63%; }
+  .globe { width: 106%; }
+  .intro p { max-width: min(19em, 62%); }
+  .split { gap: 4%; }
+  #research { grid-template-columns: 1fr; gap: 40px; }
+  .block p { max-width: none; }
+  #about { gap: 6%; }
+  .paper { grid-template-columns: 20% 1fr 22px; gap: 3%; }
 }
-
-@media screen and (max-width: 600px) {
-  #desktop-nav,
-  #hamburger-nav,
-  section,
-  footer {
-    padding-left: 1rem;
-    padding-right: 1rem;
-  }
-
-  .logo {
-    font-size: 0.82rem;
-    letter-spacing: 0.06em;
-  }
-
-  .nav-links {
-    gap: 0.9rem;
-  }
-
-  .menu-links {
-    min-width: min(16rem, calc(100vw - 2rem));
-  }
-
-  section {
-    padding-top: 3.25rem;
-    padding-bottom: 3.25rem;
-  }
-
-  .hero-actions {
-    align-items: stretch;
-  }
-
-  .btn {
-    width: 100%;
-  }
-
-  .text-link {
-    width: 100%;
-  }
-
-  .hero-links {
-    flex-direction: column;
-    gap: 0.6rem;
-  }
-
-  .project-card,
-  .hero-portrait {
-    border-radius: 1rem;
-  }
-
-  .project-tags {
-    gap: 0.45rem;
-  }
-
-  .project-actions--case-study {
-    align-items: stretch;
-  }
+@media (max-width: 760px) {
+  .brand { font-size: 19px; gap: 6px; }
+  .brand img { width: 34px; height: 34px; }
+  .globe { width: 125%; top: 78%; }
+  .playback span { display: none; }
+  .social { gap: 15px; }
+  .scene-footer { bottom: auto; top: 2%; }
+  .intro { top: 43%; }
+  .imager { top: 16%; width: 31%; left: 76%; }
+  .cubesat { width: 22%; top: 67%; left: 16%; }
+  h1 { font-size: 9vw; }
+  .block { padding-block: 58px; }
+  .paper { grid-template-columns: 1fr 24px; gap: 16px; padding-block: 26px; }
+  .paper .meta { grid-column: span 2; }
+  .meta span { display: inline; margin-left: 12px; }
+  #about { grid-template-columns: 1fr; gap: 32px; }
+  .portrait { width: min(290px, 70%); }
+  footer { display: grid; grid-template-columns: 1fr auto; gap: 16px 8px; font-size: 12px; }
+  .top { display: none; }
+  details div { right: 0; }
+}
+@media (max-width: 600px) {
+  .bar > .controls .contact-link { display: none; }
+  nav .contact-link { display: flex; margin-block: 10px; }
+  #profile { height: clamp(690px, calc(100svh - var(--header)), 890px); }
+  .intro { top: 43%; }
+  .eyebrow { font-size: clamp(9px, 2.35vw, 11px); gap: 8px; letter-spacing: .06em; }
+  h1 { margin-block: 17px; font-size: 17vw; line-height: .86; max-width: 98%; }
+  .intro p { max-width: 88%; font-size: clamp(16px,4.7vw,23px); }
+  .actions { margin-top: 25px; gap: 8px; }
+  .actions .button { font-size: clamp(9px,2.5vw,11px); min-height: 45px; gap: 7px; padding-inline: 4vw; }
+  .actions svg { width: 16px; }
+  .imager { top: 13%; left: 67%; width: min(48%, 200px); }
+  .cubesat { width: min(28%, 138px); top: 74%; left: 19%; }
+  .globe { width: 153%; top: 82%; }
+  .scene-footer { left: 5%; right: 5%; }
+  .project-grid a { grid-template-columns: 1fr; gap: 20px; }
+  .glyph { grid-row: auto; }
+  .compare span { font-size: 10px; }
+}
+@media (max-width: 400px) {
+  .actions .button { padding-inline: 9px; gap: 5px; }
+  .brand { font-size: 17px; }
+  .controls button { width: 42px; }
+  .language select { padding: 0 26px 0 10px; }
+  .language svg { right: 9px; }
+  .social { gap: 12px; }
+  .social svg { width: 19px; }
+  footer { display: flex; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { scroll-behavior: auto; }
+  * { transition: none; }
+}
+@media print {
+  header, #pause, .scene, .social, .actions, footer { display: none; }
+  #profile { height: auto; }
+  .intro { position: static; transform: none; }
+  .block { padding-block: 24px; }
+  .paper, .project-grid a { break-inside: avoid; }
+}
+@media (max-width: 480px) {
+  .block { overflow-wrap: anywhere; hyphens: auto; }
+  :lang(de) .block h2 { font-size: clamp(26px,8.35vw,38px); }
+  .project-grid a { min-width: 0; }
+}
+@media (min-width: 460px) and (max-width: 600px) and (max-height: 800px) {
+  .imager { width: 155px; top: 11%; }
+  h1 { font-size: 15vw; }
+  .intro { top: 42%; }
+  .cubesat { top: 75%; width: 20%; }
+  .globe { top: 84%; }
+}
+@media (min-aspect-ratio: 19/10) and (min-width: 1100px) {
+  .imager { width: min(21%, 42svh); }
+  .cubesat { width: min(16%, 31svh); }
 }

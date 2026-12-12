@@ -1,97 +1,24 @@
-<section id="projects">
-  <div class="section-intro section-intro--wide">
-    <p class="section-eyebrow">Selected Work</p>
-    <h2 class="section-title">Projects that show how I build remote-sensing systems.</h2>
-    <p class="section-copy">
-      One featured case study, then two supporting projects in reproducible UAV workflows and EO
-      open-source engineering.
-    </p>
-  </div>
-  <div class="project-grid">
-    <article class="project-card project-card--feature case-study">
-      <div class="case-study__intro">
-        <div>
-          <p class="card-eyebrow">Featured System</p>
-          <h3>SegEdge</h3>
-        </div>
-        <p class="case-study__lede">Built to move from orthophoto tiles to repeatable segmentation runs.</p>
-      </div>
-
-      <div class="case-study__layout">
-        <div class="case-study__visual" aria-hidden="true">
-          <div class="case-study__pipeline">
-            <div class="pipeline-step">
-              <span class="pipeline-step__eyebrow">Input</span>
-              <strong>Orthophotos</strong>
-            </div>
-            <div class="pipeline-step">
-              <span class="pipeline-step__eyebrow">Model Stack</span>
-              <strong>DINOv3 + SAM 2</strong>
-            </div>
-            <div class="pipeline-step">
-              <span class="pipeline-step__eyebrow">Delivery</span>
-              <strong>SLURM-ready runs</strong>
-            </div>
-          </div>
-          <p class="case-study__visual-note">
-            Structured package code, experiment runners, and wrappers for batch inference.
-          </p>
-        </div>
-
-        <div class="case-study__content">
-          <p class="project-summary">
-            A remote-sensing segmentation system for tree-crown delineation and agricultural field
-            extraction, organized so experiments and operational runs use the same backbone.
-          </p>
-          <div class="project-meta">
-            <span>Role: repository design, experiment runners, reusable wrappers</span>
-            <span>Why it matters: turns research segmentation into repeatable batch inference</span>
-          </div>
-          <ul class="project-tags">
-            <li>Tree crowns</li>
-            <li>Farmland</li>
-            <li>HPC inference</li>
-          </ul>
-          <div class="project-actions project-actions--case-study">
-            <a class="btn btn-primary" href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge" target="_blank" rel="noopener">View repository</a>
-            <p class="project-note">Best example of research code shaped into an operational workflow.</p>
-          </div>
-        </div>
-      </div>
-    </article>
-
-    <article class="project-card project-card--supporting">
-      <p class="card-eyebrow">Research Workflow</p>
-      <h3>Multi-angular UAV reflectance extraction</h3>
-      <p class="project-summary">
-        A reproducible workflow for extracting multi-angular UAV reflectance data from orthophotos,
-        camera geometry, and field samples without rebuilding the analysis from scratch each time.
-      </p>
-      <div class="project-meta">
-        <span>Role: structured the pipeline for research reuse and repeatable outputs</span>
-        <span>Stack: Python, R, Metashape</span>
-      </div>
-      <div class="project-actions">
-        <p class="project-note">Useful when a field workflow has to survive beyond one experiment cycle.</p>
-        <a class="text-link" href="https://github.com/ReneHeim/proj_on_uav" target="_blank" rel="noopener">Open repository</a>
-      </div>
-    </article>
-
-    <article class="project-card project-card--supporting">
-      <p class="card-eyebrow">Open-Source Contribution</p>
-      <h3>ESA OpenSR contribution</h3>
-      <p class="project-summary">
-        Contribution work on opensr-model, the latent-diffusion super-resolution project for
-        RGB-NIR Sentinel-2 imagery, with package-oriented and HPC-aware engineering.
-      </p>
-      <div class="project-meta">
-        <span>Role: contribution work on repository structure and execution workflow</span>
-        <span>Focus: EO super-resolution for Sentinel-2</span>
-      </div>
-      <div class="project-actions">
-        <p class="project-note">Shows how I work inside an existing open-source research codebase.</p>
-        <a class="text-link" href="https://github.com/ESAOpenSR/opensr-model" target="_blank" rel="noopener">Open repository</a>
-      </div>
-    </article>
+<section id="projects" class="wrap block">
+  <div class="eyebrow" data-it="Codice e strumenti" data-de="Code und Werkzeuge">Code &amp; tools</div>
+  <h2 data-it="Progetti selezionati" data-de="Ausgewählte Projekte">Selected projects</h2>
+  <div class="project-grid" id="technologies">
+    <a href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 15V4h11m18 0h11v11M4 33v11h11m18 0h11V33M9 29l5-16 17-4 8 19-13 11Z"/><path d="m14 13 12 26 5-30" stroke-dasharray="2 4"/></svg>
+      <h3>SegEdge <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Identifico le chiome degli alberi con DINOv3 e i confini dei campi con SAM 2. Gli script SLURM permettono di elaborare intere raccolte di ortofoto." data-de="Mit DINOv3 erkenne ich Baumkronen, mit SAM 2 Feldgrenzen. SLURM-Skripte verarbeiten ganze Orthofoto-Sammlungen.">I use DINOv3 to outline tree crowns and SAM 2 to trace field boundaries. SLURM scripts run both pipelines across large orthophoto collections.</p>
+      <div class="meta">DINOv3 · SAM 2 · SLURM</div>
+    </a>
+    <a href="https://github.com/ReneHeim/proj_on_uav">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 39h40M8 10l16 29 16-29M24 39V5M12 19a22 22 0 0 1 24 0" stroke-dasharray="4 3"/><circle cx="8" cy="10" r="3"/><circle cx="40" cy="10" r="3"/><circle cx="24" cy="5" r="3"/></svg>
+      <h3>ONCERCO UAV <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Studio come varia la riflettanza delle colture con l’angolo di osservazione. Il pacchetto estrae e filtra dati multispettrali da drone per singola particella." data-de="Ich untersuche, wie sich die Reflexion von Pflanzen mit dem Blickwinkel ändert. Das Paket extrahiert und filtert multispektrale Drohnendaten für einzelne Parzellen.">I study how crop reflectance changes with viewing angle. This package extracts and filters multispectral drone observations for individual field plots.</p>
+      <div class="meta">Python · MicaSense · RPV</div>
+    </a>
+    <a href="https://github.com/ESAOpenSR/opensr-model">
+      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="m3 14 21-10 21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10M14 9l21 10M14 19 35 9"/></svg>
+      <h3>ESA OpenSR <svg aria-hidden="true"><use href="#out"/></svg></h3>
+      <p data-it="Ho contribuito alla struttura del pacchetto e all’esecuzione su cluster di un modello di diffusione latente per la super-risoluzione di immagini Sentinel-2 nel visibile e vicino infrarosso." data-de="Ich habe an Paketstruktur und Cluster-Ausführung eines latenten Diffusionsmodells mitgearbeitet, das die Auflösung von Sentinel-2-Bildern im sichtbaren und nahen Infrarotbereich erhöht.">I contributed to packaging and cluster workflows for a latent diffusion model that increases the resolution of Sentinel-2 visible and near-infrared imagery.</p>
+      <div class="meta">Sentinel-2 · PyTorch · HPC</div>
+    </a>
   </div>
 </section>
