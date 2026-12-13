@@ -74,6 +74,10 @@ const CELL_COUNT = 20;
 export function demonstration(panel, local, draw) {
     const find = selector => panel.querySelector(selector);
     const input = find("input");
+    const labelEl = find("label");
+    const firstEl = find(".sim-first");
+    const secondEl = find(".sim-second");
+    const noteEl = find(".sim-note");
     const action = find(".sim-action") || find("button");
     const axisWrap = find(".axis-tabs");
     const axisButtons = axisWrap ? [...axisWrap.querySelectorAll("[data-axis]")] : [];
@@ -98,6 +102,8 @@ export function demonstration(panel, local, draw) {
     let id, key, time, total, fraction, rate;
     // Independent 3-axis PD attitude controller state: [roll, pitch, yaw].
     let activeAxis = 0, busFocus = "axis", nudgeSign = 1;
+    let lastA = "", lastB = "", lastStatus = "", lastLevel = "", lastFillT = "", lastFillBg = "", lastSliderU = "";
+    let lastFullCount = -1, lastChargingIdx = -1, lastColor = "";
     const angles = [0, 0, 0];
     const targets = [0, 0, 0];
     const vels = [0, 0, 0];
@@ -116,7 +122,11 @@ export function demonstration(panel, local, draw) {
     function updateSliderVar() {
         const min = Number(input.min), max = Number(input.max);
         const span = max - min || 1;
-        input.style.setProperty("--u", ((Number(input.value) - min) / span).toFixed(4));
+        const u = ((Number(input.value) - min) / span).toFixed(4);
+        if (u !== lastSliderU) {
+            lastSliderU = u;
+            input.style.setProperty("--u", u);
+        }
     }
 
     function updateAxisTabs() {
@@ -126,9 +136,9 @@ export function demonstration(panel, local, draw) {
             const t = Math.round(targets[i]);
             btn.textContent = local(AXIS_NAMES[i]) + " " + (t > 0 ? "+" : "") + t + "°";
         });
-        find("label").textContent = local(lessons.bus.label) + " · " + local(AXIS_NAMES[activeAxis]);
+        labelEl.textContent = local(lessons.bus.label) + " · " + local(AXIS_NAMES[activeAxis]);
         const noteKey = busFocus === "axis" ? "axis" + activeAxis : busFocus;
-        find(".sim-note").textContent = local(BUS_NOTES[noteKey] || lessons.bus.note);
+        noteEl.textContent = local(BUS_NOTES[noteKey] || lessons.bus.note);
     }
 
     function values() {
@@ -170,19 +180,24 @@ export function demonstration(panel, local, draw) {
             const maxVel = Math.max(Math.abs(vels[0]), Math.abs(vels[1]), Math.abs(vels[2]));
             const lock = Math.max(0, Math.min(1, 1 - totalErr / 24));
             const locked = totalErr < .6 && maxVel < 1.2;
-            fill.style.transform = "scaleX(" + lock.toFixed(4) + ")";
-            fill.style.background = locked ? "#3de085" : "var(--accent)";
+            const fillT = "scaleX(" + lock.toFixed(4) + ")";
+            const fillBg = locked ? "#3de085" : "var(--accent)";
+            if (fillT !== lastFillT) { lastFillT = fillT; fill.style.transform = fillT; }
+            if (fillBg !== lastFillBg) { lastFillBg = fillBg; fill.style.background = fillBg; }
             const cur = angles[activeAxis];
-            a.textContent = (cur > .05 ? "+" : "") + cur.toFixed(1) + "°";
+            const nextA = (cur > .05 ? "+" : "") + cur.toFixed(1) + "°";
             const peakRpm = Math.max(rpms[0], rpms[1], rpms[2]);
-            b.textContent = Math.round(peakRpm).toLocaleString(document.documentElement.lang) + " RPM";
+            const nextB = Math.round(peakRpm).toLocaleString(document.documentElement.lang) + " RPM";
             const stateText = locked
                 ? local(["LOCKED", "AGGANCIO", "EINGERASTET"])
                 : local(["SLEWING", "ASSETTO", "SCHWENK"]);
-            status.textContent = stateText + " · " + local(["ERR", "ERR", "ABW"]) + " " + totalErr.toFixed(1) + "°";
+            const nextStatus = stateText + " · " + local(["ERR", "ERR", "ABW"]) + " " + totalErr.toFixed(1) + "°";
             const tVal = targets[activeAxis];
-            level.textContent = (tVal > 0 ? "+" : "") + tVal + "°";
-            updateAxisTabs();
+            const nextLevel = (tVal > 0 ? "+" : "") + tVal + "°";
+            if (nextA !== lastA) { lastA = nextA; a.textContent = nextA; }
+            if (nextB !== lastB) { lastB = nextB; b.textContent = nextB; }
+            if (nextStatus !== lastStatus) { lastStatus = nextStatus; status.textContent = nextStatus; }
+            if (nextLevel !== lastLevel) { lastLevel = nextLevel; level.textContent = nextLevel; }
             return;
         }
         const seconds = Math.min(duration - time, dt * rate);
@@ -191,35 +206,50 @@ export function demonstration(panel, local, draw) {
         const progress = Math.max(0, Math.min(1, solar ? total / 340 : time / duration));
         if (solar) {
             const color = batteryColor(progress);
-            track.style.setProperty("--charge-color", color);
+            if (color !== lastColor) {
+                lastColor = color;
+                track.style.setProperty("--charge-color", color);
+            }
             track.classList.toggle("full", progress >= .995);
             const exact = progress * CELL_COUNT;
             const fullCount = Math.floor(exact);
             const partial = exact - fullCount;
-            for (let i = 0; i < CELL_COUNT; i++) {
-                const cell = cells[i];
-                if (i < fullCount) {
-                    cell.classList.add("on");
-                    cell.classList.remove("charging");
-                    cell.style.opacity = "1";
-                } else if (i === fullCount && (partial > .02 || (fraction > 0 && progress < 1))) {
-                    cell.classList.add("on", "charging");
-                    cell.style.opacity = String(.28 + .72 * partial);
-                } else {
-                    cell.classList.remove("on", "charging");
-                    cell.style.opacity = "";
+            const chargingIdx = (partial > .02 || (fraction > 0 && progress < 1)) ? fullCount : -1;
+            if (fullCount !== lastFullCount || chargingIdx !== lastChargingIdx) {
+                for (let i = 0; i < CELL_COUNT; i++) {
+                    const cell = cells[i];
+                    if (i < fullCount) {
+                        cell.classList.add("on");
+                        cell.classList.remove("charging");
+                        cell.style.opacity = "1";
+                    } else if (i === chargingIdx) {
+                        cell.classList.add("on", "charging");
+                    } else {
+                        cell.classList.remove("on", "charging");
+                        cell.style.opacity = "";
+                    }
                 }
+                lastFullCount = fullCount;
+                lastChargingIdx = chargingIdx;
+            }
+            if (chargingIdx >= 0 && chargingIdx < CELL_COUNT) {
+                cells[chargingIdx].style.opacity = (.28 + .72 * partial).toFixed(2);
             }
         } else {
-            fill.style.background = "";
-            fill.style.transform = "scaleX(" + progress + ")";
+            if (lastFillBg !== "") { lastFillBg = ""; fill.style.background = ""; }
+            const fillT = "scaleX(" + progress.toFixed(4) + ")";
+            if (fillT !== lastFillT) { lastFillT = fillT; fill.style.transform = fillT; }
         }
         const digits = n => String(Math.floor(n)).padStart(2, "0");
         const clock = digits(time / 60) + ":" + digits(time % 60);
-        status.textContent = clock + " · " + rate + "×" + (solar ? " · " + Math.round(100 * progress) + "%" : "");
-        a.textContent = Math.round(output) + (solar ? " W" : " Mb/s");
-        b.textContent = solar ? total.toFixed(1) + " Wh" : total.toFixed(2) + " GB";
-        level.textContent = input.value + "%";
+        const nextStatus = clock + " · " + rate + "×" + (solar ? " · " + Math.round(100 * progress) + "%" : "");
+        const nextA = Math.round(output) + (solar ? " W" : " Mb/s");
+        const nextB = solar ? total.toFixed(1) + " Wh" : total.toFixed(2) + " GB";
+        const nextLevel = input.value + "%";
+        if (nextStatus !== lastStatus) { lastStatus = nextStatus; status.textContent = nextStatus; }
+        if (nextA !== lastA) { lastA = nextA; a.textContent = nextA; }
+        if (nextB !== lastB) { lastB = nextB; b.textContent = nextB; }
+        if (nextLevel !== lastLevel) { lastLevel = nextLevel; level.textContent = nextLevel; }
     }
 
     function reset() {
@@ -251,11 +281,13 @@ export function demonstration(panel, local, draw) {
         }
         id = mission;
         panel.dataset.lesson = part;
-        find("label").textContent = local(lesson.label);
-        find(".sim-first").textContent = local(lesson.first);
-        find(".sim-second").textContent = local(lesson.second);
-        find(".sim-note").textContent = local(lesson.note);
+        labelEl.textContent = local(lesson.label);
+        firstEl.textContent = local(lesson.first);
+        secondEl.textContent = local(lesson.second);
+        noteEl.textContent = local(lesson.note);
         action.textContent = local(lesson.action);
+        lastA = lastB = lastStatus = lastLevel = lastFillT = lastFillBg = lastSliderU = lastColor = "";
+        lastFullCount = lastChargingIdx = -1;
         if (part !== key) {
             key = part;
             if (part === "bus") {
@@ -272,6 +304,7 @@ export function demonstration(panel, local, draw) {
                 torques[0] = -24; torques[1] = 14; torques[2] = -18;
                 rpms[0] = 2900; rpms[1] = 2400; rpms[2] = 2600;
                 time = 0;
+                updateAxisTabs();
                 display();
             } else {
                 input.min = 0;
@@ -280,7 +313,10 @@ export function demonstration(panel, local, draw) {
                 input.value = 100;
                 reset();
             }
-        } else display();
+        } else {
+            if (part === "bus") updateAxisTabs();
+            display();
+        }
     }
 
     function setAxis(i) {
@@ -288,6 +324,7 @@ export function demonstration(panel, local, draw) {
         busFocus = "axis";
         activeAxis = i;
         input.value = String(Math.round(targets[i]));
+        updateAxisTabs();
         display();
         draw();
     }
@@ -295,6 +332,7 @@ export function demonstration(panel, local, draw) {
         if (key !== "bus") return;
         if (mode === "axis") return setAxis(axisIndex ?? activeAxis);
         busFocus = mode;
+        updateAxisTabs();
         display();
         draw();
     }
@@ -302,7 +340,11 @@ export function demonstration(panel, local, draw) {
         btn.onclick = () => setAxis(i);
     });
     input.oninput = () => {
-        if (key === "bus") busFocus = "axis";
+        if (key === "bus") {
+            busFocus = "axis";
+            targets[activeAxis] = Number(input.value);
+            updateAxisTabs();
+        }
         display();
         draw();
     };

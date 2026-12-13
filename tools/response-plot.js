@@ -94,11 +94,38 @@ export function responsePlot(scene) {
     });
 
     const slab = new Mesh(new RoundedBoxGeometry(1, 1, 1, 4, .037), surface);
-    const ghosts = new LineSegments(new BufferGeometry(), new LineBasicMaterial({
+    // Pre-allocate reusable GPU buffers so panning/auto-scan never allocates or deletes buffers.
+    const MAX_GHOST_VERTS = 4096;
+    const MAX_TRACE_VERTS = 512;
+    const ghostArr = new Float32Array(MAX_GHOST_VERTS * 3);
+    const ghostAttr = new Float32BufferAttribute(ghostArr, 3);
+    const ghostGeom = new BufferGeometry();
+    ghostGeom.setAttribute("position", ghostAttr);
+    ghostGeom.setDrawRange(0, 0);
+    const ghosts = new LineSegments(ghostGeom, new LineBasicMaterial({
         color: 0xffffff, transparent: true, opacity: .28
     }));
-    const trace = new Line(new BufferGeometry(), new LineBasicMaterial({ color: 0xffffff }));
-    const shade = new Mesh(new BufferGeometry(), new MeshBasicMaterial({
+
+    const traceArr = new Float32Array(MAX_TRACE_VERTS * 3);
+    const traceAttr = new Float32BufferAttribute(traceArr, 3);
+    const traceGeom = new BufferGeometry();
+    traceGeom.setAttribute("position", traceAttr);
+    traceGeom.setDrawRange(0, 0);
+    const trace = new Line(traceGeom, new LineBasicMaterial({ color: 0xffffff }));
+
+    const shadeArr = new Float32Array(MAX_TRACE_VERTS * 2 * 3);
+    const shadeAttr = new Float32BufferAttribute(shadeArr, 3);
+    const shadeIdx = new Uint16Array((MAX_TRACE_VERTS - 1) * 6);
+    for (let i = 1; i < MAX_TRACE_VERTS; i++) {
+        const b = i * 2, o = (i - 1) * 6;
+        shadeIdx[o] = b - 2; shadeIdx[o + 1] = b; shadeIdx[o + 2] = b + 1;
+        shadeIdx[o + 3] = b - 2; shadeIdx[o + 4] = b + 1; shadeIdx[o + 5] = b - 1;
+    }
+    const shadeGeom = new BufferGeometry();
+    shadeGeom.setAttribute("position", shadeAttr);
+    shadeGeom.setIndex(new BufferGeometry().setIndex(Array.from(shadeIdx)).getIndex());
+    shadeGeom.setDrawRange(0, 0);
+    const shade = new Mesh(shadeGeom, new MeshBasicMaterial({
         color: 0x0b0e24, transparent: true, opacity: .32, depthWrite: false
     }));
     const reader = new Group();
@@ -163,20 +190,24 @@ export function responsePlot(scene) {
         }
 
         // Draw faint outlines of all bands currently visible inside the sliding window.
-        const ghostPos = [];
-        allCurves.forEach((curve, idx) => {
-            if (idx === activeIndex) return;
+        let gCount = 0;
+        for (let idx = 0; idx < allCurves.length; idx++) {
+            if (idx === activeIndex) continue;
+            const curve = allCurves[idx];
             const cStart = nmToS(curve.start);
             const cEnd = nmToS(curve.start + (curve.samples.length - 1) * curve.step);
-            if (cEnd < viewStart - .005 || cStart > sEnd + .005) return;
+            if (cEnd < viewStart - .005 || cStart > sEnd + .005) continue;
             const pts = clipCurve(curve);
             for (let i = 0; i < pts.length - 1; i++) {
-                ghostPos.push(pts[i][0], pts[i][1], .509, pts[i + 1][0], pts[i + 1][1], .509);
+                if (gCount + 2 > MAX_GHOST_VERTS) break;
+                const o = gCount * 3;
+                ghostArr[o] = pts[i][0]; ghostArr[o + 1] = pts[i][1]; ghostArr[o + 2] = .509;
+                ghostArr[o + 3] = pts[i + 1][0]; ghostArr[o + 4] = pts[i + 1][1]; ghostArr[o + 5] = .509;
+                gCount += 2;
             }
-        });
-        ghosts.geometry.dispose();
-        ghosts.geometry = new BufferGeometry();
-        if (ghostPos.length) ghosts.geometry.setAttribute("position", new Float32BufferAttribute(ghostPos, 3));
+        }
+        ghostAttr.needsUpdate = true;
+        ghostGeom.setDrawRange(0, gCount);
 
         // Draw active band's bold crisp white trace and translucent under-fill using its
         // exact measured vertices + flat baseline extensions to the slab edges.
@@ -191,20 +222,20 @@ export function responsePlot(scene) {
             const end = pts.at(-1);
             if (end[0] < .5 - 1e-5) full.push([end[0], -.42], [.5, -.42]);
         }
-        const crest = [], positions = [], indices = [];
-        full.forEach(([x, y], i) => {
-            crest.push(new Vector3(x, y, .515));
-            positions.push(x, -.45, .508, x, y, .508);
-            const b = i * 2;
-            if (i) indices.push(b - 2, b, b + 1, b - 2, b + 1, b - 1);
-        });
-        shade.geometry.dispose();
-        shade.geometry = new BufferGeometry();
-        shade.geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
-        shade.geometry.setIndex(indices);
-        trace.geometry.dispose();
-        trace.geometry = new BufferGeometry().setFromPoints(crest);
-        scene.add(group);
+        const n = Math.min(full.length, MAX_TRACE_VERTS);
+        for (let i = 0; i < n; i++) {
+            const [x, y] = full[i];
+            const to = i * 3;
+            traceArr[to] = x; traceArr[to + 1] = y; traceArr[to + 2] = .515;
+            const so = i * 6;
+            shadeArr[so] = x; shadeArr[so + 1] = -.45; shadeArr[so + 2] = .508;
+            shadeArr[so + 3] = x; shadeArr[so + 4] = y; shadeArr[so + 5] = .508;
+        }
+        traceAttr.needsUpdate = true;
+        traceGeom.setDrawRange(0, n);
+        shadeAttr.needsUpdate = true;
+        shadeGeom.setDrawRange(0, n > 1 ? (n - 1) * 6 : 0);
+        if (!group.parent) scene.add(group);
     }
 
     function sample(x, y) {

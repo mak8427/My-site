@@ -109,29 +109,42 @@ export function bandSelector(scene, container, scan, local, change, draw) {
     const edgeLeft = scan.querySelector(".edge-left");
     const edgeRight = scan.querySelector(".edge-right");
     const plot = responsePlot(scene);
+    // Pre-allocate a fixed pool of tick labels so panning never creates/destroys DOM nodes.
+    const tickPool = Array.from({ length: 18 }, () => {
+        const span = document.createElement("span");
+        span.hidden = true;
+        ticks.append(span);
+        return span;
+    });
+    // Precompute peak wavelength per band once instead of scanning samples every frame.
+    const peaks = curves.map(list => list.map(({ start, step, samples }) => {
+        let bestI = 0, bestV = -1;
+        for (let i = 0; i < samples.length; i++) {
+            if (samples[i] > bestV) { bestV = samples[i]; bestI = i; }
+        }
+        return start + step * bestI;
+    }));
 
     let active = -1, id = 0, manual = false, drag = null, phase = 0, wavePhase = 0;
     let viewStart = 0, viewSpan = .42, cursorU = .65, panVelocity = 0, mapper = createMapper(ribbons[0]);
     let sliderActive = false, lastNm = 560;
-
-    const peak = index => {
-        const { start, step, samples } = curves[id][index];
-        return start + step * samples.indexOf(Math.max(...samples));
-    };
+    let prevViewStart = -1, prevActive = -2, prevMission = -1, prevLang = "";
+    let lastNmText = "", lastRespText = "", lastRegionText = "", lastNoteFlag = -1, lastLitCount = -1, lastHex = "";
 
     function nearest(nm) {
         // Prefer narrow colour channels over broad PAN unless no other band responds.
         let best = 0, score = -Infinity;
-        curves[id].forEach((curve, i) => {
-            if (!id && i === 7) return;
-            const s = sensitivity(curve, nm);
-            const dist = Math.abs(peak(i) - nm) / Math.max(400, nm);
+        const list = curves[id], missionPeaks = peaks[id];
+        for (let i = 0; i < list.length; i++) {
+            if (!id && i === 7) continue;
+            const s = sensitivity(list[i], nm);
+            const dist = Math.abs(missionPeaks[i] - nm) / Math.max(400, nm);
             const candidate = s - dist * .04;
             if (candidate > score) {
                 best = i;
                 score = candidate;
             }
-        });
+        }
         return best;
     }
 
@@ -144,19 +157,24 @@ export function bandSelector(scene, container, scan, local, change, draw) {
 
     function renderTicks() {
         const ribbon = ribbons[id];
-        ticks.replaceChildren();
         const sEnd = viewStart + viewSpan;
-        let lastPct = -15;
+        let lastPct = -15, used = 0;
         for (const nm of ribbon.ticks) {
             const s = mapper.nmToS(nm);
             if (s < viewStart - .002 || s > sEnd + .002) continue;
             const pct = ((s - viewStart) / viewSpan) * 100;
             if (pct - lastPct < 7.5 && nm !== ribbon.ticks.at(-1)) continue;
+            if (used >= tickPool.length) break;
             lastPct = pct;
-            const label = document.createElement("span");
-            label.style.left = pct.toFixed(2) + "%";
-            label.textContent = nm >= 10000 ? (nm / 1000).toFixed(1) + "µ" : String(nm);
-            ticks.append(label);
+            const label = tickPool[used++];
+            const text = nm >= 10000 ? (nm / 1000).toFixed(1) + "µ" : String(nm);
+            const left = pct.toFixed(2) + "%";
+            if (label.hidden) label.hidden = false;
+            if (label.style.left !== left) label.style.left = left;
+            if (label.textContent !== text) label.textContent = text;
+        }
+        for (let i = used; i < tickPool.length; i++) {
+            if (!tickPool[i].hidden) tickPool[i].hidden = true;
         }
     }
 
@@ -176,79 +194,112 @@ export function bandSelector(scene, container, scan, local, change, draw) {
 
     function drawWave(nm) {
         if (!wavePath) return;
-        // Dramatic physical contrast: ~11.5 tight rapid cycles in violet (380 nm),
-        // ~4 in red (700 nm), ~1.1 in SWIR (2200 nm), and ~0.55 broad wave in thermal IR.
         const cycles = Math.max(.55, Math.min(11.5, 11.5 * Math.pow(380 / Math.max(380, nm), .92)));
-        const pts = [];
-        const steps = 80;
+        let d = "";
+        const steps = 48;
         for (let i = 0; i <= steps; i++) {
             const t = i / steps;
             const x = (t * 84).toFixed(1);
             const env = Math.sin(t * Math.PI);
-            const y = (11 - Math.sin(t * cycles * Math.PI * 2 - wavePhase) * (5.6 + 2.6 * env)).toFixed(2);
-            pts.push((i ? "L" : "M") + x + "," + y);
+            const y = (11 - Math.sin(t * cycles * Math.PI * 2 - wavePhase) * (5.6 + 2.6 * env)).toFixed(1);
+            d += (i ? "L" : "M") + x + "," + y;
         }
-        wavePath.setAttribute("d", pts.join(""));
+        wavePath.setAttribute("d", d);
     }
 
-    function updateReadout(nm, response, color, s) {
+    function updateReadout(nm, response, color, s, bandChanged, windowChanged) {
         lastNm = nm;
+        const lang = document.documentElement.lang;
+        const langChanged = lang !== prevLang;
+        if (langChanged) prevLang = lang;
         const band = spectra[id][active];
-        const sensor = id ? "S2A · MSI" : active < 9 ? "OLI" : "TIRS";
-        const wavelength = typeof band.wavelength === "number"
-            ? band.wavelength.toLocaleString(document.documentElement.lang, { useGrouping: false })
-            : band.wavelength;
-        if (bandBadge) {
-            bandBadge.textContent = band.label + " · " + local(band.name);
-            bandBadge.style.setProperty("--band-color", band.color);
+        if (bandChanged || langChanged) {
+            const sensor = id ? "S2A · MSI" : active < 9 ? "OLI" : "TIRS";
+            const wavelength = typeof band.wavelength === "number"
+                ? band.wavelength.toLocaleString(lang, { useGrouping: false })
+                : band.wavelength;
+            if (bandBadge) {
+                bandBadge.textContent = band.label + " · " + local(band.name);
+                bandBadge.style.setProperty("--band-color", band.color);
+            }
+            result.textContent = sensor + "  /  " + wavelength + " nm  /  " + band.resolution + " m";
         }
-        if (regionTag) regionTag.textContent = regionName(nm);
-        result.textContent = sensor + "  /  " + wavelength + " nm  /  " + band.resolution + " m";
-        note.textContent = nm > 740
-            ? local([
-                "Infrared in false colour · push past either edge to pan through all bands",
-                "Infrarosso in falsi colori · spingi ai bordi per scorrere tutte le bande",
-                "Infrarot in Falschfarben · an die Ränder ziehen, um weitere Bänder zu zeigen"
-            ])
-            : local([
-                "Visible spectrum · push right past 740 nm to reveal infrared bands",
-                "Spettro visibile · spingi oltre 740 nm per rivelare le bande infrarosse",
-                "Sichtbares Spektrum · über 740 nm hinausziehen, um Infrarotbänder zu zeigen"
-            ]);
-        const label = local(["Response", "Risposta", "Empfindlichkeit"]);
+        const reg = regionName(nm);
+        if (regionTag && reg !== lastRegionText) {
+            lastRegionText = reg;
+            regionTag.textContent = reg;
+        }
+        const noteFlag = nm > 740 ? 1 : 0;
+        if (noteFlag !== lastNoteFlag || langChanged) {
+            lastNoteFlag = noteFlag;
+            note.textContent = noteFlag
+                ? local([
+                    "Infrared in false colour · push past either edge to pan through all bands",
+                    "Infrarosso in falsi colori · spingi ai bordi per scorrere tutte le bande",
+                    "Infrarot in Falschfarben · an die Ränder ziehen, um weitere Bänder zu zeigen"
+                ])
+                : local([
+                    "Visible spectrum · push right past 740 nm to reveal infrared bands",
+                    "Spettro visibile · spingi oltre 740 nm per rivelare le bande infrarosse",
+                    "Sichtbares Spektrum · über 740 nm hinausziehen, um Infrarotbänder zu zeigen"
+                ]);
+        }
         const pct = Math.round(response * 100);
         const nmText = nm >= 10000 ? (nm / 1000).toFixed(2) + " µm" : Math.round(nm) + " nm";
-        const text = nmText + "  ·  " + band.label + "  " + label + " " + pct + "%";
+        const respText = band.label + " " + pct + "%";
         control.value = Math.round(cursorU * 1000);
-        control.setAttribute("aria-valuetext", text);
         control.style.setProperty("--u", cursorU.toFixed(4));
-        if (nmReadout) nmReadout.textContent = nmText;
-        if (respReadout) respReadout.textContent = band.label + " " + pct + "%";
+        if (nmText !== lastNmText || respText !== lastRespText || langChanged) {
+            const label = local(["Response", "Risposta", "Empfindlichkeit"]);
+            control.setAttribute("aria-valuetext", nmText + "  ·  " + band.label + "  " + label + " " + pct + "%");
+        }
+        if (nmReadout && nmText !== lastNmText) {
+            lastNmText = nmText;
+            nmReadout.textContent = nmText;
+        }
+        if (respReadout && respText !== lastRespText) {
+            lastRespText = respText;
+            respReadout.textContent = respText;
+        }
         drawWave(nm);
         const litCount = Math.round(response * respBars.length);
-        respBars.forEach((bar, i) => {
-            bar.classList.toggle("on", i < litCount);
-            bar.classList.toggle("peak", i === litCount - 1 && litCount > 0);
-        });
-        if (specWin) {
+        if (litCount !== lastLitCount) {
+            lastLitCount = litCount;
+            for (let i = 0; i < respBars.length; i++) {
+                respBars[i].classList.toggle("on", i < litCount);
+                respBars[i].classList.toggle("peak", i === litCount - 1 && litCount > 0);
+            }
+        }
+        if (specWin && windowChanged) {
             specWin.style.left = (viewStart * 100).toFixed(2) + "%";
             specWin.style.width = (viewSpan * 100).toFixed(2) + "%";
         }
         if (specDot) specDot.style.left = (s * 100).toFixed(2) + "%";
-        scan.style.setProperty("--light", "#" + color.getHexString());
+        const hex = "#" + color.getHexString();
+        if (hex !== lastHex) {
+            lastHex = hex;
+            scan.style.setProperty("--light", hex);
+        }
     }
 
-    function apply(rebuildPlot = true) {
+    function apply(forceRebuild = false) {
         const s = Math.max(0, Math.min(1, viewStart + cursorU * viewSpan));
         const nm = mapper.sToNm(s);
         active = nearest(nm);
         const response = sensitivity(curves[id][active], nm);
         const color = wavelengthColor(nm);
-        if (rebuildPlot) plot.updateWindow(curves[id], active, viewStart, viewSpan, mapper.sToNm, mapper.nmToS);
+        const windowChanged = forceRebuild || id !== prevMission || Math.abs(viewStart - prevViewStart) > 1e-5;
+        const bandChanged = forceRebuild || id !== prevMission || active !== prevActive;
+        if (windowChanged || bandChanged) {
+            plot.updateWindow(curves[id], active, viewStart, viewSpan, mapper.sToNm, mapper.nmToS);
+            if (windowChanged) renderTicks();
+            prevViewStart = viewStart;
+            prevActive = active;
+            prevMission = id;
+        }
         plot.sample(cursorU, response);
-        renderTicks();
-        updateEdges();
-        updateReadout(nm, response, color, s);
+        if (windowChanged) updateEdges();
+        updateReadout(nm, response, color, s, bandChanged, windowChanged);
         change(active, nm, response, color);
     }
 
@@ -377,9 +428,9 @@ export function bandSelector(scene, container, scan, local, change, draw) {
             else if (s < viewStart + margin) viewStart = Math.max(0, s - margin);
             cursorU = Math.max(0, Math.min(1, (s - viewStart) / viewSpan));
             panVelocity = 0;
-            apply(true);
+            apply(false);
         } else if (panVelocity) {
-            if (panBy(panVelocity * dt)) apply(true);
+            if (panBy(panVelocity * dt)) apply(false);
             else {
                 panVelocity = 0;
                 updateEdges();

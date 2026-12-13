@@ -1,16 +1,30 @@
 @font-face {
-  font-family: Inter;
-  src: url("assets/fonts/inter.woff2") format("woff2");
-  font-weight: 100 900;
+  font-family: InstrumentSans;
+  src: url("assets/fonts/instrument-sans.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
-
 @font-face {
-  font-family: Archivo;
-  src: url("assets/fonts/archivo.woff2") format("woff2");
-  font-weight: 100 900;
-  font-stretch: 62% 125%;
+  font-family: InstrumentSans;
+  src: url("assets/fonts/instrument-sans-ext.woff2") format("woff2");
+  font-weight: 400 700;
   font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: Syne;
+  src: url("assets/fonts/syne.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: Syne;
+  src: url("assets/fonts/syne-ext.woff2") format("woff2");
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
 }
 @font-face {
   font-family: Instrument;
@@ -50,7 +64,7 @@
 * { box-sizing: border-box; }
 body, h1, h2, h3, h4, figure, p { margin: 0; }
 body {
-  font: 400 16px/1.65 Inter, Arial, sans-serif;
+  font: 400 16px/1.65 InstrumentSans, system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
   -webkit-font-smoothing: antialiased;
@@ -101,10 +115,9 @@ header {
 .bar { width: 100%; height: var(--header); justify-content: space-between; padding-left: 3%; }
 .brand {
   gap: 10px;
-  font: 760 22px/1 Archivo, sans-serif;
-  letter-spacing: -.055em;
+  font: 700 20px/1 Syne, sans-serif;
+  letter-spacing: -.03em;
   text-transform: none;
-  font-stretch: 107%;
 }
 nav { gap: clamp(30px, 3.2vw, 65px); }
 nav a { color: var(--body); }
@@ -233,46 +246,36 @@ body.exploring #profile { border-bottom-color: transparent; }
 .eyebrow, .meta { color: var(--accent); }
 .eyebrow { display: flex; gap: 12px; align-items: center; letter-spacing: .12em; }
 .eyebrow::before { content: ""; height: 7px; width: 7px; background: currentColor; flex: none; }
-h1, h2, h3, h4 { font-family: Archivo, Inter, sans-serif; font-weight: 680; text-wrap: balance; }
+h1, h2, h3, h4 { font-family: Syne, InstrumentSans, sans-serif; font-weight: 700; text-wrap: balance; }
 h1 {
-  font-size: min(6.88vw, 13svh, 146px);
-  font-weight: 820;
-  font-stretch: 112%;
+  font-size: min(5.9vw, 12svh, 128px);
+  font-weight: 800;
   line-height: .96;
   text-transform: uppercase;
-  letter-spacing: -.055em;
-  word-spacing: .045em;
-  margin-block: 27px 24px;
+  letter-spacing: -.035em;
+  word-spacing: .04em;
+  margin-block: 24px 22px;
 }
 .intro p {
-  font: 400 clamp(23px,2.1vw,36px)/1.28 Inter, sans-serif;
-  max-width: 20em;
+  font: 400 clamp(22px,2vw,34px)/1.3 InstrumentSans, sans-serif;
+  max-width: 21em;
   text-wrap: balance;
   color: var(--ink);
-  letter-spacing: -.045em;
+  letter-spacing: -.025em;
 }
 .intro p span:first-child { display: block; }
-.intro em { white-space: nowrap; font: italic 1.21em/1 Instrument, Georgia, serif; letter-spacing: -.02em; }
+.intro em { white-space: nowrap; font: italic 1.24em/1 Instrument, Georgia, serif; letter-spacing: -.015em; }
 .actions { gap: 12px; margin-top: 37px; }
 .block { padding-block: clamp(75px, 7.5vw, 125px); }
 .block + .block, footer { border-top: 1px solid var(--line); }
-h2 { font-size: clamp(38px, 3.75vw, 62px); line-height: 1.1; letter-spacing: -.055em; margin: 20px 0 32px; }
-h3 { font-size: clamp(21px,1.8vw,30px); line-height: 1.32; letter-spacing: -.035em; }
+h2 { font-size: clamp(34px, 3.4vw, 56px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 28px; }
+h3 { font-size: clamp(20px,1.7vw,28px); line-height: 1.3; letter-spacing: -.025em; }
 p { color: var(--body); }
 .block p { max-width: 62ch; }
 .block > div > p, #contact p { font-size: clamp(16px,1.16vw,19px); margin-top: 18px; }
 .split { display: grid; grid-template-columns: 1fr 1.08fr; align-items: center; gap: 7%; }
 .text-link { margin-top: 26px; gap: 12px; font-weight: 550; color: var(--accent); width: fit-content; }
 .text-link:hover { text-decoration: underline; text-underline-offset: .3em; }
-.link-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 14px 26px;
-  margin-top: 26px;
-}
-.link-row .text-link { margin-top: 0; }
-.link-row .text-link svg { width: 15px; height: 15px; }
 .figure-tools, .figure-tools > div, .figure-tools button {
   display: flex;
   align-items: center;
@@ -375,7 +378,7 @@ figcaption a { text-decoration: underline; }
 .project-grid .meta { margin-top: auto; letter-spacing: .04em; }
 #about { grid-template-columns: 36% 1fr; gap: 10%; }
 .portrait { width: 100%; height: auto; border: 1px solid var(--line); }
-#contact .text-link { font-family: Inter, sans-serif; text-transform: none; font-size: clamp(17px,2.4vw,36px); letter-spacing: -.04em; }
+#contact .text-link { font-family: InstrumentSans, sans-serif; text-transform: none; font-size: clamp(17px,2.4vw,36px); letter-spacing: -.03em; }
 #contact .social { margin-top: 30px; }
 footer { padding: 28px 0; }
 footer .cloud-credit { margin-right: 36px; }
@@ -396,7 +399,6 @@ details div {
 .top { transform: rotate(180deg); display: flex; }
 .project-grid a + a { border-left: 1px solid var(--line); }
 .project-grid a:hover { background: var(--surface); }
-.block h2 { font-stretch: 110%; }
 
 #experience {
   display: grid;
@@ -462,29 +464,22 @@ details div {
 .light .timeline-mark, .light .brand img { filter: drop-shadow(0 1px 2px #060e2855); }
 .timeline .meta { display: block; }
 .timeline h4 { margin: 7px 0; font-size: clamp(20px, 1.65vw, 26px); }
-.timeline p { font-size: 15px; }
-.entry-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 12px;
-}
-.entry-links a {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font: 500 11px/1.4 var(--mono);
-  text-transform: uppercase;
-  letter-spacing: .065em;
+.timeline-title { display: inline; }
+.timeline-title svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-left: 7px;
+  width: 15px;
+  height: 15px;
   color: var(--accent);
-  padding-bottom: 2px;
-  border-bottom: 1px solid color-mix(in srgb, var(--accent) 34%, transparent);
+  opacity: .68;
+  transition: opacity .2s, transform .2s;
 }
-.entry-links a:hover {
-  color: var(--ink);
-  border-bottom-color: var(--accent);
+.timeline-title:hover svg {
+  opacity: 1;
+  transform: translate(2px, -2px);
 }
-.entry-links svg { width: 12px; height: 12px; }
+.timeline p { font-size: 15px; }
 
 /* The camera stays in viewport coordinates while the document scrolls beneath it. */
 /* Keep the scene below navigation, content and controls, even while the
@@ -619,9 +614,6 @@ body:has(canvas.ready:not([hidden])) .landing img { visibility: hidden; }
 #orbit-view.ready:not([hidden]) ~ main #profile.discover:not(.in-flight) .mission a {
   border-color: var(--accent);
 }
-#orbit-view.ready:not([hidden]) ~ main #profile.discover:not(.in-flight):not(.paused) .mission a {
-  animation: mission-glow 2.6s ease-in-out infinite;
-}
 #orbit-view.ready:not([hidden]) ~ main #profile.discover:not(.in-flight) .mission a:hover .mission-cue {
   background: var(--bg);
   color: var(--accent);
@@ -644,19 +636,14 @@ body:has(canvas.ready:not([hidden])) .landing img { visibility: hidden; }
   height: 6px;
   border-radius: 50%;
   background: var(--accent);
-  box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 60%, transparent);
 }
 #orbit-view.ready:not([hidden]) ~ main #profile.discover:not(.paused) .playback span::before {
   animation: mission-ping 2.4s cubic-bezier(.16, 1, .3, 1) infinite;
 }
 @keyframes mission-ping {
-  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 72%, transparent); }
-  70% { box-shadow: 0 0 0 14px color-mix(in srgb, var(--accent) 0%, transparent); }
-  100% { box-shadow: 0 0 0 14px transparent; }
-}
-@keyframes mission-glow {
-  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 18%, transparent); }
-  50% { box-shadow: 0 0 16px color-mix(in srgb, var(--accent) 34%, transparent); }
+  0% { transform: scale(1); opacity: 1; }
+  55% { transform: scale(1.85); opacity: .48; }
+  100% { transform: scale(1); opacity: 1; }
 }
 
 /* The annotations share the orbit camera. Only the text and controls change. */
@@ -946,7 +933,7 @@ body.exploring { overflow: hidden; }
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  font: 500 14px/1.2 Archivo, sans-serif;
+  font: 500 14px/1.2 Syne, sans-serif;
   color: var(--ink);
 }
 .band-badge::before {
@@ -1374,7 +1361,7 @@ body.exploring { overflow: hidden; }
 }
 .sim-metric strong {
   display: block;
-  font: 630 clamp(20px, 1.8vw, 30px) Archivo, sans-serif;
+  font: 700 clamp(20px, 1.8vw, 30px) Syne, sans-serif;
   font-variant-numeric: tabular-nums;
   text-transform: none;
   color: var(--ink);
@@ -1442,7 +1429,7 @@ body.exploring { overflow: hidden; }
 }
 .experiment .sim-action, .sim-level { text-align: right; color: var(--accent); text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .experiment .sim-action { min-height: 36px; }
-.sim-note { font: 400 13px/1.45 Inter, sans-serif; text-transform: none; margin-top: 6px; }
+.sim-note { font: 400 13px/1.45 InstrumentSans, sans-serif; text-transform: none; margin-top: 6px; }
 .viewer-info:has(.experiment:not([hidden]), .flight-board:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
 .viewer-info:has(.experiment:not([hidden])) #part-info { font-size: 15px; }
 
@@ -1503,7 +1490,7 @@ body:has(.annotation.expanded) #scroll-ruler {
   position: absolute;
   top: 0;
   left: 0;
-  font: 700 24px/1 Archivo, sans-serif;
+  font: 700 24px/1 Syne, sans-serif;
   letter-spacing: .04em;
   white-space: pre;
   text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg);

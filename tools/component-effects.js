@@ -1,7 +1,8 @@
 import {
-    BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide, Float32BufferAttribute, Group,
-    Line, LineBasicMaterial, Mesh, MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry,
-    ShaderMaterial, SphereGeometry, TorusGeometry, Vector3
+    AdditiveBlending, BufferGeometry, Color, ConeGeometry, CylinderGeometry, DoubleSide,
+    Float32BufferAttribute, Group, InstancedMesh, Line, LineBasicMaterial, Matrix4, Mesh,
+    MeshBasicMaterial, MeshStandardMaterial, PlaneGeometry, Quaternion, ShaderMaterial,
+    SphereGeometry, TorusGeometry, Vector3
 } from "three";
 import { spectra } from "./bands.js";
 
@@ -14,8 +15,8 @@ const uniform = value => ({ value });
 // wave normals live in spacecraft coordinates. The depth test hides rays on
 // the far side of the model, including while the visitor turns it by hand.
 function field(root, paths, clock, band) {
-    const positions = [], directions = [], normals = [], colors = [], params = [], indices = [];
-    for (const { start, end, color, index = -1, normal = v(), frequency = 0, offset = 0 } of paths) {
+    const positions = [], directions = [], normals = [], colors = [], params = [], ranks = [], indices = [];
+    for (const { start, end, color, index = -1, normal = v(), frequency = 0, offset = 0, rank = -1 } of paths) {
         const segments = frequency ? 128 : 1;
         const axis = end.clone().sub(start).normalize();
         for (let j = 0; j <= segments; j++) {
@@ -28,6 +29,7 @@ function field(root, paths, clock, band) {
                 normals.push(...normal);
                 colors.push(...new Color(color));
                 params.push(t, side, index, offset + frequency);
+                ranks.push(rank);
             }
             if (j) indices.push(base-2, base-1, base, base, base-1, base+1);
         }
@@ -36,17 +38,20 @@ function field(root, paths, clock, band) {
     for (const [name, data] of Object.entries({ position: positions, direction: directions, wave: normals, tint: colors, params })) {
         geometry.setAttribute(name, new Float32BufferAttribute(data, name === "params" ? 4 : 3));
     }
+    geometry.setAttribute("rank", new Float32BufferAttribute(ranks, 1));
     geometry.setIndex(indices);
     const material = new ShaderMaterial({
-        uniforms: { seconds: clock, band, frequency: uniform(9), selectedHue: uniform(new Color()), intensity: uniform(1) },
+        uniforms: { seconds: clock, band, frequency: uniform(9), selectedHue: uniform(new Color()), intensity: uniform(1), cutoff: uniform(2) },
         transparent: true, depthWrite: false, side: DoubleSide, forceSinglePass: true,
         vertexShader: `
             attribute vec3 direction, wave, tint;
             attribute vec4 params;
+            attribute float rank;
             uniform float seconds, band, frequency;
             uniform vec3 selectedHue;
             varying vec3 hue;
             varying vec4 beam;
+            varying float vRank;
             void main() {
                 float t = params.x;
                 float chosen = 1. - step(.25, abs(params.z - band));
@@ -60,13 +65,16 @@ function field(root, paths, clock, band) {
                 view.xy += across * params.y * max(width, 3.);
                 hue = mix(tint,selectedHue,chosen);
                 beam = vec4(t, params.y, chosen, mix(params.w, params.z * .081, spectral));
+                vRank = rank;
                 gl_Position = projectionMatrix * view;
             }`,
         fragmentShader: `
             varying vec3 hue;
             varying vec4 beam;
-            uniform float seconds, intensity;
+            varying float vRank;
+            uniform float seconds, intensity, cutoff;
             void main() {
+                if (vRank >= cutoff) discard;
                 float t = beam.x, d = abs(beam.y);
                 float tip = fract(seconds * .74 + beam.w) * 1.28 - .08;
                 float pulse = exp(-abs(t-tip) * (t > tip ? 135. : 17.));
@@ -97,7 +105,7 @@ function lit(color, opacity = 1) {
 }
 
 function ring(root, center, axis, radius, thickness, color) {
-    const item = mesh(root, new TorusGeometry(radius, thickness, 8, 80), lit(color), center);
+    const item = mesh(root, new TorusGeometry(radius, thickness, 6, 42), lit(color), center);
     item.quaternion.setFromUnitVectors(v(0,0,1), axis);
     return item;
 }
@@ -177,10 +185,11 @@ function imager(root, id, clock, band) {
     const sweepLine = new Line(sweepGeom, sweepBeamMat);
     root.add(swath, sweepLine);
 
-    const tmpA = new Vector3(), tmpB = new Vector3();
+    const tmpA = new Vector3(), tmpB = new Vector3(), tmpOffset = new Vector3();
+    const defaultCol = new Color(0x58d6ff);
     return time => {
         const entry = paths[band.value] || paths[0];
-        const col = band.color || new Color(0x58d6ff);
+        const col = band.color || defaultCol;
         const resp = band.response ?? 1;
         halo.position.copy(entry.end);
         halo.material.color.copy(col);
@@ -191,17 +200,17 @@ function imager(root, id, clock, band) {
 
         // Smooth ping-pong pushbroom scan across the swath width.
         const sweep = Math.sin(time * 1.65) * .48;
-        const offset = across.clone().multiplyScalar(sweep * width);
-        scanBar.position.copy(offset);
-        scanGlow.position.copy(offset);
+        tmpOffset.copy(across).multiplyScalar(sweep * width);
+        scanBar.position.copy(tmpOffset);
+        scanGlow.position.copy(tmpOffset);
         scanGlowMat.color.copy(col);
         matPlane.color.copy(col);
         borderMat.color.copy(col);
         sweepBeamMat.color.copy(col);
         sweepBeamMat.opacity = .25 + .55 * Math.max(.25, resp);
 
-        tmpA.copy(swathCenter).add(offset).addScaledVector(forward, -hd);
-        tmpB.copy(swathCenter).add(offset).addScaledVector(forward, hd);
+        tmpA.copy(swathCenter).add(tmpOffset).addScaledVector(forward, -hd);
+        tmpB.copy(swathCenter).add(tmpOffset).addScaledVector(forward, hd);
         const pos = sweepGeom.attributes.position;
         pos.setXYZ(0, tmpA.x, tmpA.y, tmpA.z);
         pos.setXYZ(1, entry.end.x, entry.end.y, entry.end.z);
@@ -216,49 +225,85 @@ function solar(root, id, clock, band) {
     const short = id ? v(0,.229,.974) : v(.3907,.9205,0);
     const axis = long.clone().cross(short).normalize();
     const sun = id ? v(-.13,-.19,.4) : v(-.19,.45,.21);
-    const hits = [];
-    const cols = 12, rows = 2;
-    const total = cols * rows;
+    const cols = 12, rows = 2, total = cols * rows;
+    const paths = [], hits = [];
     for (let i = 0; i < cols; i++) {
         for (let j = 0; j < rows; j++) {
             const end = center.clone().addScaledVector(long, (i - (cols - 1) / 2) * .051)
                 .addScaledVector(short, (j - .5) * (id ? .13 : .076));
             const offset = (i * .618 + j * .38) % 1;
-            // Golden-ratio priority rank so photons thin out evenly across the whole wing.
             const rank = ((i * 7 + j * 13) % total) / total;
-            const beam = field(root, [{ start: end.clone().add(sun), end, color: j ? 0xffde77 : 0xffb44e, offset }], clock, band);
-            const spot = mesh(root, new SphereGeometry(.004, 12, 8), lit(0xfff1a8), end);
-            const halo = ring(root, end, axis, .012, .0013, 0xffc950);
-            const photon = mesh(root, new SphereGeometry(.0052, 12, 8), lit(0xfff3a5), end);
-            const glow = mesh(root, new SphereGeometry(.0115, 12, 8), lit(0xffc346, .22), end);
-            hits.push({ beam, spot, halo, offset, rank, photon, glow, end });
+            paths.push({ start: end.clone().add(sun), end, color: j ? 0xffde77 : 0xffb44e, offset, rank });
+            hits.push({ end, offset, rank });
         }
     }
+    // Single batched beam draw call + 4 InstancedMeshes (120 draw calls -> 5 draw calls).
+    const beams = field(root, paths, clock, band);
+    const spotMesh = new InstancedMesh(new SphereGeometry(.004, 10, 8), lit(0xfff1a8), total);
+    const haloMat = new MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false, blending: AdditiveBlending });
+    const haloMesh = new InstancedMesh(new TorusGeometry(.012, .0013, 6, 24), haloMat, total);
+    const photonMesh = new InstancedMesh(new SphereGeometry(.0052, 10, 8), lit(0xfff3a5), total);
+    const glowMat = lit(0xffc346, .22);
+    const glowMesh = new InstancedMesh(new SphereGeometry(.0115, 10, 8), glowMat, total);
+    root.add(spotMesh, haloMesh, photonMesh, glowMesh);
+
+    const haloQuat = new Quaternion().setFromUnitVectors(v(0, 0, 1), axis);
+    const idQuat = new Quaternion();
+    const mat4 = new Matrix4(), pos = new Vector3(), scl = new Vector3();
+    const zeroMat = new Matrix4().makeScale(0, 0, 0);
+    const haloTint = new Color(0xffc950), tmpCol = new Color();
+
     return (time, flight, demo) => {
         const light = demo.intensity;
         const speed = .55 + .35 * light;
-        for (const { beam, spot, halo, offset, rank, photon, glow, end } of hits) {
+        beams.visible = light > 0;
+        if (beams.visible) {
+            beams.material.uniforms.cutoff.value = light;
+            beams.material.uniforms.intensity.value = .45 + .55 * Math.sqrt(light);
+        }
+        glowMat.opacity = .14 + .14 * light;
+        const pScale = .75 + .35 * Math.sqrt(light);
+
+        for (let i = 0; i < total; i++) {
+            const { end, offset, rank } = hits[i];
             const active = light > 0 && rank < light;
-            beam.visible = active;
-            if (active) beam.material.uniforms.intensity.value = .45 + .55 * Math.sqrt(light);
+            if (!active) {
+                spotMesh.setMatrixAt(i, zeroMat);
+                haloMesh.setMatrixAt(i, zeroMat);
+                photonMesh.setMatrixAt(i, zeroMat);
+                glowMesh.setMatrixAt(i, zeroMat);
+                continue;
+            }
             const fraction = (time * speed + offset) % 1;
             const t = fraction * 1.28 - .08;
-            photon.visible = glow.visible = active && t >= 0 && t < 1;
-            if (photon.visible) {
-                photon.position.copy(end).addScaledVector(sun, 1 - t);
-                glow.position.copy(photon.position);
-                photon.scale.setScalar(.75 + .35 * Math.sqrt(light));
-                glow.material.opacity = (.14 + .14 * light);
+            if (t >= 0 && t < 1) {
+                pos.copy(end).addScaledVector(sun, 1 - t);
+                scl.setScalar(pScale);
+                mat4.compose(pos, idQuat, scl);
+                photonMesh.setMatrixAt(i, mat4);
+                scl.setScalar(1);
+                mat4.compose(pos, idQuat, scl);
+                glowMesh.setMatrixAt(i, mat4);
+            } else {
+                photonMesh.setMatrixAt(i, zeroMat);
+                glowMesh.setMatrixAt(i, zeroMat);
             }
-            spot.visible = halo.visible = active;
-            if (active) {
-                const age = (fraction + .15625) % 1;
-                const impact = Math.exp(-age * 6) * (.55 + .45 * light);
-                spot.scale.setScalar(.45 + 1.1 * impact);
-                halo.scale.setScalar(.3 + 2.3 * age);
-                halo.material.opacity = impact;
-            }
+            const age = (fraction + .15625) % 1;
+            const impact = Math.exp(-age * 6) * (.55 + .45 * light);
+            scl.setScalar(.45 + 1.1 * impact);
+            mat4.compose(end, idQuat, scl);
+            spotMesh.setMatrixAt(i, mat4);
+            scl.setScalar(.3 + 2.3 * age);
+            mat4.compose(end, haloQuat, scl);
+            haloMesh.setMatrixAt(i, mat4);
+            tmpCol.copy(haloTint).multiplyScalar(impact);
+            haloMesh.setColorAt(i, tmpCol);
         }
+        spotMesh.instanceMatrix.needsUpdate = true;
+        haloMesh.instanceMatrix.needsUpdate = true;
+        if (haloMesh.instanceColor) haloMesh.instanceColor.needsUpdate = true;
+        photonMesh.instanceMatrix.needsUpdate = true;
+        glowMesh.instanceMatrix.needsUpdate = true;
     };
 }
 
@@ -292,7 +337,7 @@ function downlink(root, id) {
 function propulsion(root, id, clock, band) {
     const center = id ? v(.305,0,-.116) : v(-.252,.132,.063);
     const radius = id ? .069 : .049;
-    const shell = mesh(root,new SphereGeometry(radius,48,32),metal(0x54b8bf),center);
+    const shell = mesh(root,new SphereGeometry(radius,24,16),metal(0x54b8bf),center);
     shell.material.emissive.setHex(0x063e45);
     for (const n of [v(1,0,0),v(0,1,0),v(0,0,1)]) ring(root,center,n,radius,.002,0xb4e9f2);
     // Keep this schematic set of four control axes aligned with the keyboard
@@ -426,6 +471,7 @@ function guidance(root, id) {
 
     const lockColor = new Color(0x3de085);
     const slewColor = new Color(0xffb44e);
+    const whiteColor = new Color(0xffffff);
     const curColor = new Color();
 
     return (time, flight, demo) => {
@@ -461,7 +507,7 @@ function guidance(root, id) {
             : (locked ? 1 + .05 * Math.sin(time * 3.5) : 1 + .14 * Math.sin(time * 12));
         reticleOuter.scale.setScalar(pulse);
         reticleInner.scale.setScalar(1 + .08 * Math.sin(time * 5));
-        targetDot.material.color.copy(locked ? lockColor : new Color(0xffffff));
+        targetDot.material.color.copy(locked ? lockColor : whiteColor);
 
         const starFocus = focus === "star";
         stars.forEach(({ star, glow, lineMat, sightRing }, i) => {

@@ -50,7 +50,7 @@ function detailSurface(material, panel) {
     return sweep;
 }
 
-export function createInspector({ links, scene, camera, models, sun, draw, onOpenChange }) {
+export function createInspector({ links, scene, camera, renderer, models, sun, draw, onOpenChange }) {
     const notes = document.querySelector("#inspector");
     const find = selector => notes.querySelector(selector);
     const stage = find(".viewer-stage");
@@ -69,7 +69,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const attitudeEuler = new Euler();
     const limit = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
     const local = words => words[({ it: 1, de: 2 })[document.documentElement.lang] || 0];
-    let id, mission, detail, selected, animation, drag, bounds, closing, returnFocus;
+    let id, mission, detail, detailMeshes = [], selected, animation, drag, bounds, closing, returnFocus;
+    let pinPads = [], busPinPads = [], cachedBusAnchors = [];
     let zoom, approach, phase, previous, ticket = 0, hoveredPart = "";
     let scanSpace = 0;
     const departure = new Vector2();
@@ -153,10 +154,18 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         ];
     }
 
+    function measurePinPads() {
+        pinPads = Array.from(pins.children, pin => (pin.firstElementChild?.offsetWidth || 96) / 2 + 2);
+    }
+    function measureBusPinPads() {
+        if (!busPins) return;
+        busPinPads = Array.from(busPins.children, el => (el.firstElementChild?.offsetWidth || 74) / 2 + 8);
+    }
     function buildBusPins() {
         if (!busPins) return;
         busPins.replaceChildren();
-        busAnchors(id).forEach((item, idx) => {
+        cachedBusAnchors = busAnchors(id);
+        cachedBusAnchors.forEach((item, idx) => {
             const el = document.createElement("button");
             el.type = "button";
             el.className = "bus-pin interactive";
@@ -170,12 +179,13 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             el.addEventListener("click", () => demo.setBusFocus(item.mode, item.axis));
             busPins.append(el);
         });
+        measureBusPinPads();
     }
 
     function positionBusPins(craft) {
         if (!busPins || busPins.hidden) return;
         craft.updateMatrixWorld();
-        const items = busAnchors(id);
+        const items = cachedBusAnchors;
         const { width, height, left, top } = bounds;
         const frameW = Math.min(width, Math.max(460, height * 1.28));
         const frameL = (width - frameW) / 2;
@@ -187,11 +197,14 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         const ry = Math.min(height * .40, Math.max(140, height * .38));
 
         const nodes = [];
-        for (const el of busPins.children) {
-            const item = items[+el.dataset.idx];
+        const children = busPins.children;
+        for (let k = 0; k < children.length; k++) {
+            const el = children[k];
+            const idx = +el.dataset.idx;
+            const item = items[idx];
             projected.fromArray(item.point).applyMatrix4(craft.matrixWorld);
             const x = projected.x - left, y = camera.top - projected.y - top;
-            const halfW = (el.firstElementChild.offsetWidth || 74) / 2 + 8;
+            const halfW = busPinPads[k] || 45;
             const ang = Math.atan2(y - cy, x - cx);
             const tx = limit(cx + Math.cos(ang) * rx, frameL + halfW, frameL + frameW - halfW);
             const ty = limit(cy + Math.sin(ang) * ry, 24, height - 42);
@@ -240,7 +253,6 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         const { width, height, left, top } = bounds;
         const subtle = selected > 0;
         pins.classList.toggle("subtle", subtle);
-        const pads = Array.from(pins.children, pin => pin.firstElementChild.offsetWidth / 2 + 2);
         for (const pin of pins.children) {
             const index = +pin.dataset.part;
             const skip = subtle && index === selected;
@@ -258,7 +270,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                 pin.style.setProperty("--dy", "-24px");
                 continue;
             }
-            const pad = pads[index - 1];
+            const pad = pinPads[index - 1] || 50;
             const slots = id ? [1,2,0,4,3] : [0,1,2,3,4];
             const slot = slots[index - 1];
             const frameW = Math.min(width, Math.max(520, height * 1.42));
@@ -309,10 +321,11 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         effect?.render(craft, elapsed, phase > .72, flight, demo);
         bands.render(bounds,camera.top,scanning && phase > .6,phase,elapsed);
         if (detail) {
-            detail.traverse(mesh => {
-                if (!mesh.isMesh) return;
-                const key = mission.parts[selected].key;
-                const cutaway = key === "tank";
+            const key = mission.parts[selected].key;
+            const prevKey = mission.parts[previous].key;
+            const cutaway = key === "tank";
+            for (let i = 0; i < detailMeshes.length; i++) {
+                const mesh = detailMeshes[i];
                 const transparent = cutaway || mesh.userData.transparent;
                 if (mesh.material.transparent !== transparent) {
                     mesh.material.transparent = transparent;
@@ -321,14 +334,14 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                 mesh.material.depthWrite = !cutaway && mesh.userData.depthWrite;
                 mesh.material.opacity = cutaway ? 1 - (mesh.userData.part === "bus" ? .92 : .80) * phase : mesh.userData.opacity;
                 const active = mesh.userData.part === key;
-                const old = mesh.userData.part === mission.parts[previous].key;
+                const old = mesh.userData.part === prevKey;
                 const hovered = selected > 0 && !active && mesh.userData.part === hoveredPart;
                 const fade = (previous && !old ? 1 - phase : 0) + (selected && !active ? phase : 0);
                 const light = (old ? 1 - phase : 0) + (active ? phase + Math.sin(phase * Math.PI) : 0);
                 mesh.material.color.copy(mesh.userData.base).multiplyScalar(1 - (hovered ? .42 : .78) * fade);
                 mesh.material.emissiveIntensity = .42 * light + (hovered ? .22 : 0);
                 mesh.userData.sweep.value = active ? (phase - .5) * 1.17 : -1;
-            });
+            }
         }
         if (!pins.hidden) positionPins(craft);
         if (busPins && !busPins.hidden) positionBusPins(craft);
@@ -336,6 +349,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
 
     function measure() {
         bounds = stage.getBoundingClientRect();
+        measurePinPads();
+        measureBusPinPads();
     }
     new ResizeObserver(() => {
         if (notes.hidden) return;
@@ -363,6 +378,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             pin.querySelector("span").textContent = local(item.short || item.name);
             pin.setAttribute("aria-label", local(item.name));
         }
+        measurePinPads();
         if (busPins && part.key === "bus") buildBusPins();
     }
 
@@ -427,6 +443,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     function loadDetail(index) {
         if (!cached.has(index)) {
             const request = loader.loadAsync(missions[index].url).then(({ scene: model }) => {
+                const meshes = [];
                 for (const part of model.children) {
                     part.traverse(mesh => {
                         if (!mesh.isMesh) return;
@@ -438,8 +455,10 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                         const { transparent, opacity, depthWrite } = mesh.material;
                         Object.assign(mesh.userData, { transparent, opacity, depthWrite });
                         mesh.userData.part = part.name;
+                        meshes.push(mesh);
                     });
                 }
+                model.userData.meshes = meshes;
                 return model;
             }).catch(() => {
                 cached.delete(index);
@@ -499,7 +518,12 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         // use the same normalized coordinates, so the detail swap preserves pose.
         const loaded = await loadDetail(index);
         if (!loaded || version !== ticket || closing) return;
+        if (renderer?.compileAsync) {
+            try { await renderer.compileAsync(loaded, camera, scene); } catch {}
+            if (version !== ticket || closing) return;
+        }
         detail = loaded;
+        detailMeshes = loaded.userData.meshes || [];
         scene.add(detail);
         draw();
     }
@@ -513,6 +537,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         if (detail) scene.remove(detail);
         if (busPins) busPins.hidden = true;
         detail = drag = null;
+        detailMeshes = [];
         notes.hidden = true;
         document.body.classList.remove("exploring");
         document.body.style.removeProperty("--page-opacity");

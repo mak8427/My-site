@@ -74,7 +74,7 @@
   #profile { height: clamp(690px, calc(100svh - var(--header)), 890px); }
   .intro { top: 43%; }
   .eyebrow { font-size: clamp(9px, 2.35vw, 11px); gap: 8px; letter-spacing: .06em; }
-  h1 { margin-block: 17px; font-size: 17vw; line-height: .86; max-width: 98%; }
+  h1 { margin-block: 17px; font-size: 13vw; line-height: .9; max-width: 98%; }
   .intro p { max-width: 88%; font-size: clamp(16px,4.7vw,23px); }
   .actions { margin-top: 25px; gap: 8px; }
   .actions .button { font-size: clamp(9px,2.5vw,11px); min-height: 45px; gap: 7px; padding-inline: 4vw; }

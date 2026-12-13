@@ -161,10 +161,10 @@ function measureAdvances(text) {
         measureCtx = document.createElement("canvas").getContext("2d");
     }
     if (measureCtx) {
-        measureCtx.font = `700 ${BASE_TITLE_PX}px Archivo, sans-serif`;
+        measureCtx.font = `700 ${BASE_TITLE_PX}px Syne, sans-serif`;
         return [...text].map(ch => {
             const w = measureCtx.measureText(ch === " " ? "\u00a0" : ch).width;
-            return ch === " " ? Math.max(7, w) : Math.max(6, w + 1.4);
+            return ch === " " ? Math.max(8, w) : Math.max(7, w * 1.05 + 2.2);
         });
     }
     return [...text].map(ch => ch === " " ? 8 : 15);
@@ -509,6 +509,7 @@ function updateTitleRail(scrollY) {
     }
 }
 
+let lastPct = -1, lastActiveIdx = -1, lastDocHeight = 0;
 function updateRuler() {
     trackSection();
     if (!ruler || !rulerCursor || !rulerTrack) return;
@@ -519,12 +520,14 @@ function updateRuler() {
     const trackH = cachedTrackH;
     const cursorPx = ratio * trackH;
 
-    // Move glowing needle + roll mechanical odometer digit columns.
+    // Move glowing needle + roll mechanical odometer digit columns only when pct changes.
     rulerCursor.style.transform = `translate3d(0, ${cursorPx.toFixed(2)}px, 0)`;
-    const digits = String(pct).padStart(3, "0");
-    digitCols.forEach((col, i) => {
-        col.style.transform = `translateY(-${digits[i]}em)`;
-    });
+    if (pct !== lastPct) {
+        const digits = String(pct).padStart(3, "0");
+        digitCols.forEach((col, i) => {
+            col.style.transform = `translateY(-${digits[i]}em)`;
+        });
+    }
 
     // Translate the vernier scale strip vertically as you scroll.
     const stripSpan = Math.max(0, RULER_STEPS * TICK_PITCH - trackH);
@@ -547,10 +550,12 @@ function updateRuler() {
         const d = Math.abs(screenY - focusY);
         const boost = d < 90 ? Math.exp(-(d * d) / 1400) : 0;
         const sx = 1 + boost * (tick.major ? .45 : .85);
-        tick.bar.style.transform = sx > 1.01 ? `scaleX(${sx.toFixed(3)})` : "";
-        tick.bar.style.opacity = boost > .02
-            ? String((tick.major ? .72 : .30) + boost * (tick.major ? .28 : .52))
+        const tStr = sx > 1.01 ? `scaleX(${sx.toFixed(3)})` : "";
+        if (tick.bar.style.transform !== tStr) tick.bar.style.transform = tStr;
+        const opStr = boost > .02
+            ? ((tick.major ? .72 : .30) + boost * (tick.major ? .28 : .52)).toFixed(2)
             : "";
+        if (tick.bar.style.opacity !== opStr) tick.bar.style.opacity = opStr;
     }
 
     // Determine active section from cached sectionTops (zero getBoundingClientRect calls).
@@ -562,11 +567,15 @@ function updateRuler() {
             if (scrollY + 160 >= sectionTops[i]) activeIdx = i;
         }
     }
-    const active = allSections[activeIdx];
-    const name = sectionName(active);
-    ruler.setAttribute("aria-valuenow", String(pct));
-    ruler.setAttribute("aria-valuetext", pct + "%" + (name ? " · " + name : ""));
-    sectionMarks.forEach(({ section, mark }) => mark.classList.toggle("active", section === active));
+    if (pct !== lastPct || activeIdx !== lastActiveIdx) {
+        lastPct = pct;
+        lastActiveIdx = activeIdx;
+        const active = allSections[activeIdx];
+        const name = sectionName(active);
+        ruler.setAttribute("aria-valuenow", String(pct));
+        ruler.setAttribute("aria-valuetext", pct + "%" + (name ? " · " + name : ""));
+        sectionMarks.forEach(({ section, mark }) => mark.classList.toggle("active", section === active));
+    }
     updateTitleRail(scrollY);
 }
 
@@ -622,22 +631,30 @@ if (ruler && rulerTrack) {
         window.scrollBy({ top: step, behavior: "instant" });
     });
     new ResizeObserver(() => {
+        const h = document.documentElement.scrollHeight;
+        if (h === lastDocHeight) return;
+        lastDocHeight = h;
         layoutRuler();
         scheduleRuler();
     }).observe(document.body);
     window.addEventListener("resize", () => {
+        lastDocHeight = document.documentElement.scrollHeight;
         measureHeroGlyphs();
         layoutRuler();
         scheduleRuler();
     }, { passive: true });
-    layoutRuler();
+    lastDocHeight = document.documentElement.scrollHeight;
+    requestAnimationFrame(() => {
+        layoutRuler();
+        updateRuler();
+    });
     document.fonts?.ready.then(() => {
+        lastDocHeight = document.documentElement.scrollHeight;
         rebuildTitleRail();
         updateRuler();
     });
 }
 document.addEventListener("scroll", scheduleRuler, { passive: true });
-updateRuler();
 
 const annotation = document.querySelector(".annotation");
 const enlarge = annotation.querySelector(".expand");
@@ -688,7 +705,7 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213b");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213c");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;

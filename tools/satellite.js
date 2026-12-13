@@ -94,6 +94,8 @@ async function buildEarth() {
 
 export async function start(canvas, context, pause) {
     const renderer = new WebGLRenderer({ canvas, context, alpha: true, powerPreference: "high-performance" });
+    // Skip synchronous gl.getProgramInfoLog/getShaderInfoLog validation stalls on every shader compile.
+    renderer.debug.checkShaderErrors = false;
     // Keep software rasterizers bounded while staying >= 1x crisp on ultrawide GPUs.
     const info = context.getExtension("WEBGL_debug_renderer_info");
     const software = info && /swiftshader|llvmpipe|software/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
@@ -142,9 +144,11 @@ export async function start(canvas, context, pause) {
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const orbits = ["#landsat-orbit", "#sentinel-orbit"].map(selector => {
         const path = document.querySelector(selector);
+        const point = path.parentNode.querySelector("circle");
+        point.removeAttribute("transform");
         return {
             path,
-            point: path.parentNode.querySelector("circle"),
+            point,
             shear: path.parentNode.transform.baseVal.getItem(0).matrix.b,
             ry: path.ry.baseVal.value
         };
@@ -178,7 +182,9 @@ export async function start(canvas, context, pause) {
         const x = width * (800 + u) / 1600;
         const y = height * (400 + v + shear * u) / 900 + clearance;
         if (flight === 0) {
-            point.setAttribute("transform", `translate(${rx * Math.cos(angle + 1.1)} ${ry * Math.sin(angle + 1.1)})`);
+            const px = (rx * Math.cos(angle + 1.1)).toFixed(1);
+            const py = (ry * Math.sin(angle + 1.1)).toFixed(1);
+            point.style.transform = `translate3d(${px}px,${py}px,0)`;
         }
         const size = positions[index];
         const perspective = .53 + .65 * Math.abs(Math.sin(angle));
@@ -232,6 +238,7 @@ export async function start(canvas, context, pause) {
 
     // Track a point on each instrument bus in model coordinates, including user rotation.
     const labels = [...profile.querySelectorAll(".mission")];
+    const lastLabelVec = [{ dx: NaN, dy: NaN }, { dx: NaN, dy: NaN }];
     const bus = [new Vector3(-.292, .139, .095), new Vector3(.382, -.105, -.04)];
     const pin = new Vector3();
     function labelSatellite(index, model, size, inOrbit) {
@@ -281,11 +288,16 @@ export async function start(canvas, context, pause) {
             return;
         }
         if (label.hidden) label.hidden = false;
-        label.style.transform = `translate(${x}px,${y}px)`;
-        label.style.setProperty("--leader", Math.hypot(dx, dy));
-        label.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
-        label.style.setProperty("--dx", dx + "px");
-        label.style.setProperty("--dy", dy + "px");
+        label.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px)`;
+        const prevVec = lastLabelVec[index - 1];
+        if (Math.abs(dx - prevVec.dx) > .5 || Math.abs(dy - prevVec.dy) > .5) {
+            prevVec.dx = dx;
+            prevVec.dy = dy;
+            label.style.setProperty("--leader", Math.hypot(dx, dy).toFixed(1));
+            label.style.setProperty("--angle", Math.atan2(dy, dx).toFixed(4) + "rad");
+            label.style.setProperty("--dx", dx.toFixed(1) + "px");
+            label.style.setProperty("--dy", dy.toFixed(1) + "px");
+        }
     }
 
     // The camera looks along -Z. Sentinel's aperture points along its local -Y,
@@ -370,20 +382,17 @@ export async function start(canvas, context, pause) {
         satellite.visible = !paused || opening;
         second.visible = satellite.visible;
         const orbitY = planet.position.y;
-        if (inspecting) inspector.frame();
+        if (inspecting && inspector) inspector.frame();
         renderer.render(scene, camera);
         planet.position.y = orbitY;
     }
+    let heroDocTop = 0, landingDocX = 0, landingDocY = 0, landingSize = 0;
+    const sectionDocTops = [];
     function scrollScene() {
         scrollOffset = window.scrollY;
-        const rect = hero.getBoundingClientRect();
-        heroTop = rect.top;
-        heroLeft = rect.left;
-        const landingRect = landing.getBoundingClientRect();
-        end = { x: landingRect.left + landingRect.width / 2,
-            y: landingRect.top + landingRect.height / 2, size: landingRect.width };
-        sections.forEach((section, i) => borders[i] = section.getBoundingClientRect().top);
-        gutter = sections[0].getBoundingClientRect().left;
+        heroTop = heroDocTop - scrollOffset;
+        end = { x: landingDocX, y: landingDocY - scrollOffset, size: landingSize };
+        for (let i = 0; i < sectionDocTops.length; i++) borders[i] = sectionDocTops[i] - scrollOffset;
         progress = paused ? 0 : ease(scrollOffset / height);
         flight = ease((progress - .38) / .55);
         arrival = width <= 760
@@ -409,15 +418,22 @@ export async function start(canvas, context, pause) {
         profile.classList.toggle("departed", progress >= .4);
         profile.classList.toggle("in-flight", heroTop + height < 110);
     }
-    function resize() {
+    let lastLayoutKey = "";
+    function resize(force = false) {
         if (reduce.matches || contextLost || !canvas.clientWidth || !canvas.clientHeight) return;
-        width = hero.clientWidth;
-        height = hero.clientHeight;
+        const nextW = hero.clientWidth, nextH = hero.clientHeight;
+        const nextVW = canvas.clientWidth, nextVH = canvas.clientHeight;
+        const nextDocH = document.documentElement.scrollHeight;
+        const layoutKey = `${nextW}:${nextH}:${nextVW}:${nextVH}:${nextDocH}`;
+        if (!force && layoutKey === lastLayoutKey) return;
+        lastLayoutKey = layoutKey;
+        width = nextW;
+        height = nextH;
         passSize = Math.min(154, Math.max(90, width * .12),
             parseFloat(getComputedStyle(sections[0]).paddingBottom) * 1.56);
         const widthBefore = viewportWidth, heightBefore = viewportHeight;
-        viewportWidth = canvas.clientWidth;
-        viewportHeight = canvas.clientHeight;
+        viewportWidth = nextVW;
+        viewportHeight = nextVH;
         const area = Math.max(1, viewportWidth * viewportHeight);
         const ratio = software
             ? Math.min(1, Math.sqrt(pixels / area))
@@ -429,17 +445,26 @@ export async function start(canvas, context, pause) {
         camera.left = camera.bottom = 0;
         camera.top = viewportHeight;
         camera.updateProjectionMatrix();
-        docScrollHeight = Math.max(1, document.documentElement.scrollHeight - viewportHeight);
+        const sy = window.scrollY;
+        const heroRect = hero.getBoundingClientRect();
+        heroDocTop = heroRect.top + sy;
+        heroLeft = heroRect.left;
+        const landingRect = landing.getBoundingClientRect();
+        landingDocX = landingRect.left + landingRect.width / 2;
+        landingDocY = landingRect.top + sy + landingRect.height / 2;
+        landingSize = landingRect.width;
+        sections.forEach((section, i) => sectionDocTops[i] = section.getBoundingClientRect().top + sy);
+        gutter = sections[0].getBoundingClientRect().left;
+        docScrollHeight = Math.max(1, nextDocH - viewportHeight);
         globeOffsetTop = mounts[0].offsetTop;
         mounts.forEach((mount, i) => positions[i] = mount.offsetWidth);
         const cap = Math.min(height, viewportHeight - profile.offsetTop) - globeOffsetTop;
         framing = Math.asin(clamp(1 - cap / positions[0]));
         measureLabelPads();
-        const top = hero.getBoundingClientRect().top;
         const lift = parseFloat(profile.style.getPropertyValue("--lift")) || 0;
         controlBounds = controls.map((el, i) => {
             const rect = el.getBoundingClientRect();
-            const offset = top - (i < introCount ? lift : 0);
+            const offset = heroRect.top - (i < introCount ? lift : 0);
             return { left: rect.left, right: rect.right, top: rect.top - offset, bottom: rect.bottom - offset };
         });
         orbits.forEach(({path}, i) => {
@@ -499,10 +524,11 @@ export async function start(canvas, context, pause) {
     }
     canvas.hidden = false;
     profile.classList.add("discover");
-    resize();
-    const observer = new ResizeObserver(resize);
-    [canvas, hero, ...mounts, ...controls, ...sections].forEach(el => observer.observe(el));
-    document.querySelector("header select")?.addEventListener("change", () => requestAnimationFrame(measureLabelPads));
+    canvas.classList.add("ready");
+    resize(true);
+    const observer = new ResizeObserver(() => resize(false));
+    [canvas, hero, sections[0], landing].forEach(el => observer.observe(el));
+    document.querySelector("header select")?.addEventListener("change", () => requestAnimationFrame(() => resize(true)));
     new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         update();
@@ -513,17 +539,32 @@ export async function start(canvas, context, pause) {
         update();
     });
     const links = labels.map(label => label.querySelector("a"));
-    const inspector = createInspector({
-        links, scene, camera, models, sun, draw,
-        onOpenChange(open) {
-            inspecting = open;
-            if (open && profile.classList.contains("discover")) {
-                profile.classList.remove("discover");
-                measureLabelPads();
-            }
-            update();
-            if (!open) resize();
+    // Lazy-initialize the 3D inspector on first click instead of allocating at startup.
+    let inspector = null;
+    function getInspector() {
+        if (!inspector) {
+            inspector = createInspector({
+                links, scene, camera, renderer, models, sun, draw,
+                onOpenChange(open) {
+                    inspecting = open;
+                    if (open && profile.classList.contains("discover")) {
+                        profile.classList.remove("discover");
+                        measureLabelPads();
+                    }
+                    update();
+                    if (!open) resize(true);
+                }
+            });
         }
+        return inspector;
+    }
+    // Pre-compile the 3D Sun mesh during browser idle time so scrolling to #contact never drops a frame.
+    const idleWarmup = window.requestIdleCallback || (fn => setTimeout(fn, 1400));
+    idleWarmup(() => {
+        if (contextLost || sunMesh) return;
+        sunMesh = buildSun();
+        sun.add(sunMesh);
+        if (renderer.compileAsync) renderer.compileAsync(sunMesh, camera, scene).catch(() => {});
     });
     links.forEach((link, index) => {
         link.setAttribute("aria-controls", "inspector");
@@ -531,7 +572,7 @@ export async function start(canvas, context, pause) {
         link.addEventListener("click", event => {
             if (event.ctrlKey || event.metaKey || event.shiftKey || reduce.matches || contextLost) return;
             event.preventDefault();
-            inspector.open(index);
+            getInspector().open(index);
         });
     });
     [...mounts, landing].forEach((mount, index) => {
@@ -556,7 +597,7 @@ export async function start(canvas, context, pause) {
             if (!press || !event.isPrimary) return;
             const tap = !press.moved;
             press = null;
-            if (i && tap) inspector.open(i - 1);
+            if (i && tap) getInspector().open(i - 1);
         });
         mount.addEventListener("dblclick", () => {
             angles[i] = { x: 0, y: 0 };
@@ -565,7 +606,7 @@ export async function start(canvas, context, pause) {
     });
     canvas.addEventListener("webglcontextlost", () => {
         contextLost = true;
-        inspector.close(true);
+        inspector?.close(true);
         update();
         profile.classList.remove("departed", "in-flight", "discover");
         observer.disconnect();
@@ -575,12 +616,9 @@ export async function start(canvas, context, pause) {
     });
     document.addEventListener("visibilitychange", update);
     reduce.addEventListener("change", () => {
-        if (reduce.matches) inspector.close(true);
+        if (reduce.matches) inspector?.close(true);
         update();
-        if (!reduce.matches) resize();
+        if (!reduce.matches) resize(true);
     });
-    canvas.classList.add("ready");
-    measureLabelPads();
-    draw();
     update();
 }
