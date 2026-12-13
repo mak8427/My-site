@@ -98,16 +98,21 @@ export function bandSelector(scene, container, scan, local, change, draw) {
     const result = container.querySelector(".band-value");
     const note = container.querySelector(".band-note");
     const control = scan.querySelector("input");
-    const readout = scan.querySelector(".response");
+    const nmReadout = scan.querySelector(".nm-readout");
+    const respReadout = scan.querySelector(".resp-readout");
+    const wavePath = scan.querySelector(".wave-path");
+    const respBars = [...scan.querySelectorAll(".resp-bars i")];
+    const specWin = scan.querySelector(".spec-win");
+    const specDot = scan.querySelector(".spec-dot");
     const ticks = scan.querySelector(".ticks");
     const dragArea = scan.querySelector(".prism");
     const edgeLeft = scan.querySelector(".edge-left");
     const edgeRight = scan.querySelector(".edge-right");
     const plot = responsePlot(scene);
 
-    let active = -1, id = 0, manual = false, drag = null, phase = 0;
+    let active = -1, id = 0, manual = false, drag = null, phase = 0, wavePhase = 0;
     let viewStart = 0, viewSpan = .42, cursorU = .65, panVelocity = 0, mapper = createMapper(ribbons[0]);
-    let sliderActive = false;
+    let sliderActive = false, lastNm = 560;
 
     const peak = index => {
         const { start, step, samples } = curves[id][index];
@@ -169,7 +174,25 @@ export function bandSelector(scene, container, scan, local, change, draw) {
         }
     }
 
-    function updateReadout(nm, response, color) {
+    function drawWave(nm) {
+        if (!wavePath) return;
+        // Dramatic physical contrast: ~11.5 tight rapid cycles in violet (380 nm),
+        // ~4 in red (700 nm), ~1.1 in SWIR (2200 nm), and ~0.55 broad wave in thermal IR.
+        const cycles = Math.max(.55, Math.min(11.5, 11.5 * Math.pow(380 / Math.max(380, nm), .92)));
+        const pts = [];
+        const steps = 80;
+        for (let i = 0; i <= steps; i++) {
+            const t = i / steps;
+            const x = (t * 84).toFixed(1);
+            const env = Math.sin(t * Math.PI);
+            const y = (11 - Math.sin(t * cycles * Math.PI * 2 - wavePhase) * (5.6 + 2.6 * env)).toFixed(2);
+            pts.push((i ? "L" : "M") + x + "," + y);
+        }
+        wavePath.setAttribute("d", pts.join(""));
+    }
+
+    function updateReadout(nm, response, color, s) {
+        lastNm = nm;
         const band = spectra[id][active];
         const sensor = id ? "S2A · MSI" : active < 9 ? "OLI" : "TIRS";
         const wavelength = typeof band.wavelength === "number"
@@ -193,11 +216,25 @@ export function bandSelector(scene, container, scan, local, change, draw) {
                 "Sichtbares Spektrum · über 740 nm hinausziehen, um Infrarotbänder zu zeigen"
             ]);
         const label = local(["Response", "Risposta", "Empfindlichkeit"]);
-        const text = Math.round(nm) + " nm  ·  " + band.label + "  " + label + " " + Math.round(response * 100) + "%";
+        const pct = Math.round(response * 100);
+        const nmText = nm >= 10000 ? (nm / 1000).toFixed(2) + " µm" : Math.round(nm) + " nm";
+        const text = nmText + "  ·  " + band.label + "  " + label + " " + pct + "%";
         control.value = Math.round(cursorU * 1000);
         control.setAttribute("aria-valuetext", text);
         control.style.setProperty("--u", cursorU.toFixed(4));
-        readout.textContent = text;
+        if (nmReadout) nmReadout.textContent = nmText;
+        if (respReadout) respReadout.textContent = band.label + " " + pct + "%";
+        drawWave(nm);
+        const litCount = Math.round(response * respBars.length);
+        respBars.forEach((bar, i) => {
+            bar.classList.toggle("on", i < litCount);
+            bar.classList.toggle("peak", i === litCount - 1 && litCount > 0);
+        });
+        if (specWin) {
+            specWin.style.left = (viewStart * 100).toFixed(2) + "%";
+            specWin.style.width = (viewSpan * 100).toFixed(2) + "%";
+        }
+        if (specDot) specDot.style.left = (s * 100).toFixed(2) + "%";
         scan.style.setProperty("--light", "#" + color.getHexString());
     }
 
@@ -211,7 +248,7 @@ export function bandSelector(scene, container, scan, local, change, draw) {
         plot.sample(cursorU, response);
         renderTicks();
         updateEdges();
-        updateReadout(nm, response, color);
+        updateReadout(nm, response, color, s);
         change(active, nm, response, color);
     }
 
@@ -327,6 +364,8 @@ export function bandSelector(scene, container, scan, local, change, draw) {
 
     function update(dt) {
         if (container.hidden) return;
+        const speed = Math.max(1.4, Math.min(7.5, 6.2 * Math.pow(380 / Math.max(380, lastNm), .45)));
+        wavePhase += dt * speed;
         if (!manual) {
             phase += dt / 16;
             // Smooth triangle sweep across the entire continuous ribbon [0.02, 0.98].
@@ -344,7 +383,10 @@ export function bandSelector(scene, container, scan, local, change, draw) {
             else {
                 panVelocity = 0;
                 updateEdges();
+                drawWave(lastNm);
             }
+        } else {
+            drawWave(lastNm);
         }
     }
 

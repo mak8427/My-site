@@ -115,20 +115,23 @@ function cylinder(root, start, end, a, b, material) {
 // Pushbroom spectral scanner for both Landsat 8 (OLI/TIRS) and Sentinel-2 (MSI).
 // Rays fan out from the optical aperture while an animated scan bar sweeps the swath.
 function imager(root, id, clock, band) {
-    const sensor = id ? v(.294,-.157,.079) : v(-.346,.139,-.074);
-    const axis = id ? v(0,-1,0) : v(-1,-.18,.12).normalize();
-    const across = id ? v(-.56,0,.83).normalize() : v(.18,1,0).normalize();
-    const forward = axis.clone().cross(across).normalize();
-    const reach = id ? .40 : .40;
-    const width = id ? .35 : .34;
+    const sensor = id ? v(.294,-.157,.079) : v(-.352,.136,-.078);
+    const axis = id ? v(0,-1,0) : v(-.86,-.46,-.22).normalize();
+    const rawAcross = id ? v(-.56,0,.83) : v(-.40,.78,.48);
+    // Strict Gram-Schmidt orthonormal basis (across, forward, axis) so plane,
+    // wireframe border, scan bar, and rays align with zero shear or drift.
+    const forward = axis.clone().cross(rawAcross).normalize();
+    const across = forward.clone().cross(axis).normalize();
+    const reach = id ? .40 : .43;
+    const width = id ? .34 : .29;
     const bands = spectra[id];
     const paths = bands.map((entry, index) => {
         const spread = index / (bands.length - 1) - .5;
         const aperture = sensor.clone();
-        if (!id && index >= 9) aperture.set(-.33,.16,-.115);
+        if (!id && index >= 9) aperture.set(-.34,.152,-.112);
         const start = sensor.clone().addScaledVector(axis, reach).addScaledVector(across, spread * width);
         const wavelength = parseFloat(entry.wavelength);
-        return { start, end: aperture.addScaledVector(across, spread * .018), index, color: entry.color,
+        return { start, end: aperture.addScaledVector(across, spread * .016), index, color: entry.color,
             normal: across, frequency: 9 * Math.pow(440 / wavelength, .42) };
     });
     const rays = field(root, paths, clock, band);
@@ -136,16 +139,14 @@ function imager(root, id, clock, band) {
 
     // Pushbroom swath footprint & sweeping scan line at the far end of the fan.
     const swathCenter = sensor.clone().addScaledVector(axis, reach);
-    const swathDepth = .12;
+    const swathDepth = id ? .11 : .085;
     const swath = new Group();
     swath.position.copy(swathCenter);
-    const basis = new Group();
-    // Orient plane so local X = across, local Y = forward, local Z = axis.
+    // Orthonormal frame aligned identically with (across, forward, axis).
     const matPlane = new MeshBasicMaterial({
         color: 0x58d6ff, transparent: true, opacity: .11, side: DoubleSide, depthWrite: false
     });
     const plane = new Mesh(new PlaneGeometry(width * 1.06, swathDepth), matPlane);
-    // Build orthonormal frame aligned with (across, forward, axis).
     const m = plane.matrix;
     m.makeBasis(across, forward, axis);
     plane.quaternion.setFromRotationMatrix(m);
@@ -156,7 +157,7 @@ function imager(root, id, clock, band) {
     const corners = [
         v(-hw, -hd, 0), v(hw, -hd, 0), v(hw, hd, 0), v(-hw, hd, 0), v(-hw, -hd, 0)
     ].map(pt => across.clone().multiplyScalar(pt.x).addScaledVector(forward, pt.y));
-    const borderMat = new LineBasicMaterial({ color: 0x7cd8ff, transparent: true, opacity: .48 });
+    const borderMat = new LineBasicMaterial({ color: 0x7cd8ff, transparent: true, opacity: .52 });
     swath.add(new Line(new BufferGeometry().setFromPoints(corners), borderMat));
 
     // Travelling luminous pushbroom scan bar sweeping continuously across the swath.
@@ -215,39 +216,48 @@ function solar(root, id, clock, band) {
     const short = id ? v(0,.229,.974) : v(.3907,.9205,0);
     const axis = long.clone().cross(short).normalize();
     const sun = id ? v(-.13,-.19,.4) : v(-.19,.45,.21);
-    const paths = [], hits = [];
-    for (let i=0; i<9; i++) {
-        for (let j=0; j<2; j++) {
-            const end = center.clone().addScaledVector(long,(i-4)*.067)
-                .addScaledVector(short,(j-.5)*(id ? .13 : .076));
-            const offset = (i*.618 + j*.38) % 1;
-            paths.push({ start: end.clone().add(sun), end, color: j ? 0xffde77 : 0xffb44e, offset });
-            const spot = mesh(root, new SphereGeometry(.004,12,8), lit(0xfff1a8), end);
-            const halo = ring(root,end,axis,.012,.0013,0xffc950);
-            const photon = mesh(root,new SphereGeometry(.005,12,8),lit(0xfff3a5),end);
-            const glow = mesh(root,new SphereGeometry(.011,12,8),lit(0xffc346,.2),end);
-            hits.push({ spot, halo, offset, photon, glow, end });
+    const hits = [];
+    const cols = 12, rows = 2;
+    const total = cols * rows;
+    for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+            const end = center.clone().addScaledVector(long, (i - (cols - 1) / 2) * .051)
+                .addScaledVector(short, (j - .5) * (id ? .13 : .076));
+            const offset = (i * .618 + j * .38) % 1;
+            // Golden-ratio priority rank so photons thin out evenly across the whole wing.
+            const rank = ((i * 7 + j * 13) % total) / total;
+            const beam = field(root, [{ start: end.clone().add(sun), end, color: j ? 0xffde77 : 0xffb44e, offset }], clock, band);
+            const spot = mesh(root, new SphereGeometry(.004, 12, 8), lit(0xfff1a8), end);
+            const halo = ring(root, end, axis, .012, .0013, 0xffc950);
+            const photon = mesh(root, new SphereGeometry(.0052, 12, 8), lit(0xfff3a5), end);
+            const glow = mesh(root, new SphereGeometry(.0115, 12, 8), lit(0xffc346, .22), end);
+            hits.push({ beam, spot, halo, offset, rank, photon, glow, end });
         }
     }
-    const rays = field(root, paths, clock, band);
     return (time, flight, demo) => {
         const light = demo.intensity;
-        rays.visible = light > 0;
-        rays.material.uniforms.intensity.value = Math.sqrt(light);
-        for (const { spot, halo, offset, photon, glow, end } of hits) {
-            const fraction = (time*.74 + offset) % 1;
+        const speed = .55 + .35 * light;
+        for (const { beam, spot, halo, offset, rank, photon, glow, end } of hits) {
+            const active = light > 0 && rank < light;
+            beam.visible = active;
+            if (active) beam.material.uniforms.intensity.value = .45 + .55 * Math.sqrt(light);
+            const fraction = (time * speed + offset) % 1;
             const t = fraction * 1.28 - .08;
-            photon.visible = glow.visible = light > 0 && t >= 0 && t < 1;
-            photon.position.copy(end).addScaledVector(sun,1-t);
-            glow.position.copy(photon.position);
-            photon.scale.setScalar(Math.sqrt(light));
-            glow.material.opacity = light * .23;
-            spot.visible = halo.visible = light > 0;
-            const age = (fraction + .15625) % 1;
-            const impact = Math.exp(-age * 6) * light;
-            spot.scale.setScalar(.45 + 1.1 * impact);
-            halo.scale.setScalar(.3 + 2.3 * age);
-            halo.material.opacity = impact;
+            photon.visible = glow.visible = active && t >= 0 && t < 1;
+            if (photon.visible) {
+                photon.position.copy(end).addScaledVector(sun, 1 - t);
+                glow.position.copy(photon.position);
+                photon.scale.setScalar(.75 + .35 * Math.sqrt(light));
+                glow.material.opacity = (.14 + .14 * light);
+            }
+            spot.visible = halo.visible = active;
+            if (active) {
+                const age = (fraction + .15625) % 1;
+                const impact = Math.exp(-age * 6) * (.55 + .45 * light);
+                spot.scale.setScalar(.45 + 1.1 * impact);
+                halo.scale.setScalar(.3 + 2.3 * age);
+                halo.material.opacity = impact;
+            }
         }
     };
 }
@@ -418,17 +428,23 @@ function guidance(root, id) {
     const curColor = new Color();
 
     return (time, flight, demo) => {
-        const spin = demo.wheelSpin || time * 1.4;
-        const torqueLevel = Math.min(1, Math.abs(demo.torque || 0) / 30);
+        const spins = demo.spins || [time * 1.4, time * 1.4, time * 1.4];
+        const torques = demo.torques || [0, 0, 0];
+        const activeAxis = demo.activeAxis ?? 0;
         const locked = demo.locked;
         curColor.copy(locked ? lockColor : slewColor);
 
+        // Map [roll(Z), pitch(X), yaw(Y)] onto the 3 orthogonal wheel assemblies.
+        const order = [0, 2, 1];
         wheels.forEach(({ rotor, rim, arc, arc2, guideRing }, i) => {
+            const axisIdx = order[i];
+            const torqueLevel = Math.min(1, Math.abs(torques[axisIdx] || 0) / 30);
+            const selected = axisIdx === activeAxis;
             const dir = i === 1 ? -1 : 1;
-            rotor.rotation.z = dir * (spin * (1.2 + i * .35) + time * .8);
-            rim.material.emissiveIntensity = .18 + .55 * torqueLevel;
-            arc.material.opacity = arc2.material.opacity = .55 + .45 * torqueLevel;
-            guideRing.material.opacity = .35 + .4 * torqueLevel;
+            rotor.rotation.z = dir * (spins[axisIdx] * 1.35 + time * .7);
+            rim.material.emissiveIntensity = (selected ? .32 : .16) + .55 * torqueLevel;
+            arc.material.opacity = arc2.material.opacity = (selected ? .75 : .42) + .25 * torqueLevel;
+            guideRing.material.opacity = (selected ? .68 : .28) + .25 * torqueLevel;
         });
 
         beamMat.color.copy(curColor);

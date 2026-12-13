@@ -177,39 +177,23 @@ export async function start(canvas, context, pause) {
         return { x: heroLeft + x, y: heroTop + y, size: diameter };
     }
 
-    // After each pair of sections, both axes follow the same divider.
-    // Easing is a function of distance, so reversing scroll retraces the path.
+    // Calm, steady margin cruising while reading: no jarring cross-screen jumps
+    // or erratic vertical snaps. Satellites glide softly along the margins and
+    // stay smoothly clickable without distracting from the content.
     function flyBy(index) {
         const side = index === 1 ? 1 : -1;
-        const center = viewportHeight * (index === 1 ? .61 : .39);
-        const span = Math.min(470, viewportHeight * .42);
-        let direction = side;
-        let y = center + Math.sin(elapsed * .12 + index) * 12;
-        let scale = 0;
-        for (let i = 2; i < borders.length - 1; i += 2) {
-            const border = borders[i];
-            const distance = border - center;
-            if (distance < -span * 1.65) {
-                direction *= -1;
-                continue;
-            }
-            if (distance <= span * 1.65) {
-                const t = clamp(.5 - distance / (2 * span));
-                direction *= Math.cos(t * Math.PI);
-                scale = Math.sin(t * Math.PI) ** 2;
-                const reach = ease((1.65 - Math.abs(distance) / span) / .77);
-                const lift = side * passSize * .31 * scale;
-                y = mix(y, border + lift, reach);
-            }
-            break;
-        }
-        const offset = Math.min(126, gutter * .46);
-        const edgeSize = width <= 760 ? 0 : Math.min(192, gutter * 1.48);
+        const total = Math.max(1, document.documentElement.scrollHeight - viewportHeight);
+        const scrollRatio = clamp(scrollY / total);
+        const baseY = viewportHeight * (index === 1 ? .54 : .44);
+        const drift = (scrollRatio - .5) * viewportHeight * (index === 1 ? -.14 : .14);
+        const float = Math.sin(elapsed * .35 + index * 2.1) * 7;
+        const offset = Math.min(116, Math.max(54, gutter * .56));
+        const edgeSize = width <= 760 ? 0 : Math.min(144, gutter * 1.18);
         return {
-            x: viewportWidth / 2 + direction * (viewportWidth / 2 - offset),
-            y,
-            bank: (1 - scale) * flight * (1 - arrival),
-            size: mix(edgeSize, passSize, scale) * (index === 1 ? 1 : .91)
+            x: viewportWidth / 2 + side * (viewportWidth / 2 - offset),
+            y: Math.max(150, Math.min(viewportHeight - 170, baseY + drift + float)),
+            bank: flight * (1 - arrival) * .85,
+            size: edgeSize * (index === 1 ? 1 : .92)
         };
     }
 

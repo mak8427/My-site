@@ -129,42 +129,75 @@ export function responsePlot(scene) {
         const sEnd = viewStart + viewSpan;
         const sToX = s => (s - viewStart) / viewSpan - .5;
 
+        // Helper: extract exact clipped vertices locked to the curve's true measured
+        // wavelengths so curves glide smoothly with zero resampling wiggle during pan.
+        function clipCurve(curve) {
+            const raw = [];
+            for (let i = 0; i < curve.samples.length; i++) {
+                const nm = curve.start + i * curve.step;
+                const s = nmToS(nm);
+                raw.push([sToX(s), -.42 + curve.samples[i] * .84]);
+            }
+            const clipped = [];
+            for (let i = 0; i < raw.length - 1; i++) {
+                let [x0, y0] = raw[i], [x1, y1] = raw[i + 1];
+                if (x1 < -.5 || x0 > .5) continue;
+                if (x0 < -.5 && x1 > x0) {
+                    const t = (-.5 - x0) / (x1 - x0);
+                    y0 = y0 + (y1 - y0) * t;
+                    x0 = -.5;
+                }
+                if (x1 > .5 && x1 > x0) {
+                    const t = (.5 - x0) / (x1 - x0);
+                    y1 = y0 + (y1 - y0) * t;
+                    x1 = .5;
+                }
+                if (!clipped.length) clipped.push([x0, y0]);
+                else {
+                    const last = clipped.at(-1);
+                    if (Math.abs(last[0] - x0) > 1e-6 || Math.abs(last[1] - y0) > 1e-6) clipped.push([x0, y0]);
+                }
+                clipped.push([x1, y1]);
+            }
+            return clipped;
+        }
+
         // Draw faint outlines of all bands currently visible inside the sliding window.
         const ghostPos = [];
         allCurves.forEach((curve, idx) => {
             if (idx === activeIndex) return;
             const cStart = nmToS(curve.start);
             const cEnd = nmToS(curve.start + (curve.samples.length - 1) * curve.step);
-            if (cEnd < viewStart - .01 || cStart > sEnd + .01) return;
-            let prev = null;
-            const stride = Math.max(1, Math.floor(curve.samples.length / 44));
-            for (let i = 0; i < curve.samples.length; i += stride) {
-                const nm = curve.start + i * curve.step;
-                const s = nmToS(nm);
-                if (s < viewStart || s > sEnd) { prev = null; continue; }
-                const x = sToX(s), y = -.42 + curve.samples[i] * .84;
-                if (prev) ghostPos.push(prev[0], prev[1], .509, x, y, .509);
-                prev = [x, y];
+            if (cEnd < viewStart - .005 || cStart > sEnd + .005) return;
+            const pts = clipCurve(curve);
+            for (let i = 0; i < pts.length - 1; i++) {
+                ghostPos.push(pts[i][0], pts[i][1], .509, pts[i + 1][0], pts[i + 1][1], .509);
             }
         });
         ghosts.geometry.dispose();
         ghosts.geometry = new BufferGeometry();
         if (ghostPos.length) ghosts.geometry.setAttribute("position", new Float32BufferAttribute(ghostPos, 3));
 
-        // Draw active band's bold crisp white trace and translucent under-fill.
+        // Draw active band's bold crisp white trace and translucent under-fill using its
+        // exact measured vertices + flat baseline extensions to the slab edges.
         const curve = allCurves[activeIndex];
+        const pts = clipCurve(curve);
+        const full = [];
+        if (!pts.length) {
+            full.push([-.5, -.42], [.5, -.42]);
+        } else {
+            if (pts[0][0] > -.5 + 1e-5) full.push([-.5, -.42], [pts[0][0], -.42]);
+            for (const pt of pts) full.push(pt);
+            const end = pts.at(-1);
+            if (end[0] < .5 - 1e-5) full.push([end[0], -.42], [.5, -.42]);
+        }
         const crest = [], positions = [], indices = [];
-        const samples = 110;
-        for (let i = 0; i <= samples; i++) {
-            const frac = i / samples;
-            const s = viewStart + frac * viewSpan;
-            const x = frac - .5;
-            const y = -.42 + sensitivity(curve, sToNm(s)) * .84;
+        full.forEach(([x, y], i) => {
             crest.push(new Vector3(x, y, .515));
             positions.push(x, -.45, .508, x, y, .508);
             const b = i * 2;
             if (i) indices.push(b - 2, b, b + 1, b - 2, b + 1, b - 1);
-        }
+        });
         shade.geometry.dispose();
         shade.geometry = new BufferGeometry();
         shade.geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));

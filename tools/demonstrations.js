@@ -23,24 +23,32 @@ const lessons = {
         ]
     },
     bus: {
-        label: ["Target roll", "Rollio target", "Ziel-Rollwinkel"],
+        label: ["Target", "Target", "Zielwinkel"],
         first: ["Pointing", "Puntamento", "Ausrichtung"],
         second: ["Reaction wheels", "Ruote di reazione", "Drallräder"],
         action: ["Disturb", "Disturbo", "Störimpuls"],
         note: [
-            "Three orthogonal reaction wheels spin up to counter disturbances and slew the spacecraft smoothly onto its nadir target without burning propellant.",
-            "Tre ruote di reazione ortogonali accelerano per compensare i disturbi e orientare il satellite verso il bersaglio senza consumare propellente.",
-            "Drei orthogonale Drallräder beschleunigen, um Störungen auszugleichen und den Satelliten ohne Treibstoffverbrauch auf das Ziel auszurichten."
+            "Select Roll, Pitch or Yaw to command a 3-axis slew. Three orthogonal reaction wheels spin up to rotate and stabilize the spacecraft without burning propellant.",
+            "Seleziona Rollio, Beccheggio o Imbardata per comandare l’assetto su 3 assi. Tre ruote di reazione orientano e stabilizzano il satellite senza propellente.",
+            "Wähle Rollen, Nicken oder Gieren für eine 3-Achsen-Ausrichtung. Drei orthogonale Drallräder stabilisieren den Satelliten ohne Treibstoff."
         ]
     }
 };
+
+const AXIS_NAMES = [
+    ["Roll", "Rollio", "Rollen"],
+    ["Pitch", "Beccheggio", "Nicken"],
+    ["Yaw", "Imbardata", "Gieren"]
+];
 
 const CELL_COUNT = 20;
 
 export function demonstration(panel, local, draw) {
     const find = selector => panel.querySelector(selector);
     const input = find("input");
-    const action = find("button");
+    const action = find(".sim-action") || find("button");
+    const axisWrap = find(".axis-tabs");
+    const axisButtons = axisWrap ? [...axisWrap.querySelectorAll("[data-axis]")] : [];
     const status = find(".sim-time");
     const track = find(".sim-track");
     const fill = find(".sim-fill");
@@ -60,8 +68,14 @@ export function demonstration(panel, local, draw) {
     track.append(cellsWrap);
 
     let id, key, time, total, fraction, rate;
-    // Attitude controller state for the Spacecraft Bus demonstration.
-    let angle = 0, target = 0, angularVel = 0, torque = 0, wheelRpm = 1200, wheelSpin = 0, nudgeSign = 1;
+    // Independent 3-axis PD attitude controller state: [roll, pitch, yaw].
+    let activeAxis = 0, nudgeSign = 1;
+    const angles = [0, 0, 0];
+    const targets = [0, 0, 0];
+    const vels = [0, 0, 0];
+    const torques = [0, 0, 0];
+    const rpms = [1200, 1200, 1200];
+    const spins = [0, 0, 0];
 
     function batteryColor(p) {
         const clamped = Math.max(0, Math.min(1, p));
@@ -75,6 +89,16 @@ export function demonstration(panel, local, draw) {
         const min = Number(input.min), max = Number(input.max);
         const span = max - min || 1;
         input.style.setProperty("--u", ((Number(input.value) - min) / span).toFixed(4));
+    }
+
+    function updateAxisTabs() {
+        if (!axisWrap) return;
+        axisButtons.forEach((btn, i) => {
+            btn.setAttribute("aria-pressed", String(i === activeAxis));
+            const t = Math.round(targets[i]);
+            btn.textContent = local(AXIS_NAMES[i]) + " " + (t > 0 ? "+" : "") + t + "°";
+        });
+        find("label").textContent = local(lessons.bus.label) + " · " + local(AXIS_NAMES[activeAxis]);
     }
 
     function values() {
@@ -93,37 +117,42 @@ export function demonstration(panel, local, draw) {
         const { bus, solar, duration, output } = values();
         updateSliderVar();
         if (bus) {
-            target = Number(input.value);
+            targets[activeAxis] = Number(input.value);
             const step = Math.min(.05, dt);
             if (step > 0) {
-                const err = target - angle;
-                torque = Math.max(-45, Math.min(45, err * 16 - angularVel * 5.4));
-                angularVel += torque * step;
-                angle += angularVel * step;
-                if (Math.abs(err) < .05 && Math.abs(angularVel) < .08) {
-                    angle = target;
-                    angularVel = 0;
-                    torque = 0;
+                for (let i = 0; i < 3; i++) {
+                    const err = targets[i] - angles[i];
+                    torques[i] = Math.max(-45, Math.min(45, err * 16 - vels[i] * 5.4));
+                    vels[i] += torques[i] * step;
+                    angles[i] += vels[i] * step;
+                    if (Math.abs(err) < .05 && Math.abs(vels[i]) < .08) {
+                        angles[i] = targets[i];
+                        vels[i] = 0;
+                        torques[i] = 0;
+                    }
+                    const targetRpm = 1200 + Math.abs(torques[i]) * 78 + Math.abs(vels[i]) * 32;
+                    rpms[i] += (targetRpm - rpms[i]) * Math.min(1, step * 7);
+                    spins[i] += (rpms[i] / 1200) * step * 2.2;
                 }
-                const targetRpm = 1200 + Math.abs(torque) * 78 + Math.abs(angularVel) * 32;
-                wheelRpm += (targetRpm - wheelRpm) * Math.min(1, step * 7);
-                wheelSpin += (wheelRpm / 1200) * step * 2.2;
                 time += step;
             }
-            const errAbs = Math.abs(target - angle);
-            const lock = Math.max(0, Math.min(1, 1 - errAbs / 20));
-            const locked = errAbs < .5 && Math.abs(angularVel) < 1.2;
+            const totalErr = Math.hypot(targets[0] - angles[0], targets[1] - angles[1], targets[2] - angles[2]);
+            const maxVel = Math.max(Math.abs(vels[0]), Math.abs(vels[1]), Math.abs(vels[2]));
+            const lock = Math.max(0, Math.min(1, 1 - totalErr / 24));
+            const locked = totalErr < .6 && maxVel < 1.2;
             fill.style.transform = "scaleX(" + lock.toFixed(4) + ")";
             fill.style.background = locked ? "#3de085" : "var(--accent)";
-            const sign = angle > .05 ? "+" : "";
-            a.textContent = sign + angle.toFixed(1) + "°";
-            b.textContent = Math.round(wheelRpm).toLocaleString(document.documentElement.lang) + " RPM";
+            const cur = angles[activeAxis];
+            a.textContent = (cur > .05 ? "+" : "") + cur.toFixed(1) + "°";
+            const peakRpm = Math.max(rpms[0], rpms[1], rpms[2]);
+            b.textContent = Math.round(peakRpm).toLocaleString(document.documentElement.lang) + " RPM";
             const stateText = locked
                 ? local(["LOCKED", "AGGANCIO", "EINGERASTET"])
                 : local(["SLEWING", "ASSETTO", "SCHWENK"]);
-            status.textContent = stateText + " · " + local(["ERR", "ERR", "ABW"]) + " " + errAbs.toFixed(1) + "°";
-            const tSign = target > 0 ? "+" : "";
-            level.textContent = tSign + target + "°";
+            status.textContent = stateText + " · " + local(["ERR", "ERR", "ABW"]) + " " + totalErr.toFixed(1) + "°";
+            const tVal = targets[activeAxis];
+            level.textContent = (tVal > 0 ? "+" : "") + tVal + "°";
+            updateAxisTabs();
             return;
         }
         const seconds = Math.min(duration - time, dt * rate);
@@ -165,12 +194,15 @@ export function demonstration(panel, local, draw) {
 
     function reset() {
         if (key === "bus") {
-            // Inject a vivid torque disturbance so the visitor sees the 3D reaction wheels recover.
+            // Inject a vivid 3-axis orbital disturbance so all three reaction wheels counter-spin!
             nudgeSign *= -1;
-            angle = Math.max(-28, Math.min(28, target + nudgeSign * 19));
-            angularVel = nudgeSign * 24;
-            torque = -nudgeSign * 42;
-            wheelRpm = 4200;
+            const kicks = [18 * nudgeSign, -14 * nudgeSign, 15 * nudgeSign];
+            for (let i = 0; i < 3; i++) {
+                angles[i] = Math.max(-28, Math.min(28, targets[i] + kicks[i]));
+                vels[i] = kicks[i] * 1.25;
+                torques[i] = -kicks[i] * 2.1;
+                rpms[i] = 3600 + i * 320;
+            }
             display();
             return;
         }
@@ -181,9 +213,10 @@ export function demonstration(panel, local, draw) {
     function show(mission, part) {
         const lesson = lessons[part];
         panel.hidden = !lesson;
+        if (axisWrap) axisWrap.hidden = part !== "bus";
         if (!lesson) {
             key = null;
-            angle = target = angularVel = torque = 0;
+            angles.fill(0); targets.fill(0); vels.fill(0); torques.fill(0);
             return;
         }
         id = mission;
@@ -196,16 +229,17 @@ export function demonstration(panel, local, draw) {
         if (part !== key) {
             key = part;
             if (part === "bus") {
+                activeAxis = 0;
                 input.min = -25;
                 input.max = 25;
                 input.step = 1;
                 input.value = 0;
-                target = 0;
-                // Start with a gentle initial stabilization capture on entry.
-                angle = 14;
-                angularVel = -6;
-                torque = -24;
-                wheelRpm = 2900;
+                targets.fill(0);
+                // Start with a lively initial 3-axis stabilization capture on entry.
+                angles[0] = 14; angles[1] = -8; angles[2] = 10;
+                vels[0] = -6; vels[1] = 4; vels[2] = -5;
+                torques[0] = -24; torques[1] = 14; torques[2] = -18;
+                rpms[0] = 2900; rpms[1] = 2400; rpms[2] = 2600;
                 time = 0;
                 display();
             } else {
@@ -218,19 +252,33 @@ export function demonstration(panel, local, draw) {
         } else display();
     }
 
+    function setAxis(i) {
+        if (key !== "bus" || i < 0 || i > 2) return;
+        activeAxis = i;
+        input.value = String(Math.round(targets[i]));
+        display();
+        draw();
+    }
+    axisButtons.forEach((btn, i) => {
+        btn.onclick = () => setAxis(i);
+    });
     input.oninput = () => { display(); draw(); };
     action.onclick = () => { reset(); draw(); };
 
+    const deg = Math.PI / 180;
     return {
-        show, tick: display,
+        show, tick: display, setAxis,
         get intensity() { return fraction; },
         get seconds() { return time; },
         get charge() { return total / 340; },
-        get angle() { return key === "bus" ? angle * Math.PI / 180 : 0; },
-        get target() { return key === "bus" ? target * Math.PI / 180 : 0; },
-        get torque() { return key === "bus" ? torque : 0; },
-        get rpm() { return key === "bus" ? wheelRpm : 1200; },
-        get wheelSpin() { return key === "bus" ? wheelSpin : 0; },
-        get locked() { return key === "bus" && Math.abs(target - angle) < .5; }
+        get roll() { return key === "bus" ? angles[0] * deg : 0; },
+        get pitch() { return key === "bus" ? angles[1] * deg : 0; },
+        get yaw() { return key === "bus" ? angles[2] * deg : 0; },
+        get activeAxis() { return activeAxis; },
+        get torques() { return torques; },
+        get spins() { return spins; },
+        get locked() {
+            return key === "bus" && Math.hypot(targets[0] - angles[0], targets[1] - angles[1], targets[2] - angles[2]) < .6;
+        }
     };
 }

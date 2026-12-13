@@ -67,9 +67,20 @@
   </div>
   <div class="viewer-stage" tabindex="0" role="group" aria-describedby="gesture">
     <div class="pins"></div>
+    <div class="bus-pins" hidden></div>
     <div class="scan" hidden>
-      <label for="wavelength" class="response"></label>
-      <button data-it="Scansione" data-de="Durchlauf">Auto scan</button>
+      <div class="scan-head">
+        <label for="wavelength" class="response">
+          <span class="wave-viz" aria-hidden="true"><svg viewBox="0 0 84 22" fill="none"><path class="wave-path"/></svg></span>
+          <strong class="nm-readout"></strong>
+          <span class="resp-viz" aria-hidden="true"><span class="resp-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span class="resp-readout"></span>
+        </label>
+        <div class="scan-tools">
+          <span class="spec-map" aria-hidden="true"><span class="spec-win"></span><span class="spec-dot"></span></span>
+          <button data-it="Scansione" data-de="Durchlauf">Auto scan</button>
+        </div>
+      </div>
       <div class="prism" aria-hidden="true"></div>
       <span class="edge-cue edge-left" aria-hidden="true" hidden>‹</span>
       <span class="edge-cue edge-right" aria-hidden="true" hidden>›</span>
@@ -89,7 +100,12 @@
       <div class="sim-metric"><span class="sim-second"></span><strong class="sim-b"></strong></div>
       <div class="sim-track"><div class="sim-fill"></div></div>
       <span class="sim-time"></span>
-      <button data-it="Riavvia" data-de="Neustart">Restart</button>
+      <button class="sim-action" data-it="Riavvia" data-de="Neustart">Restart</button>
+      <div class="axis-tabs" hidden role="group" aria-label="Attitude axis / Asse di assetto / Lageachse">
+        <button type="button" data-axis="0" aria-pressed="true"></button>
+        <button type="button" data-axis="1" aria-pressed="false"></button>
+        <button type="button" data-axis="2" aria-pressed="false"></button>
+      </div>
       <label for="sim-input"></label><span class="sim-level"></span>
       <input id="sim-input" type="range">
       <p class="sim-note"></p>
@@ -336,10 +352,11 @@
   </div>
 </section>
 
-    <div id="title-rail" aria-hidden="true">
-      <div class="rail-vignette rail-vignette-top"></div>
-      <div class="rail-vignette rail-vignette-bottom"></div>
-      <div class="rail-letters"></div>
+    <div id="title-rail">
+      <div class="rail-vignette rail-vignette-top" aria-hidden="true"></div>
+      <div class="rail-vignette rail-vignette-bottom" aria-hidden="true"></div>
+      <div class="rail-letters" aria-hidden="true"></div>
+      <div class="rail-links"></div>
     </div>
     <div id="scroll-ruler" role="scrollbar" tabindex="0" aria-controls="main-content" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page position">
       <div class="ruler-blur" aria-hidden="true"></div>

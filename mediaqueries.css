@@ -204,7 +204,16 @@
   .ticks span { font-size: 9px; }
   .ticks span:nth-child(3), .ticks span:nth-child(6) { display: none; }
   .scan button { letter-spacing: 0; }
+  .spec-map { display: none; }
+  .wave-viz { width: 44px; height: 18px; }
+  .response { gap: 6px; }
+}
+@media (max-width: 480px) {
+  .resp-viz { display: none; }
+  .wave-viz { width: 36px; }
+  .scan-head { padding: 0 4px; gap: 6px; }
 }
 @media (max-width: 380px) {
   .scan:not([hidden]) { font-size: 9px; }
+  .axis-tabs button { font-size: 9px; padding: 5px 2px; gap: 3px; }
 }

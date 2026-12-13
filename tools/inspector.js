@@ -56,6 +56,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const stage = find(".viewer-stage");
     const story = find(".viewer-info");
     const pins = find(".pins");
+    const busPins = find(".bus-pins");
     const page = document.querySelectorAll("main, footer, .skip, #scroll-ruler");
     const reduce = matchMedia("(prefers-reduced-motion: reduce)");
     const loader = new GLTFLoader();
@@ -69,7 +70,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
     const limit = (x, min = 0, max = 1) => Math.max(min, Math.min(max, x));
     const local = words => words[({ it: 1, de: 2 })[document.documentElement.lang] || 0];
     let id, mission, detail, selected, animation, drag, bounds, closing, returnFocus;
-    let zoom, approach, phase, previous, ticket = 0;
+    let zoom, approach, phase, previous, ticket = 0, hoveredPart = "";
     let scanSpace = 0;
     const departure = new Vector2();
 
@@ -124,16 +125,100 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         startEffect();
     };
 
+    // 3D callout points on the Spacecraft Bus view: clickable Roll/Pitch/Yaw
+    // reaction-wheel rings plus Star tracker and Nadir lock labels.
+    function busAnchors(missionId) {
+        const c = missionId ? [.305, 0, -.108] : [-.252, .132, .061];
+        const r = missionId ? .165 : .125;
+        const add = (dx, dy, dz) => [c[0] + dx, c[1] + dy, c[2] + dz];
+        const star = missionId ? [-.6, .7, .38] : [.55, .75, .36];
+        const sLen = Math.hypot(...star);
+        const nadir = missionId ? [0, -1, 0] : [-.85, -.52, 0];
+        const nLen = Math.hypot(...nadir);
+        const bLen = missionId ? .30 : .33;
+        return [
+            { axis: 0, color: "#58c8ff", slot: 0, label: ["Roll", "Rollio", "Rollen"],
+              point: add(-.72 * r, .70 * r, 0) },
+            { axis: 1, color: "#49f1c7", slot: 1, label: ["Pitch", "Beccheggio", "Nicken"],
+              point: add(0, 1.12 * r, 0) },
+            { axis: 2, color: "#ffb85c", slot: 2, label: ["Yaw", "Imbardata", "Gieren"],
+              point: add((missionId ? -.85 : .85) * r, 0, .62 * r) },
+            { axis: -1, color: "#9ec8ff", slot: 3, label: ["Star tracker", "Sensore stellare", "Sternsensor"],
+              point: add(star[0] / sLen * 1.75 * r, star[1] / sLen * 1.75 * r, star[2] / sLen * 1.75 * r) },
+            { axis: -1, color: "#3de085", slot: 4, label: ["Nadir lock", "Puntamento nadir", "Nadir-Sperre"],
+              point: add(nadir[0] / nLen * bLen, nadir[1] / nLen * bLen, nadir[2] / nLen * bLen) }
+        ];
+    }
+
+    function buildBusPins() {
+        if (!busPins) return;
+        busPins.replaceChildren();
+        busAnchors(id).forEach((item, idx) => {
+            const el = document.createElement(item.axis >= 0 ? "button" : "div");
+            el.className = item.axis >= 0 ? "bus-pin interactive" : "bus-pin";
+            el.dataset.idx = idx;
+            el.dataset.axis = item.axis;
+            el.style.setProperty("--pin-color", item.color);
+            const tag = document.createElement("span");
+            tag.textContent = local(item.label);
+            el.append(tag);
+            if (item.axis >= 0) {
+                el.type = "button";
+                el.addEventListener("click", () => demo.setAxis(item.axis));
+            }
+            busPins.append(el);
+        });
+    }
+
+    function positionBusPins(craft) {
+        if (!busPins || busPins.hidden) return;
+        craft.updateMatrixWorld();
+        const items = busAnchors(id);
+        const { width, height, left, top } = bounds;
+        const slotsX = [.13, .48, .85, .17, .82];
+        const slotsY = [.10, .09, .14, .82, .83];
+        for (const el of busPins.children) {
+            const item = items[+el.dataset.idx];
+            projected.fromArray(item.point).applyMatrix4(craft.matrixWorld);
+            const x = projected.x - left, y = camera.top - projected.y - top;
+            const pad = el.firstElementChild.offsetWidth / 2 + 4;
+            const tx = limit(width * slotsX[item.slot], pad, width - pad);
+            const ty = height * slotsY[item.slot];
+            const dx = tx - x, dy = ty - y;
+            el.style.transform = "translate(" + x + "px," + y + "px)";
+            el.style.setProperty("--dx", dx + "px");
+            el.style.setProperty("--dy", dy + "px");
+            el.style.setProperty("--length", Math.hypot(dx, dy) + "px");
+            el.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
+            if (item.axis >= 0) el.setAttribute("aria-pressed", String(demo.activeAxis === item.axis));
+        }
+    }
+
     // Project local anchors through exactly the same transform as the visible mesh.
     // The labels fan out above and below the spacecraft, leaving the points clear.
     function positionPins(craft) {
         craft.updateMatrixWorld();
         const { width, height, left, top } = bounds;
+        const subtle = selected > 0;
+        pins.classList.toggle("subtle", subtle);
         const pads = Array.from(pins.children, pin => pin.firstElementChild.offsetWidth / 2 + 2);
         for (const pin of pins.children) {
             const index = +pin.dataset.part;
+            const skip = subtle && index === selected;
+            pin.hidden = skip;
+            if (skip) continue;
             projected.fromArray(mission.parts[index].point).applyMatrix4(craft.matrixWorld);
             const x = projected.x - left, y = camera.top - projected.y - top;
+            const outOfStage = subtle && (x < 16 || x > width - 16 || y < 16 || y > height - 16);
+            pin.hidden = outOfStage;
+            if (outOfStage) continue;
+            pin.classList.toggle("hovered", subtle && mission.parts[index].key === hoveredPart);
+            if (subtle) {
+                pin.style.transform = "translate(" + x + "px," + y + "px)";
+                pin.style.setProperty("--dx", "0px");
+                pin.style.setProperty("--dy", "-24px");
+                continue;
+            }
             const pad = pads[index - 1];
             const slots = id ? [1,2,0,4,3] : [0,1,2,3,4];
             const slot = slots[index - 1];
@@ -168,8 +253,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             origin.position.z * (1 - t) + 2300 * t);
         craft.scale.setScalar(scale);
         craft.quaternion.slerpQuaternions(origin.quaternion, orientation, t);
-        if (mission.parts[selected].key === "bus" && demo.angle) {
-            attitudeEuler.set(demo.angle * .28 * phase, demo.angle * .35 * phase, demo.angle * phase, "YXZ");
+        if (mission.parts[selected].key === "bus" && (demo.roll || demo.pitch || demo.yaw)) {
+            attitudeEuler.set(demo.pitch * phase, demo.yaw * phase, demo.roll * phase, "YXZ");
             attitude.setFromEuler(attitudeEuler);
             craft.quaternion.premultiply(attitude);
         }
@@ -196,14 +281,16 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                 mesh.material.opacity = cutaway ? 1 - (mesh.userData.part === "bus" ? .92 : .80) * phase : mesh.userData.opacity;
                 const active = mesh.userData.part === key;
                 const old = mesh.userData.part === mission.parts[previous].key;
+                const hovered = selected > 0 && !active && mesh.userData.part === hoveredPart;
                 const fade = (previous && !old ? 1 - phase : 0) + (selected && !active ? phase : 0);
                 const light = (old ? 1 - phase : 0) + (active ? phase + Math.sin(phase * Math.PI) : 0);
-                mesh.material.color.copy(mesh.userData.base).multiplyScalar(1 - .78 * fade);
-                mesh.material.emissiveIntensity = .42 * light;
+                mesh.material.color.copy(mesh.userData.base).multiplyScalar(1 - (hovered ? .42 : .78) * fade);
+                mesh.material.emissiveIntensity = .42 * light + (hovered ? .22 : 0);
                 mesh.userData.sweep.value = active ? (phase - .5) * 1.17 : -1;
             });
         }
         if (!pins.hidden) positionPins(craft);
+        if (busPins && !busPins.hidden) positionBusPins(craft);
     }
 
     function measure() {
@@ -235,6 +322,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             pin.querySelector("span").textContent = local(item.short || item.name);
             pin.setAttribute("aria-label", local(item.name));
         }
+        if (busPins && part.key === "bus") buildBusPins();
     }
 
     function transition(index, leaving = false) {
@@ -247,7 +335,9 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         selected = index;
         closing = leaving;
         drag = null;
+        hoveredPart = "";
         pins.hidden = true;
+        if (busPins) busPins.hidden = true;
         elapsed = paused ? 1.07 : 0;
         phase = 0;
         if (selected) {
@@ -284,7 +374,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                 notes.style.setProperty("--notes-opacity", limit((approach - .54) * 2.2));
             }
             if (leaving && t === 1) return finish();
-            if (t === 1 && !selected) pins.hidden = false;
+            if (t === 1) pins.hidden = false;
+            if (t === 1 && busPins && part.key === "bus") busPins.hidden = false;
             draw();
             if (t < 1) animation = requestAnimationFrame(step);
             else startEffect();
@@ -342,6 +433,17 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
                 stage.focus({ preventScroll: true });
                 transition(i);
             });
+            pin.addEventListener("pointerenter", () => {
+                if (!selected) return;
+                hoveredPart = part.key;
+                draw();
+            });
+            pin.addEventListener("pointerleave", () => {
+                if (hoveredPart === part.key) {
+                    hoveredPart = "";
+                    draw();
+                }
+            });
             pins.append(pin);
         });
         links[id].setAttribute("aria-expanded", "true");
@@ -368,6 +470,7 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         stopEffect();
         cancelAnimationFrame(animation);
         if (detail) scene.remove(detail);
+        if (busPins) busPins.hidden = true;
         detail = drag = null;
         notes.hidden = true;
         document.body.classList.remove("exploring");
@@ -390,7 +493,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             phase = 1;
             startEffect();
         }
-        pins.hidden = !!selected;
+        pins.hidden = false;
+        if (busPins) busPins.hidden = mission.parts[selected].key !== "bus";
         const turn = new Quaternion().setFromEuler(new Euler(dy, dx, 0, "YXZ"));
         orientation.premultiply(turn).normalize();
         draw();
@@ -403,7 +507,8 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             phase = 1;
             startEffect();
         }
-        pins.hidden = !!selected;
+        pins.hidden = false;
+        if (busPins) busPins.hidden = mission.parts[selected].key !== "bus";
         zoom = limit(zoom * factor, .65, selected ? 3.4 : 1.45);
         draw();
     }
@@ -413,11 +518,31 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         drag = { x: event.clientX, y: event.clientY, moved: false };
     });
     stage.addEventListener("pointermove", event => {
-        if (!drag || !stage.hasPointerCapture(event.pointerId)) return;
-        const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
-        if (!drag.moved && Math.hypot(dx,dy) < 4) return;
-        drag = { x: event.clientX, y: event.clientY, moved: true };
-        rotate(dx * .009, dy * .009);
+        if (drag && stage.hasPointerCapture(event.pointerId)) {
+            const dx = event.clientX - drag.x, dy = event.clientY - drag.y;
+            if (!drag.moved && Math.hypot(dx,dy) < 4) return;
+            drag = { x: event.clientX, y: event.clientY, moved: true };
+            hoveredPart = "";
+            rotate(dx * .009, dy * .009);
+            return;
+        }
+        if (closing || approach < 1 || !selected || !detail || event.target.closest("button, .scan")) return;
+        ray.setFromCamera(new Vector2(2 * event.clientX / camera.right - 1, 1 - 2 * event.clientY / camera.top), camera);
+        const hit = ray.intersectObject(detail)[0];
+        const partKey = hit?.object.userData.part || "";
+        const nextHover = partKey && partKey !== mission.parts[selected].key ? partKey : "";
+        if (nextHover !== hoveredPart) {
+            hoveredPart = nextHover;
+            stage.style.cursor = hoveredPart ? "pointer" : "";
+            draw();
+        }
+    });
+    stage.addEventListener("pointerleave", () => {
+        if (hoveredPart) {
+            hoveredPart = "";
+            stage.style.cursor = "";
+            draw();
+        }
     });
     stage.addEventListener("pointerup", event => {
         const pick = drag && !drag.moved && event.isPrimary;

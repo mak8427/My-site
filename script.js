@@ -1,4 +1,5 @@
 const root = document.documentElement;
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const menu = document.querySelector(".menu");
 const nav = document.querySelector("nav");
 const theme = document.querySelector("#theme");
@@ -101,6 +102,8 @@ const rulerCursor = ruler?.querySelector(".ruler-cursor");
 const digitCols = ruler ? [...ruler.querySelectorAll(".ruler-digit-col")] : [];
 const titleRail = document.querySelector("#title-rail");
 const railLetters = titleRail?.querySelector(".rail-letters");
+const railLinks = titleRail?.querySelector(".rail-links");
+const heroTitle = document.querySelector("#profile h1");
 const sectionMarks = [];
 const rulerTicks = [];
 const RULER_STEPS = 100;
@@ -132,9 +135,11 @@ if (rulerScale && rulerSections) {
     });
 }
 
-// ArtCraft-style curved section-title conveyor along the right margin.
+// ArtCraft-style hero letter-drag + curved section-title conveyor + clickable corner jump links.
 let titleEntries = [];
 let sectionTops = [];
+let heroGlyphs = [];
+let hoveredRail = -1;
 const BASE_TITLE_PX = 24;
 const SMALL_SCALE = .48;
 const VERTICAL_SCALE = .58;
@@ -152,11 +157,39 @@ function measureAdvances(text) {
     return widths;
 }
 
+// Measure each character's exact viewport center & scale inside the landing <h1>
+// (at scrollY = 0) so the hero wordmark drags seamlessly right from its real position.
+function measureHeroGlyphs() {
+    if (!heroTitle || (window.scrollY > 10 && heroGlyphs.length)) return;
+    heroGlyphs = [];
+    const node = heroTitle.firstChild;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    const text = node.textContent;
+    const fontSize = parseFloat(getComputedStyle(heroTitle).fontSize) || 76;
+    const scale = fontSize / BASE_TITLE_PX;
+    const scrollOffset = window.scrollY;
+    const range = document.createRange();
+    for (let i = 0; i < text.length; i++) {
+        range.setStart(node, i);
+        range.setEnd(node, i + 1);
+        const r = range.getBoundingClientRect();
+        heroGlyphs.push({
+            x: r.left + r.width / 2,
+            y: r.top + r.height / 2 + scrollOffset,
+            scale
+        });
+    }
+}
+
 function rebuildTitleRail() {
-    if (!railLetters) return;
+    if (!railLetters || !railLinks) return;
     railLetters.replaceChildren();
-    titleEntries = allSections.map(section => {
-        const text = sectionName(section).toUpperCase();
+    railLinks.replaceChildren();
+    hoveredRail = -1;
+    titleEntries = allSections.map((section, idx) => {
+        const text = idx === 0 && heroTitle
+            ? heroTitle.textContent.trim().toUpperCase()
+            : sectionName(section).toUpperCase();
         const widths = measureAdvances(text);
         const total = widths.reduce((sum, w) => sum + w, 0);
         const spans = [...text].map(ch => {
@@ -166,8 +199,18 @@ function rebuildTitleRail() {
             railLetters.append(span);
             return span;
         });
-        return { section, text, widths, total, spans };
+        const link = document.createElement("a");
+        link.className = "rail-link";
+        link.href = "#" + section.id;
+        link.setAttribute("aria-label", text);
+        link.addEventListener("pointerenter", () => { hoveredRail = idx; scheduleRuler(); });
+        link.addEventListener("pointerleave", () => { if (hoveredRail === idx) { hoveredRail = -1; scheduleRuler(); } });
+        link.addEventListener("focus", () => { hoveredRail = idx; scheduleRuler(); });
+        link.addEventListener("blur", () => { if (hoveredRail === idx) { hoveredRail = -1; scheduleRuler(); } });
+        railLinks.append(link);
+        return { section, text, widths, total, spans, link };
     });
+    measureHeroGlyphs();
     layoutRuler();
 }
 
@@ -236,62 +279,128 @@ function sampleConveyor(s, totalLen, rightX, railX, topY, botY, R) {
 let pointerY = -1;
 let rulerRaf = 0;
 
+function placeRailLink(link, visible, left, top, width, height) {
+    if (!link) return;
+    if (!visible) {
+        link.style.display = "none";
+        return;
+    }
+    link.style.display = "block";
+    link.style.left = Math.round(left) + "px";
+    link.style.top = Math.round(top) + "px";
+    link.style.width = Math.max(24, Math.round(width)) + "px";
+    link.style.height = Math.max(16, Math.round(height)) + "px";
+}
+
 function updateTitleRail(scrollY) {
-    if (!titleRail || !titleEntries.length || window.innerWidth < 1200) return;
+    if (!titleRail || !titleEntries.length) return;
+    const wide = window.innerWidth >= 1200 && !motionPreference.matches;
+    if (!wide) {
+        if (heroTitle) heroTitle.style.visibility = "";
+        return;
+    }
     const header = parseFloat(getComputedStyle(root).getPropertyValue("--header")) || 62;
     const vw = window.innerWidth, vh = window.innerHeight;
     const rightX = vw - 52;
-    const railX = vw - 44;
-    const R = 28;
-    const topBase = header + 22;
+    const railX = vw - 42;
+    const R = 64;
+    const topBase = header + 18;
     const botBase = vh - 168;
-    const rowH = 15;
+    const rowH = 17;
     const n = titleEntries.length;
 
-    // Fade in the hero title only once scrolling starts (keeps landing hero clean around Landsat 8).
-    const heroFade = Math.max(0, Math.min(1, (scrollY - 60) / 220));
+    // 1. ArtCraft-style hero wordmark letter-by-letter drag from center <h1> into top-right!
+    const heroEntry = titleEntries[0];
+    const heroDrag = Math.max(0, Math.min(1, (scrollY - 12) / 360));
+    const nextHeroProg = n > 1
+        ? Math.max(0, Math.min(1, (scrollY - Math.max(0, (sectionTops[1] || 800) - 520)) / 520))
+        : 0;
+    const heroShrunk = Math.max(0, Math.min(1, (nextHeroProg - .65) / .35));
 
-    // Compute smooth per-section arrival progress p[i] in [0, 1].
+    // Compute smooth arrival progress p[i] for sections 1..n-1.
     const p = titleEntries.map((_, i) => {
         if (i === 0) return 1;
         const start = sectionTops[i - 1] ?? 0;
         const end = Math.max(start + 120, sectionTops[i] ?? start + 600);
-        const span = Math.min(end - start, Math.max(460, (end - start) * .85));
+        const span = Math.min(end - start, Math.max(520, (end - start) * .88));
         const begin = end - span;
         return Math.max(0, Math.min(1, (scrollY - begin) / Math.max(1, span)));
     });
 
-    // Determine active section index (last section mostly arrived).
     let activeIdx = 0;
-    for (let i = 1; i < n; i++) if (p[i] >= .88) activeIdx = i;
+    for (let i = 1; i < n; i++) if (p[i] >= .92) activeIdx = i;
 
-    const L_bot = Math.max(20, (railX - R) - (rightX - 180));
+    // Render hero entry (i = 0) with staggered right-to-left letter dragging!
+    if (heroEntry) {
+        const showFloatingHero = heroDrag > 0 && heroGlyphs.length === heroEntry.spans.length;
+        if (heroTitle) heroTitle.style.visibility = showFloatingHero ? "hidden" : "";
+        const heroHovered = hoveredRail === 0;
+        const targetSc = activeIdx === 0
+            ? (.76 - heroShrunk * (.76 - SMALL_SCALE))
+            : SMALL_SCALE;
+        const heroEndY = activeIdx === 0
+            ? topBase + 10 - heroShrunk * 10
+            : topBase;
+        const heroFadeOut = activeIdx > 2 ? 0 : 1;
+        let cursor = 0;
+        const len = heroEntry.spans.length;
+        for (let c = 0; c < len; c++) {
+            const span = heroEntry.spans[c];
+            const w = heroEntry.widths[c];
+            const mid = cursor + w * .5;
+            cursor += w;
+            if (!showFloatingHero || !heroFadeOut) {
+                span.style.opacity = "0";
+                continue;
+            }
+            // Rightmost letter leads (staggered drag across the screen just like ArtCraft!).
+            const delay = ((len - 1 - c) / Math.max(1, len - 1)) * .52;
+            const localT = Math.max(0, Math.min(1, (heroDrag - delay) / (1 - delay)));
+            const ease = localT < .5
+                ? 4 * localT * localT * localT
+                : 1 - Math.pow(-2 * localT + 2, 3) / 2;
+            const g = heroGlyphs[c];
+            const startX = g.x;
+            const startY = g.y - scrollY * .55;
+            const endX = rightX - (heroEntry.total - mid) * targetSc;
+            const endY = heroEndY;
+            // Subtle upward-right arc while dragging across the screen.
+            const arcLift = Math.sin(ease * Math.PI) * -18;
+            const x = startX + (endX - startX) * ease;
+            const y = startY + (endY - startY) * ease + arcLift;
+            const sc = g.scale + (targetSc - g.scale) * ease;
+            const rot = Math.sin(ease * Math.PI) * -6 * (1 - ease);
+            const bright = heroHovered ? 100 : (activeIdx === 0 ? Math.round(100 - heroShrunk * 60) : 40);
+            span.style.opacity = "1";
+            span.style.color = heroHovered
+                ? "var(--accent)"
+                : `color-mix(in srgb, var(--ink) ${bright}%, var(--bg))`;
+            span.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
+        }
+        const heroW = heroEntry.total * targetSc;
+        placeRailLink(heroEntry.link, showFloatingHero && heroDrag > .8 && heroFadeOut > 0,
+            rightX - heroW - 4, heroEndY - 10, heroW + 8, 20);
+    }
+
+    const L_bot = Math.max(24, (railX - R) - (rightX - 180));
     const arc = Math.PI * R / 2;
-    const L_vert = Math.max(40, (botBase - R) - (topBase + R));
 
-    for (let i = 0; i < n; i++) {
+    // 2. Render section titles (i = 1..n-1) with wide curved corner whipping + clickable jump links.
+    for (let i = 1; i < n; i++) {
         const entry = titleEntries[i];
         const prog = p[i];
         const nextProg = i + 1 < n ? p[i + 1] : 0;
+        const hovered = hoveredRail === i;
 
-        // Stacked rank among upcoming sections (bottom-right) and completed sections (top-right).
         let upcomingRank = 0;
         for (let k = 1; k < i; k++) upcomingRank += 1 - Math.min(1, p[k] * 4);
-        let pastRank = 0;
-        for (let k = i + 1; k < n; k++) pastRank += Math.max(0, (p[k] - .72) / .28);
-
-        // Compute top parked row and active-to-past shrinkage.
         const isPast = Math.max(0, Math.min(1, (nextProg - .72) / .28));
-        const topRowY = topBase + (i === 0 ? 0 : Math.min(i, 4) * rowH) - Math.max(0, activeIdx - 3) * rowH;
-        const clampedTopY = Math.max(header + 14, Math.min(header + 96, topBase + (i - Math.max(0, activeIdx - 2)) * rowH));
+        const pastSlot = i - Math.max(0, activeIdx - 2);
         const botRowY = botBase + upcomingRank * rowH;
+        const activeTopY = topBase + Math.min(activeIdx, 2) * rowH + 14;
+        const targetTopY = topBase + Math.min(i, 2) * rowH + 14;
+        const parkedPastY = topBase + Math.max(0, pastSlot) * rowH;
 
-        // Horizontal parked scale & alpha.
-        const parkedScale = i === 0
-            ? (1 - isPast) * .82 + isPast * SMALL_SCALE
-            : SMALL_SCALE;
-
-        // Determine if character is parked bottom, climbing the rail, or parked top.
         const totalWord = entry.total;
         let cursor = 0;
         for (let c = 0; c < entry.spans.length; c++) {
@@ -300,81 +409,80 @@ function updateTitleRail(scrollY) {
             const mid = cursor + w * .5;
             cursor += w;
 
-            // Hide hero "ORBIT" completely at scrollY = 0; fade in gently once scrolled.
-            if (i === 0 && heroFade <= .01) {
-                span.style.opacity = "0";
-                continue;
-            }
-
             if (prog <= .001) {
-                // Parked cleanly in bottom-right upcoming stack.
                 const x = rightX - (totalWord - mid) * SMALL_SCALE;
-                const y = botRowY;
-                span.style.opacity = String(upcomingRank > 5.2 ? 0 : .92);
-                span.style.color = "color-mix(in srgb, var(--ink) 38%, var(--bg))";
-                span.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${SMALL_SCALE})`;
+                span.style.opacity = String(upcomingRank > 5.5 ? 0 : .95);
+                span.style.color = hovered
+                    ? "var(--accent)"
+                    : "color-mix(in srgb, var(--ink) 44%, var(--bg))";
+                span.style.transform = `translate3d(${x.toFixed(1)}px,${botRowY.toFixed(1)}px,0) translate(-50%,-50%) scale(${SMALL_SCALE})`;
             } else if (prog >= .999) {
-                // Parked in top-right active headline or completed stack.
-                const sc = i === activeIdx
-                    ? 1 - isPast * (1 - SMALL_SCALE)
-                    : SMALL_SCALE;
-                const bright = i === activeIdx ? Math.round(100 - isPast * 64) : 36;
+                const isActive = i === activeIdx;
+                const sc = isActive ? 1 - isPast * (1 - SMALL_SCALE) : SMALL_SCALE;
+                const bright = hovered ? 100 : (isActive ? Math.round(100 - isPast * 60) : 40);
                 const x = rightX - (totalWord - mid) * sc;
-                const y = i === activeIdx
-                    ? topBase + Math.min(activeIdx, 2) * rowH + (1 - isPast) * 10
-                    : clampedTopY;
-                const fadeOut = i < activeIdx - 2 ? 0 : (i === 0 ? heroFade : 1);
+                const y = isActive
+                    ? activeTopY - isPast * (activeTopY - parkedPastY)
+                    : parkedPastY;
+                const fadeOut = i < activeIdx - 2 ? 0 : 1;
                 span.style.opacity = String(fadeOut);
-                span.style.color = `color-mix(in srgb, var(--ink) ${bright}%, var(--bg))`;
+                span.style.color = hovered
+                    ? "var(--accent)"
+                    : `color-mix(in srgb, var(--ink) ${bright}%, var(--bg))`;
                 span.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${sc.toFixed(3)})`;
             } else {
-                // Mid-transition: letters peel off the bottom-right stack, curve around the corner,
-                // climb vertically up the right rail at -90deg, and round the top corner into active!
-                const targetTopY = topBase + Math.min(i, 2) * rowH + 10;
+                // Wide ArtCraft curved corner whip: rightmost letters lead off the bottom stack,
+                // climb vertically up the right edge, and arc smoothly around the top-right curve!
                 const localVert = Math.max(40, (botRowY - R) - (targetTopY + R));
                 const pathTravel = arc + localVert + arc;
-                // Stagger each character along the arc by its physical advance (rightmost letter leads).
-                const leadOffset = (totalWord - mid) * VERTICAL_SCALE;
-                const headS = L_bot + prog * (pathTravel + totalWord * .95);
+                const leadOffset = (totalWord - mid) * (VERTICAL_SCALE * 1.15);
+                const headS = L_bot + prog * (pathTravel + totalWord * 1.15);
                 const charS = headS - leadOffset;
                 const endTopDist = Math.max(0, charS - (L_bot + pathTravel));
                 const totalPath = L_bot + pathTravel + totalWord;
                 const sample = sampleConveyor(charS, totalPath, rightX, railX, targetTopY, botRowY, R);
 
-                let x = sample.x, y = sample.y, rot = sample.rot, sc = VERTICAL_SCALE, bright = 48;
+                let x = sample.x, y = sample.y, rot = sample.rot, sc = VERTICAL_SCALE, bright = 74;
                 if (charS <= L_bot) {
-                    // Still approaching the bottom corner horizontally.
                     const t = Math.max(0, Math.min(1, prog * 3));
                     x = rightX - (totalWord - mid) * SMALL_SCALE + (sample.x - (rightX - (totalWord - mid) * SMALL_SCALE)) * t;
                     y = botRowY;
                     sc = SMALL_SCALE + (VERTICAL_SCALE - SMALL_SCALE) * t;
-                    bright = Math.round(38 + 14 * t);
+                    bright = Math.round(44 + 24 * t);
                 } else if (charS >= L_bot + pathTravel) {
-                    // Already rounded the top corner into horizontal active position!
-                    const settle = Math.min(1, endTopDist / Math.max(12, totalWord * .35));
+                    const settle = Math.min(1, endTopDist / Math.max(14, totalWord * .4));
                     sc = VERTICAL_SCALE + (1 - VERTICAL_SCALE) * settle;
-                    const finalX = rightX - (totalWord - mid) * sc;
-                    x = finalX;
+                    x = rightX - (totalWord - mid) * sc;
                     y = targetTopY;
                     rot = 0;
-                    bright = Math.round(58 + 42 * settle);
+                    bright = Math.round(78 + 22 * settle);
                 } else if (sample.zone > 1) {
-                    // Rounding the top quarter-circle into horizontal active title.
                     const t = sample.zone - 1;
                     sc = VERTICAL_SCALE + (1 - VERTICAL_SCALE) * t;
                     bright = Math.round(76 + 24 * t);
-                    // Blend smoothly toward the final right-aligned horizontal X as it straightens.
                     const targetX = rightX - (totalWord - mid) * sc;
                     x = sample.x * (1 - t * t) + targetX * (t * t);
                 } else {
-                    // Bottom corner or vertical climb.
                     sc = SMALL_SCALE + (VERTICAL_SCALE - SMALL_SCALE) * Math.min(1, sample.zone);
-                    bright = Math.round(44 + 34 * Math.min(1, sample.zone));
+                    bright = Math.round(46 + 34 * Math.min(1, sample.zone));
                 }
                 span.style.opacity = "1";
-                span.style.color = `color-mix(in srgb, var(--ink) ${bright}%, var(--bg))`;
+                span.style.color = hovered
+                    ? "var(--accent)"
+                    : `color-mix(in srgb, var(--ink) ${bright}%, var(--bg))`;
                 span.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) rotate(${rot.toFixed(2)}deg) scale(${sc.toFixed(3)})`;
             }
+        }
+
+        // Position clickable jump links over upcoming bottom-right and past top-right titles.
+        if (prog <= .001 && upcomingRank <= 5.5) {
+            const w = totalWord * SMALL_SCALE;
+            placeRailLink(entry.link, true, rightX - w - 6, botRowY - 8, w + 12, 16);
+        } else if (prog >= .999 && i < activeIdx && i >= activeIdx - 2) {
+            const w = totalWord * SMALL_SCALE;
+            placeRailLink(entry.link, true, rightX - w - 6, parkedPastY - 8, w + 12, 16);
+        } else {
+            placeRailLink(entry.link, false);
         }
     }
 }
@@ -488,6 +596,7 @@ if (ruler && rulerTrack) {
         scheduleRuler();
     }).observe(document.body);
     window.addEventListener("resize", () => {
+        measureHeroGlyphs();
         layoutRuler();
         scheduleRuler();
     }, { passive: true });
@@ -529,7 +638,6 @@ document.addEventListener("keydown", event => {
 });
 
 const comparison = slider.parentElement;
-const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
 const hint = new IntersectionObserver(([entry]) => {
     if (entry.intersectionRatio < .55) return;
     hint.disconnect();
