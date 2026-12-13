@@ -1,0 +1,21 @@
+[Unit]
+Description=Indovina il comune public scores
+After=network.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=comune-scores
+StateDirectoryMode=0700
+ExecStart=/usr/bin/node --experimental-default-type=module /opt/comune-scores/server/leaderboard.mjs
+Restart=on-failure
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+RestrictAddressFamilies=AF_INET
+MemoryMax=192M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

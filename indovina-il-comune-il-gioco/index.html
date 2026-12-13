@@ -13,7 +13,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="pin.svg">
   <link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=1">
+  <link rel="stylesheet" href="app.css?v=2">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"VideoGame","name":"Indovina il comune!","applicationCategory":"Game","operatingSystem":"Web","inLanguage":["it","en"],"description":"Indovina i comuni delle province italiane su una mappa 3D."}
   </script>
@@ -28,6 +28,7 @@
       </a>
       <button id="province" class="key"><i class="flag"></i><span id="province-name">Torino</span><span class="arrow"></span></button>
       <nav>
+        <button id="ranking" class="key yellow" aria-label="Leaderboard" disabled><span id="trophy"></span><span data-label="Leaderboard|Classifica"></span></button>
         <button id="help" class="key" aria-label="How to play">?</button>
         <button id="audio" class="key" aria-label="Sound" aria-pressed="false"></button>
         <button id="theme" class="key" aria-label="Theme"></button>
@@ -90,6 +91,6 @@
     <div id="content"></div>
   </dialog>
   <noscript>Attiva JavaScript per giocare. Enable JavaScript to play.</noscript>
-  <script type="module" src="game.js?v=1"></script>
+  <script type="module" src="game.js?v=2"></script>
 </body>
 </html>

@@ -1,3 +1,5 @@
+import { beginReplay } from './js/ranked-run.js';
+import { showScores } from './js/leaderboard.js';
 import { Board } from './js/map-controller.js';
 import { normalizeGuess, formatElapsed } from './js/normalize.js';
 import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, completeIfNeeded, getElapsedMs } from './js/game-state.js';
@@ -34,6 +36,7 @@ function icon(id,key=id) {
 }
 for(const id of ['center','clock','cup','search','theme','plus','minus']) icon(id);
 icon('audio','silent');
+icon('trophy','cup');
 
 function backdrop() {
     let seed=903;
@@ -82,6 +85,7 @@ function copy() {
     $('console').setAttribute('aria-label',t('Score','Punti'));
     $('cards').setAttribute('aria-label',t('Cards','Carte'));
     label('theme',t('Change table colour','Cambia colore del tavolo'));
+    label('ranking',t('Leaderboard','Classifica'));
     label('help',t('How to play','Come si gioca'));
     label('audio',t('Sound','Audio'));
     label('center',t('Reset map','Ripristina mappa'));
@@ -136,7 +140,7 @@ function stats() {
         t('Next in ','Mancano ')+(interval-count%interval)+t(' finds',' comuni');
     input.disabled=busy||Boolean(state.completedAt);
     $('submit').disabled=input.disabled;
-    $('deck').disabled=busy;
+    $('deck').disabled=$('ranking').disabled=busy;
 }
 function cardRow(id,action) {
     const data=cards[id];
@@ -219,6 +223,7 @@ function showDeck() {
     const options=document.createElement('div');
     options.className='choices';
     const finish=i=>{
+        state.replay?.events.push([i,state.deck.pending]);
         resolve(state,i);save();stats();hand();dialog.close();play(660,880);
         if(i>=0) flash($('hand').children[i]);
     };
@@ -235,7 +240,8 @@ function records() {
     const best=document.createElement('p');
     best.textContent=t('Best time ','Tempo record ')+(bestTime?formatElapsed(bestTime.elapsedMs):'—')+' · '+t('Best score ','Record ')+(bestScore?fmt(bestScore.score):'—');
     content.append(info,statsLine,best);
-    if(state.completedAt)content.append(button(t('New run','Nuova partita'),restart,'yellow'));
+    content.append(button(t('Leaderboard','Classifica'),ranking,'yellow'));
+    if(state.completedAt)content.append(button(t('New run','Nuova partita'),restart));
     const list=document.createElement('div');list.className='list';
     for(const code of [...state.foundCodes].reverse()) {
         list.append(button(entries.get(code).officialName,()=>{dialog.close();board.focus(code,true)}));
@@ -250,7 +256,7 @@ function restart() {
     description.textContent=t('Reset progress in ','Azzera i progressi a ')+current.label+t(' and deal three new cards. Your records stay saved.',' e distribuisci tre nuove carte. I record restano salvati.');
     content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),()=>{
         dialog.close();
-        state=createEmptyState();restoreDeck(state);
+        state=createEmptyState();restoreDeck(state);beginReplay(state);
         board.found.clear();board.focus(null);board.reset();
         input.value='';save();render();play(523,659,784);
     },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
@@ -328,6 +334,7 @@ function submit(value) {
     }
     const timestamp=Date.now();
     const event=scoreGuess({state,entry,lastEntry:entries.get(state.lastFoundCode),timestamp});
+    state.replay?.events.push([code,timestamp-(state.startedAt??timestamp),state.lastGuessWasMiss]);
     registerCorrectGuess(state,{code,...event,timestamp});
     completeIfNeeded(state,entries.size);
     board.found.add(code);board.focus(code,true);
@@ -358,7 +365,7 @@ async function loadProvince(province) {
     busy=true;
     $('loading').textContent=t('Building terrain…','Creo la mappa…');
     $('loading').hidden=false;
-    input.disabled=$('submit').disabled=true;
+    input.disabled=$('submit').disabled=$('ranking').disabled=true;
     try {
         const {assets,provinceCode:code}=province;
         const [meta,aliases,regions,outline,relief]=await Promise.all([
@@ -379,6 +386,7 @@ async function loadProvince(province) {
         const raw=store.loadSession(code);
         state=restoreState(raw,entries.keys());
         restoreDeck(state,raw);
+        beginReplay(state,raw);
         bestTime=store.loadBestTime(code);bestScore=store.loadBestScore(code);
         board.load(regions,outline,relief,entries,state.foundCodes);
         store.saveLastProvince(code);
@@ -399,6 +407,10 @@ async function loadProvince(province) {
 $('plus').onclick=()=>board.magnify(1.35);
 $('minus').onclick=()=>board.magnify(1/1.35);
 $('center').onclick=()=>{board.reset();board.focus(null);caption()};
+function ranking() {
+    if(state&&!busy) showScores({current,state,provinces,t,fmt,modal,button});
+}
+$('ranking').onclick=ranking;
 $('log').onclick=()=>{if(state&&!busy)records()};
 $('help').onclick=help;
 $('province').onclick=provincesMenu;

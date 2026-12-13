@@ -275,3 +275,56 @@ summary {cursor:pointer}
   #controls {scroll-margin-block:20px}
   .slot small {text-wrap:balance}
 }
+
+#ranking { gap:6px; width:auto; padding-inline:10px; font-size:22px }
+.rank-panel,.rank-actions { display:grid; gap:12px; min-width:0 }
+.rank-panel { grid-template-columns:minmax(0,1fr) }
+.rank-actions:empty { display:none }
+.rank-actions p { color:var(--dim);font-size:12px }
+.rank-actions input { min-width:0;height:44px;background:var(--paper);color:var(--ink);padding-inline:10px;box-shadow:inset 0 3px #cbbcaa;font-size:16px;outline:revert!important }
+.rank-actions .key { flex:none;height:44px;font-size:22px;padding-inline:10px }
+.rank-actions .remove-score { justify-self:start;padding:0 2px;height:auto;background:none;box-shadow:none;border:0;text-shadow:none;text-decoration:underline;font:12px var(--mono);text-transform:none }
+.rank-status { color:var(--aqua);font:23px/1 var(--title) }
+.rank-status .key {margin-top:12px}
+#content select { font:25px var(--title); background:var(--shadow);border:2px solid var(--ink);border-radius:8px;color:var(--gold);width:100%;min-width:0;padding:7px 10px;cursor:pointer }
+#content:has(.rank-panel) { grid-template-columns:minmax(0,1fr) }
+.rank-list {max-height:40svh;overflow:auto;scrollbar-color:var(--edge) var(--shadow);border-radius:8px;background:var(--shadow);scroll-padding-top:42px}
+.rank-list .empty {padding:22px;text-align:center;color:var(--gold)}
+.rank-list table { width:100%;border-spacing:0;font:14px var(--mono);text-align:right }
+.rank-list td,.rank-list th { padding:8px }
+.rank-list th { font:20px var(--title);color:var(--dim);position:sticky;top:0;background:var(--ink) }
+.rank-list tr :nth-child(2) {text-align:left;overflow-wrap:anywhere}
+.rank-list td:first-child,.rank-list td:last-child {font:22px/1 var(--title)}
+.rank-list tr:nth-child(-n+3) td:first-child,.rank-list td:last-child {color:var(--gold)}
+.rank-list tbody tr:nth-child(even) {background:#ffffff09}
+.rank-list tbody .my-rank td {color:var(--aqua);background:#44ffcc19}
+@media(max-width:1300px){
+  #ranking {width:44px;padding-inline:0}
+  #ranking span+span {display:none}
+}
+@media(max-width:960px){
+  #ranking {width:35px}
+  header {grid-template-columns:1fr minmax(0,auto) 1fr}
+  #province {min-width:0;max-width:38vw}
+}
+@media(max-width:640px){
+  #ranking {width:31px}
+  header {grid-template-columns:1fr minmax(0,auto) auto}
+  #province {max-width:29vw}
+  .rank-list td,.rank-list th {padding:7px 5px}
+  .rank-list table {font-size:12px}
+  .rank-actions .key {font-size:19px}
+  .rank-actions .remove-score {font-size:12px}
+}
+@media(max-width:405px){
+  .brand img {display:none}
+  nav {gap:3px}
+  #province {max-width:26vw}
+  .rank-actions form {flex-wrap:wrap}
+  .rank-actions form .key {width:100%}
+}
+.rank-list td:nth-child(2) {text-wrap:balance}
+@media(min-width:641px) and (max-width:960px){
+  header {grid-template-columns:1fr minmax(0,max-content) 1fr}
+  #province {max-width:min(36vw,calc(100vw - 446px))}
+}

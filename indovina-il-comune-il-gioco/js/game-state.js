@@ -69,7 +69,7 @@ export function addFoundCode(state, code) {
 }
 
 export function registerCorrectGuess(state, { code, points, streak, multiplier, timestamp }) {
-    beginRunIfNeeded(state);
+    state.startedAt ??= timestamp;
     addFoundCode(state, code);
     state.score += Math.max(0, Math.round(points));
     state.activeStreak = Math.max(0, streak);
