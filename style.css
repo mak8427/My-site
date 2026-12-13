@@ -370,6 +370,26 @@ figcaption a { text-decoration: underline; }
 .paper p + p { font-size: 14px; font-style: italic; }
 .paper strong { color: var(--ink); }
 .meta span { display: block; color: var(--body); margin-top: 5px; }
+.capabilities {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.capabilities div { padding: 20px clamp(16px, 1.8vw, 26px); }
+.capabilities div + div { border-left: 1px solid var(--line); }
+.capabilities dt {
+  font: 500 12px/1.35 var(--mono);
+  letter-spacing: .07em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+.capabilities dd {
+  margin: 9px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--body);
+}
 .project-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; }
 .project-grid a {
   display: flex;
@@ -424,7 +444,7 @@ details div {
 .timeline-heading .text-link { margin: 0 0 5px 16px; }
 .timeline-column {
   display: grid;
-  grid-row: span 4;
+  grid-row: span 5;
   grid-template-rows: subgrid;
   row-gap: 0;
 }
@@ -443,7 +463,7 @@ details div {
 .timeline {
   --mark: clamp(54px, 5.2vw, 78px);
   display: grid;
-  grid-row: span 3;
+  grid-row: span 4;
   grid-template-rows: subgrid;
   list-style: none;
   padding: 0;

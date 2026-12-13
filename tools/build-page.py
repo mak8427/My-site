@@ -9,9 +9,9 @@ paths = {"en": "/", "it": "/it/", "de": "/de/"}
 sections = ["profile", "doctoral", "research", "publications", "projects", "talks", "about", "experience", "contact"]
 titles = {"en": "Earth Observation & Deep Learning", "it": "Osservazione della Terra e deep learning", "de": "Erdbeobachtung und Deep Learning"}
 descriptions = {
-    "en": "Davide Mattioli, PhD researcher at the University of Göttingen. Deep learning for vegetation mapping and plant health monitoring with satellite and drone imagery.",
-    "it": "Davide Mattioli, dottorando all’Università di Göttingen. Deep learning per mappare la vegetazione e monitorare la salute delle piante con immagini satellitari e da drone.",
-    "de": "Davide Mattioli, Doktorand an der Universität Göttingen. Deep Learning zur Kartierung der Vegetation und zur Beobachtung der Pflanzengesundheit mit Satelliten- und Drohnenbildern."
+    "en": "Davide Mattioli, PhD researcher at the University of Göttingen. Data pipelines, deep learning and computer vision for satellite and drone imagery.",
+    "it": "Davide Mattioli, dottorando all’Università di Göttingen. Pipeline di dati, deep learning e visione artificiale per immagini satellitari e da drone.",
+    "de": "Davide Mattioli, Doktorand an der Universität Göttingen. Datenpipelines, Deep Learning und Computer Vision für Satelliten- und Drohnenbilder."
 }
 
 def section(name):

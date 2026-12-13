@@ -11,6 +11,9 @@
   .controls button { width: 52px; }
   .contact-link { padding-inline: 20px; }
   .bar, .meta, .eyebrow, .text-link, .button { font-size: 11px; }
+  .capabilities { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .capabilities div:nth-child(odd) { border-left: 0; }
+  .capabilities div:nth-child(n+3) { border-top: 1px solid var(--line); }
   .project-grid { grid-template-columns: 1fr; }
   .project-grid a { display: grid; grid-template-columns: 64px 1fr; gap: 10px 20px; }
   .project-grid a + a { border: 0; border-bottom: 1px solid var(--line); }
@@ -83,6 +86,9 @@
   .sentinel { width: min(28%, 138px); top: 74%; left: 19%; }
   .globe { width: 153%; top: 82%; }
   .scene-footer { left: 5%; right: 5%; }
+  .capabilities { grid-template-columns: 1fr; }
+  .capabilities div { padding: 16px 0; }
+  .capabilities div + div { border-left: 0; border-top: 1px solid var(--line); }
   .project-grid a { grid-template-columns: 1fr; gap: 20px; }
   .glyph { grid-row: auto; }
   .compare span { font-size: 10px; }
