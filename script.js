@@ -705,7 +705,7 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213e");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213f");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;

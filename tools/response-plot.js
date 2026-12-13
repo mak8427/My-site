@@ -1,7 +1,7 @@
 import {
-    BoxGeometry, BufferGeometry, Color, DataTexture, Float32BufferAttribute, Group,
+    BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group,
     LinearFilter, Line, LineBasicMaterial, LineSegments, Mesh, MeshBasicMaterial,
-    ShaderMaterial, SphereGeometry, Vector3
+    ShaderMaterial, SphereGeometry, Uint16BufferAttribute
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 
@@ -94,27 +94,29 @@ export function responsePlot(scene) {
     });
 
     const slab = new Mesh(new RoundedBoxGeometry(1, 1, 1, 4, .037), surface);
-    // Pre-allocate reusable GPU buffers so panning/auto-scan never allocates or deletes buffers.
+    // Pre-allocate reusable GPU buffers (BufferAttribute wraps arrays directly without copying).
     const MAX_GHOST_VERTS = 4096;
     const MAX_TRACE_VERTS = 512;
     const ghostArr = new Float32Array(MAX_GHOST_VERTS * 3);
-    const ghostAttr = new Float32BufferAttribute(ghostArr, 3);
+    const ghostAttr = new BufferAttribute(ghostArr, 3);
     const ghostGeom = new BufferGeometry();
     ghostGeom.setAttribute("position", ghostAttr);
     ghostGeom.setDrawRange(0, 0);
     const ghosts = new LineSegments(ghostGeom, new LineBasicMaterial({
         color: 0xffffff, transparent: true, opacity: .28
     }));
+    ghosts.frustumCulled = false;
 
     const traceArr = new Float32Array(MAX_TRACE_VERTS * 3);
-    const traceAttr = new Float32BufferAttribute(traceArr, 3);
+    const traceAttr = new BufferAttribute(traceArr, 3);
     const traceGeom = new BufferGeometry();
     traceGeom.setAttribute("position", traceAttr);
     traceGeom.setDrawRange(0, 0);
     const trace = new Line(traceGeom, new LineBasicMaterial({ color: 0xffffff }));
+    trace.frustumCulled = false;
 
     const shadeArr = new Float32Array(MAX_TRACE_VERTS * 2 * 3);
-    const shadeAttr = new Float32BufferAttribute(shadeArr, 3);
+    const shadeAttr = new BufferAttribute(shadeArr, 3);
     const shadeIdx = new Uint16Array((MAX_TRACE_VERTS - 1) * 6);
     for (let i = 1; i < MAX_TRACE_VERTS; i++) {
         const b = i * 2, o = (i - 1) * 6;
@@ -123,11 +125,12 @@ export function responsePlot(scene) {
     }
     const shadeGeom = new BufferGeometry();
     shadeGeom.setAttribute("position", shadeAttr);
-    shadeGeom.setIndex(new BufferGeometry().setIndex(Array.from(shadeIdx)).getIndex());
+    shadeGeom.setIndex(new Uint16BufferAttribute(shadeIdx, 1));
     shadeGeom.setDrawRange(0, 0);
     const shade = new Mesh(shadeGeom, new MeshBasicMaterial({
         color: 0x0b0e24, transparent: true, opacity: .32, depthWrite: false
     }));
+    shade.frustumCulled = false;
     const reader = new Group();
     const white = new MeshBasicMaterial({ color: 0xffffff });
     const marker = new Mesh(new SphereGeometry(1, 20, 16), white);
