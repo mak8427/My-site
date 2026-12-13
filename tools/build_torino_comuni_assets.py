@@ -24,7 +24,7 @@ ALIAS_STOPWORDS = {"d", "da", "de", "dei", "del", "della", "delle", "di", "in", 
 def fix_mojibake(value: str | None) -> str | None:
     if value is None:
         return None
-    if "Ã" not in value and "â" not in value:
+    if not any(char in value for char in "ÃâÅÄ"):
         return value
     try:
         return value.encode("latin-1").decode("utf-8")

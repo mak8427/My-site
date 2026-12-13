@@ -250,6 +250,7 @@ export function scoreGuess({ state, entry, lastEntry, timestamp }) {
 
     let chips = entry.baseChips;
     const tags = [`AREA ${entry.baseChips}`];
+    const triggered = [];
 
     if (isAdjacentToLast) {
         chips += ADJACENT_LAST_BONUS;
@@ -282,6 +283,7 @@ export function scoreGuess({ state, entry, lastEntry, timestamp }) {
         if (!bonus) {
             continue;
         }
+        triggered.push(modifier.id);
         chips += bonus.chips || 0;
         multiplier = clamp(multiplier + (bonus.mult || 0), BASE_MULTIPLIER, MAX_MULTIPLIER);
         if (bonus.tags) {
@@ -292,6 +294,7 @@ export function scoreGuess({ state, entry, lastEntry, timestamp }) {
     const points = Math.round(chips * multiplier);
     return {
         points,
+        triggered,
         chips,
         multiplier,
         streak,

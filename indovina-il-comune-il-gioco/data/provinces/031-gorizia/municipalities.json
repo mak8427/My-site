@@ -431,8 +431,8 @@
     },
     {
       "istatCode": "031019",
-      "officialName": "San Floriano del Collio-Å teverjan",
-      "normalizedName": "san floriano del collio a teverjan",
+      "officialName": "San Floriano del Collio-Števerjan",
+      "normalizedName": "san floriano del collio steverjan",
       "aliases": [
         "san floriano",
         "san floriano del collio",
@@ -440,7 +440,7 @@
         "sanfloriano",
         "sanflorianodelcollio",
         "sanflorianodelcollioa",
-        "sanflorianodelcollioateverjan"
+        "sanflorianodelcolliosteverjan"
       ],
       "areaKm2": 10.336,
       "baseChips": 198,
@@ -511,8 +511,8 @@
     },
     {
       "istatCode": "031022",
-      "officialName": "Savogna d'Isonzo-Sovodnje ob SoÄi",
-      "normalizedName": "savogna d isonzo sovodnje ob soa i",
+      "officialName": "Savogna d'Isonzo-Sovodnje ob Soči",
+      "normalizedName": "savogna d isonzo sovodnje ob soci",
       "aliases": [
         "savogna",
         "savogna d isonzo",
@@ -523,7 +523,7 @@
         "savognadisonzosovodnje",
         "savognadisonzosovodnjeob",
         "savognadisonzosovodnjeobsoa",
-        "savognadisonzosovodnjeobsoai"
+        "savognadisonzosovodnjeobsoci"
       ],
       "areaKm2": 16.66,
       "baseChips": 187,

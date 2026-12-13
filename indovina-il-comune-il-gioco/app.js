@@ -1,1100 +1,433 @@
+import { Board } from './js/map-controller.js';
 import { normalizeGuess, formatElapsed } from './js/normalize.js';
-import {
-    loadSession,
-    saveSession,
-    clearSession,
-    loadBestTime,
-    saveBestTime,
-    loadBestScore,
-    saveBestScore,
-    loadLastProvince,
-    saveLastProvince,
-    loadLanguage,
-    saveLanguage
-} from './js/storage.js';
-import { LeafletMapController } from './js/map-controller.js';
-import {
-    createEmptyState,
-    restoreState,
-    registerCorrectGuess,
-    registerMiss,
-    completeIfNeeded,
-    getElapsedMs
-} from './js/game-state.js';
-import {
-    MODIFIER_POOL,
-    formatMultiplier,
-    getLiveMultiplier,
-    getLiveStreak,
-    getModifiersById,
-    pickRunModifiers,
-    scoreGuess
-} from './js/scoring.js';
+import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, completeIfNeeded, getElapsedMs } from './js/game-state.js';
+import { scoreGuess, getLiveMultiplier, getLiveStreak } from './js/scoring.js';
+import { cards, cardFace, tint } from './js/cards.js';
+import { restoreDeck, draws, draw, resolve, interval } from './js/deck.js';
+import * as store from './js/storage.js';
 
-const BRAND_NAME = 'Indovina il comune! Il gioco';
-const APP_PATH = '/indovina-il-comune-il-gioco/';
+const $ = id=>document.getElementById(id);
+const dialog=document.querySelector('dialog');
+const input=$('guess');
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let lang=store.loadLanguage(navigator.language.startsWith('it')?'it':'en')==='it'?1:0;
+const t=(en,it)=>lang?it:en;
+const local=pair=>pair.split('|')[lang];
+const fmt=v=>v.toLocaleString(t('en-US','it-IT'));
+let current,state,entries,answers,provinces,bestScore,bestTime,busy=false;
+let sound=false,audio;
+const board=new Board($('map'),selectTile,caption);
 
-const TRANSLATIONS = {
-    en: {
-        titlePrefix: BRAND_NAME,
-        heroEyebrow: BRAND_NAME,
-        heroLede: 'Pick a province, reveal the municipalities on the map, and chase score, multiplier, and speed.',
-        backToWebsite: 'Back to website',
-        theme: 'Theme',
-        resetRun: 'Reset run',
-        chooseProvinceEyebrow: 'Choose Province',
-        chooseProvinceTitle: 'Which province do you want to play?',
-        chooseProvinceCopy: 'Search by province name or abbreviation, then load that province into the map.',
-        provincePlaceholder: 'Type a province',
-        loadProvince: 'Load province',
-        modifiersTitle: 'Run Modifiers',
-        modifierHelp: 'Smaller municipalities are worth more chips. Each new run draws three scoring modifiers.',
-        momentumEyebrow: 'Momentum',
-        initialMomentumLabel: 'Build the first chain',
-        initialMomentumCopy: 'Hit quick guesses, link neighboring municipalities, and stack multiplier for bigger scores.',
-        found: 'Found',
-        remaining: 'Remaining',
-        progress: 'Progress',
-        timer: 'Timer',
-        bestScore: 'Best score',
-        bestTime: 'Best local time',
-        mapHoverDefault: 'Borders are visible. Names stay hidden until guessed.',
-        hiddenMunicipality: 'Hidden municipality',
-        resetMapView: 'Reset map view',
-        currentProvince: 'Current province',
-        scopeCopy: ({ officialScopeLabel, count }) => `Official map scope: ${officialScopeLabel}. ${count} municipalities.`,
-        score: 'Score',
-        multiplier: 'Multiplier',
-        streak: 'Streak',
-        guessPlaceholder: 'Type a municipality name',
-        guess: 'Guess',
-        startTyping: 'Start typing to begin.',
-        legendUnguessed: 'Unguessed',
-        legendFound: 'Found',
-        legendFocused: 'Focused',
-        summaryTitle: 'Run Summary',
-        summaryComplete: 'Complete',
-        summaryNewHighScore: 'New high score',
-        summaryFinalScore: 'Final score',
-        summaryTopMultiplier: 'Top multiplier',
-        summaryLongestStreak: 'Longest streak',
-        summaryFinishTime: 'Finish time',
-        foundMunicipalities: 'Found municipalities',
-        guessedCount: ({ count }) => `${count} guessed`,
-        activeModifiers: ({ count }) => `${count} active`,
-        noneYet: 'None yet',
-        switchLanguageLabel: ({ language }) => `Switch to ${language}`,
-        languageButton: ({ language, flag }) => `${language} ${flag}`,
-        loadingProvince: ({ label }) => `Loading ${label}…`,
-        provinceNotFound: ({ value }) => `Could not match "${value}" to a province.`,
-        focusFound: ({ name }) => `Focused: ${name}.`,
-        focusHidden: 'Borders focused. Name stays hidden until guessed.',
-        invalidGuess: ({ value }) => `"${value}" is not in the current province. Streak broken.`,
-        duplicateGuess: ({ name }) => `${name} was already found.`,
-        correctGuess: ({ name, points, multiplier }) => `Correct: ${name}. +${points} at ${multiplier}.`,
-        completedGuess: ({ name, score }) => `You found ${name} and finished with ${score} points.`,
-        resetConfirm: ({ label }) => `Reset your current progress, score, modifiers, and timer for ${label}?`,
-        loadFailure: 'Failed to load province data.',
-        areaTag: ({ value }) => `AREA ${value}`,
-        tag_LINK: 'LINK',
-        tag_TOUCH: 'TOUCH',
-        tag_SMALL_TOWN: 'SMALL TOWN',
-        tag_NEIGHBOR_CHAIN: 'NEIGHBOR CHAIN',
-        tag_FRONTIER: 'FRONTIER',
-        tag_LETTER: 'LETTER',
-        tag_FAST: 'FAST',
-        tag_RING: 'RING',
-        tag_CROSSROADS: 'CROSSROADS',
-        tag_BACK_TO_BACK: 'BACK TO BACK',
-        tag_NEEDLE: 'NEEDLE',
-        tag_RECOVERY: 'RECOVERY',
-        tag_LONG_NAME: 'LONG NAME',
-        tag_SHARP: 'SHARP',
-        tag_OUTER_RING: 'OUTER RING',
-        tag_CENTER: 'CENTER',
-        tag_ASCEND: 'ASCEND',
-        tag_ISLAND: 'ISLAND',
-        modifierNames: {
-            'small-town-fever': { name: 'Small Town Fever', description: 'Smallest-quartile municipalities add +120 chips.' },
-            'neighbor-chain': { name: 'Neighbor Chain', description: 'Guessing a municipality next to the previous one adds +90 chips.' },
-            'frontier-run': { name: 'Frontier Run', description: 'Any municipality touching your frontier adds +45 chips.' },
-            'letter-ladder': { name: 'Letter Ladder', description: 'Matching the previous initial adds +0.45 multiplier.' },
-            'fast-hands': { name: 'Fast Hands', description: 'Correct guesses inside 4.5 seconds add +0.35 multiplier.' },
-            'border-ring': { name: 'Border Ring', description: 'Each neighboring found municipality adds +18 chips, up to +126.' },
-            crossroads: { name: 'Crossroads', description: 'Municipalities touching 3 or more found neighbors add +110 chips.' },
-            'back-to-back': { name: 'Back-to-Back', description: 'Correct guesses within 3 seconds add +0.40 multiplier.' },
-            'needle-eye': { name: 'Needle Eye', description: 'Smallest-decile municipalities add +160 chips.' },
-            'recovery-line': { name: 'Recovery Line', description: 'The first correct guess after a miss adds +90 chips and +0.25 multiplier.' },
-            'long-name': { name: 'Long Name', description: 'Municipality names with 14 or more letters add +75 chips.' },
-            'sharp-vowels': { name: 'Sharp Vowels', description: 'Names with 4 or fewer vowels add +65 chips.' },
-            'outer-ring': { name: 'Outer Ring', description: 'Border municipalities add +85 chips.' },
-            'central-hit': { name: 'Central Hit', description: 'Interior municipalities add +70 chips.' },
-            'alphabet-climb': { name: 'Alphabet Climb', description: 'A higher starting letter than the previous guess adds +0.30 multiplier.' },
-            'island-hop': { name: 'Island Hop', description: 'Correct isolated guesses add +120 chips.' }
-        }
-    },
-    it: {
-        titlePrefix: BRAND_NAME,
-        heroEyebrow: BRAND_NAME,
-        heroLede: 'Scegli una provincia, rivela i comuni sulla mappa e punta a punteggio, moltiplicatore e velocità.',
-        backToWebsite: 'Torna al sito',
-        theme: 'Tema',
-        resetRun: 'Reset run',
-        chooseProvinceEyebrow: 'Scegli Provincia',
-        chooseProvinceTitle: 'Quale provincia vuoi giocare?',
-        chooseProvinceCopy: 'Cerca per nome o sigla, poi carica quella provincia nella mappa.',
-        provincePlaceholder: 'Scrivi una provincia',
-        loadProvince: 'Carica provincia',
-        modifiersTitle: 'Modificatori del run',
-        modifierHelp: 'I comuni più piccoli valgono più chips. Ogni nuovo run pesca tre modificatori.',
-        momentumEyebrow: 'Slancio',
-        initialMomentumLabel: 'Costruisci la prima catena',
-        initialMomentumCopy: 'Fai guess veloci, collega comuni confinanti e accumula moltiplicatore per salire di punteggio.',
-        found: 'Trovati',
-        remaining: 'Rimanenti',
-        progress: 'Progresso',
-        timer: 'Timer',
-        bestScore: 'Miglior punteggio',
-        bestTime: 'Miglior tempo locale',
-        mapHoverDefault: 'I confini sono visibili. I nomi restano nascosti finché non li indovini.',
-        hiddenMunicipality: 'Comune nascosto',
-        resetMapView: 'Reset mappa',
-        currentProvince: 'Provincia attuale',
-        scopeCopy: ({ officialScopeLabel, count }) => `Ambito ufficiale della mappa: ${officialScopeLabel}. ${count} comuni.`,
-        score: 'Punteggio',
-        multiplier: 'Moltiplicatore',
-        streak: 'Serie',
-        guessPlaceholder: 'Scrivi un comune',
-        guess: 'Indovina',
-        startTyping: 'Inizia a scrivere per partire.',
-        legendUnguessed: 'Non indovinato',
-        legendFound: 'Trovato',
-        legendFocused: 'Selezionato',
-        summaryTitle: 'Riepilogo run',
-        summaryComplete: 'Completato',
-        summaryNewHighScore: 'Nuovo record',
-        summaryFinalScore: 'Punteggio finale',
-        summaryTopMultiplier: 'Moltiplicatore max',
-        summaryLongestStreak: 'Serie più lunga',
-        summaryFinishTime: 'Tempo finale',
-        foundMunicipalities: 'Comuni trovati',
-        guessedCount: ({ count }) => `${count} trovati`,
-        activeModifiers: ({ count }) => `${count} attivi`,
-        noneYet: 'Ancora nessuno',
-        switchLanguageLabel: ({ language }) => `Passa a ${language}`,
-        languageButton: ({ language, flag }) => `${language} ${flag}`,
-        loadingProvince: ({ label }) => `Carico ${label}…`,
-        provinceNotFound: ({ value }) => `Non riesco ad associare "${value}" a una provincia.`,
-        focusFound: ({ name }) => `Selezionato: ${name}.`,
-        focusHidden: 'Confini selezionati. Il nome resta nascosto finché non lo indovini.',
-        invalidGuess: ({ value }) => `"${value}" non appartiene alla provincia attuale. Serie interrotta.`,
-        duplicateGuess: ({ name }) => `${name} era già stato trovato.`,
-        correctGuess: ({ name, points, multiplier }) => `Corretto: ${name}. +${points} a ${multiplier}.`,
-        completedGuess: ({ name, score }) => `Hai trovato ${name} e chiuso il run con ${score} punti.`,
-        resetConfirm: ({ label }) => `Vuoi resettare progresso, punteggio, modificatori e timer per ${label}?`,
-        loadFailure: 'Impossibile caricare i dati della provincia.',
-        areaTag: ({ value }) => `AREA ${value}`,
-        tag_LINK: 'LINK',
-        tag_TOUCH: 'BORDO',
-        tag_SMALL_TOWN: 'PICCOLO COMUNE',
-        tag_NEIGHBOR_CHAIN: 'CATENA VICINA',
-        tag_FRONTIER: 'FRONTIERA',
-        tag_LETTER: 'LETTERA',
-        tag_FAST: 'VELOCE',
-        tag_RING: 'ANELLO',
-        tag_CROSSROADS: 'INCROCIO',
-        tag_BACK_TO_BACK: 'UNO DI FILA',
-        tag_NEEDLE: 'AGO',
-        tag_RECOVERY: 'RECUPERO',
-        tag_LONG_NAME: 'NOME LUNGO',
-        tag_SHARP: 'SECCO',
-        tag_OUTER_RING: 'BORDO ESTERNO',
-        tag_CENTER: 'CENTRO',
-        tag_ASCEND: 'ASCESA',
-        tag_ISLAND: 'ISOLA',
-        modifierNames: {
-            'small-town-fever': { name: 'Piccolo Comune', description: 'I comuni nel quartile più piccolo aggiungono +120 chips.' },
-            'neighbor-chain': { name: 'Catena Vicina', description: 'Un comune confinante con il precedente aggiunge +90 chips.' },
-            'frontier-run': { name: 'Run di Frontiera', description: 'Ogni comune che tocca la tua frontiera aggiunge +45 chips.' },
-            'letter-ladder': { name: 'Scala di Lettere', description: 'La stessa iniziale del guess precedente aggiunge +0.45 al moltiplicatore.' },
-            'fast-hands': { name: 'Mani Veloci', description: 'Un guess corretto entro 4.5 secondi aggiunge +0.35 al moltiplicatore.' },
-            'border-ring': { name: 'Anello di Confine', description: 'Ogni comune confinante già trovato aggiunge +18 chips, fino a +126.' },
-            crossroads: { name: 'Incrocio', description: 'I comuni che toccano 3 o più vicini già trovati aggiungono +110 chips.' },
-            'back-to-back': { name: 'Doppio Colpo', description: 'Due guess corretti entro 3 secondi aggiungono +0.40 al moltiplicatore.' },
-            'needle-eye': { name: 'Cruna dell Ago', description: 'I comuni nel decile più piccolo aggiungono +160 chips.' },
-            'recovery-line': { name: 'Linea di Recupero', description: 'Il primo guess corretto dopo un errore aggiunge +90 chips e +0.25 al moltiplicatore.' },
-            'long-name': { name: 'Nome Lungo', description: 'I comuni con 14 o più lettere aggiungono +75 chips.' },
-            'sharp-vowels': { name: 'Vocali Secche', description: 'I nomi con 4 vocali o meno aggiungono +65 chips.' },
-            'outer-ring': { name: 'Anello Esterno', description: 'I comuni sul bordo provinciale aggiungono +85 chips.' },
-            'central-hit': { name: 'Colpo al Centro', description: 'I comuni interni aggiungono +70 chips.' },
-            'alphabet-climb': { name: 'Salita Alfabetica', description: 'Un iniziale successiva a quella del guess precedente aggiunge +0.30 al moltiplicatore.' },
-            'island-hop': { name: 'Salto d Isola', description: 'I guess corretti isolati aggiungono +120 chips.' }
-        }
-    }
+const icons={
+    plus:'M9 2h6v7h7v6h-7v7H9v-7H2V9h7z',
+    minus:'M3 10h18v4H3z',
+    center:'M3 3h7v3H6v4H3zm11 0h7v7h-3V6h-4zM3 14h3v4h4v3H3zm15 0h3v7h-7v-3h4zM10 10h4v4h-4z',
+    cup:'M5 2h14v2h4v8h-3v2h-4v2h-2v3h5v3H5v-3h5v-3H8v-2H4v-2H1V4h4zm0 5H3v3h2v2h2V9H5zm14 0v2h-2v3h2v-2h2V7z',
+    clock:'M6 2h12v2h3v3h2v10h-2v3h-3v2H6v-2H3v-3H1V7h2V4h3zm1 3v2H5v10h2v2h10v-2h2V7h-2V5zm3 2h3v5h4v3h-7z',
+    audio:'M1 9h4V7h3V5h2V3h2v18h-2v-2H8v-2H5v-2H1zM15 7h2v2h2v6h-2v2h-2zm4-4h2v3h2v12h-2v3h-2z',
+    silent:'M1 9h4V7h3V5h2V3h2v18h-2v-2H8v-2H5v-2H1zM14 8h3v2h3V8h3v3h-2v2h2v3h-3v-2h-3v2h-3v-3h2v-2h-2z',
+    search:'M5 2h9v2h3v3h2v7h-2v2h2v2h2v2h2v3h-5v-2h-2v-2h-2v-2H5v-2H2V5h3zm1 3v2H5v6h2v1h6v-2h2V7h-2V5z',
+    theme:'M4 4h16v2h3v12h-3v2H4v-2H1V6h3zm1 3v10h14V7zm2 2h4v6H7zm6 0h4v6h-4z'
 };
+function icon(id,key=id) {
+    $(id).innerHTML='<svg class="icon" aria-hidden="true" fill-rule="evenodd" viewBox="0 0 24 24"><path d="'+icons[key]+'"/></svg>';
+}
+for(const id of ['center','clock','cup','search','theme','plus','minus']) icon(id);
+icon('audio','silent');
 
-const els = {
-    heroEyebrow: document.getElementById('hero-eyebrow'),
-    heroTitle: document.getElementById('hero-title'),
-    heroLede: document.getElementById('hero-lede'),
-    backLink: document.getElementById('back-link'),
-    languageToggle: document.getElementById('language-toggle'),
-    themeToggle: document.getElementById('theme-toggle'),
-    resetButton: document.getElementById('reset-button'),
-    provincePickerEyebrow: document.getElementById('province-picker-eyebrow'),
-    provincePickerTitle: document.getElementById('province-picker-title'),
-    provincePickerCopy: document.getElementById('province-picker-copy'),
-    provincePickerInput: document.getElementById('province-picker-input'),
-    provinceOptions: document.getElementById('province-options'),
-    provinceLoadButton: document.getElementById('province-load-button'),
-    modifiersTitle: document.getElementById('modifiers-title'),
-    modifierTray: document.getElementById('modifier-tray'),
-    modifierCount: document.getElementById('modifier-count'),
-    modifierHelp: document.getElementById('modifier-help'),
-    momentumEyebrow: document.getElementById('momentum-eyebrow'),
-    momentumLabel: document.getElementById('momentum-label'),
-    scoreBreakdown: document.getElementById('score-breakdown'),
-    foundLabel: document.getElementById('found-label'),
-    remainingLabel: document.getElementById('remaining-label'),
-    progressLabel: document.getElementById('progress-label'),
-    timerLabel: document.getElementById('timer-label'),
-    bestScoreLabel: document.getElementById('best-score-label'),
-    bestTimeLabel: document.getElementById('best-time-label'),
-    foundCount: document.getElementById('found-count'),
-    remainingCount: document.getElementById('remaining-count'),
-    progressPercent: document.getElementById('progress-percent'),
-    timerValue: document.getElementById('timer-value'),
-    bestScore: document.getElementById('best-score'),
-    bestTime: document.getElementById('best-time'),
-    mapCanvas: document.getElementById('map-canvas'),
-    mapLoading: document.getElementById('map-loading'),
-    mapHoverLabel: document.getElementById('map-hover-label'),
-    resetViewButton: document.getElementById('reset-view-button'),
-    scopeEyebrow: document.getElementById('scope-eyebrow'),
-    scopeTitle: document.getElementById('scope-title'),
-    scopeCopy: document.getElementById('scope-copy'),
-    scoreLabel: document.getElementById('score-label'),
-    scoreValue: document.getElementById('score-value'),
-    multiplierLabel: document.getElementById('multiplier-label'),
-    multiplierValue: document.getElementById('multiplier-value'),
-    streakLabel: document.getElementById('streak-label'),
-    streakValue: document.getElementById('streak-value'),
-    guessForm: document.getElementById('guess-form'),
-    guessInput: document.getElementById('guess-input'),
-    guessSubmit: document.getElementById('guess-submit'),
-    feedback: document.getElementById('feedback'),
-    legendUnguessed: document.getElementById('legend-unguessed'),
-    legendFound: document.getElementById('legend-found'),
-    legendFocused: document.getElementById('legend-focused'),
-    runSummary: document.getElementById('run-summary'),
-    summaryTitle: document.getElementById('summary-title'),
-    summaryRank: document.getElementById('summary-rank'),
-    summaryScoreLabel: document.getElementById('summary-score-label'),
-    summaryScore: document.getElementById('summary-score'),
-    summaryMultiplierLabel: document.getElementById('summary-multiplier-label'),
-    summaryMultiplier: document.getElementById('summary-multiplier'),
-    summaryStreakLabel: document.getElementById('summary-streak-label'),
-    summaryStreak: document.getElementById('summary-streak'),
-    summaryTimeLabel: document.getElementById('summary-time-label'),
-    summaryTime: document.getElementById('summary-time'),
-    foundListTitle: document.getElementById('found-list-title'),
-    foundList: document.getElementById('found-list'),
-    foundListSummary: document.getElementById('found-list-summary'),
-    scoreBurstLayer: document.getElementById('score-burst-layer')
-};
-
-const numberFormatters = {
-    en: new Intl.NumberFormat('en-US'),
-    it: new Intl.NumberFormat('it-IT')
-};
-
-const seoEls = {
-    description: document.getElementById('meta-description'),
-    canonical: document.getElementById('canonical-link'),
-    ogTitle: document.getElementById('og-title'),
-    ogDescription: document.getElementById('og-description'),
-    ogUrl: document.getElementById('og-url'),
-    ogImage: document.getElementById('og-image'),
-    twitterTitle: document.getElementById('twitter-title'),
-    twitterDescription: document.getElementById('twitter-description'),
-    twitterImage: document.getElementById('twitter-image'),
-    schema: document.getElementById('seo-schema')
-};
-
-const mapController = new LeafletMapController({
-    container: els.mapCanvas,
-    hoverLabel: els.mapHoverLabel
-});
-
-let currentLanguage = loadLanguage('en');
-let manifest;
-let provinceIndex = new Map();
-let provinceLookup = new Map();
-let activeProvince = null;
-let dataset = null;
-let municipalities = [];
-let codeIndex = new Map();
-let answerIndex = new Map();
-let state = createEmptyState();
-let bestTime = null;
-let bestScore = null;
-let lastScoreEvent = null;
-let feedbackState = { key: 'startTyping', params: {}, stateName: '' };
-let filteredProvinceCodes = [];
-let activeProvinceOptionIndex = -1;
-
-function tr(key, params = {}) {
-    const dictionary = TRANSLATIONS[currentLanguage];
-    const entry = dictionary[key];
-    if (typeof entry === 'function') {
-        return entry(params);
+function backdrop() {
+    let seed=903;
+    const random=()=>((seed=seed*16807%2147483647)/2147483647);
+    let shapes='';
+    for(let i=0;i<34;i++){
+        const d=i*19;
+        shapes+='<path d="M-50 '+(395+d)+' C330 '+(134+d)+' 205 '+(820+d)+' 638 '+(626+d)+' S1260 '+(270+d)+' 1550 '+(694+d)+'" stroke="#ad97ef" opacity=".072" fill="none"/>';
+        shapes+='<path d="M220 '+(-570+d)+' Q530 '+(-25+d)+' 930 '+(-446+d)+' T1510 '+(-250+d)+'" stroke="#95b9fc" opacity=".055" fill="none"/>';
     }
-    return entry ?? key;
-}
-
-function trModifier(id) {
-    return TRANSLATIONS[currentLanguage].modifierNames[id] || { name: id, description: id };
-}
-
-function formatPoints(value) {
-    return numberFormatters[currentLanguage].format(Math.round(value));
-}
-
-function provinceDisplayValue(province) {
-    return province.sigla ? `${province.label} (${province.sigla})` : province.label;
-}
-
-function provinceLookupKey(value) {
-    return normalizeGuess(value);
-}
-
-function provinceSearchText(province) {
-    return [
-        province.label,
-        provinceDisplayValue(province),
-        province.sigla || '',
-        province.officialScopeLabel || ''
-    ]
-        .map(provinceLookupKey)
-        .join(' ');
-}
-
-function currentLanguageButton() {
-    return currentLanguage === 'en'
-        ? tr('languageButton', { language: 'EN', flag: '🇬🇧' })
-        : tr('languageButton', { language: 'IT', flag: '🇮🇹' });
-}
-
-function nextLanguageLabel() {
-    return currentLanguage === 'en' ? 'Italiano' : 'English';
-}
-
-function currentCanonicalUrl() {
-    return new URL(APP_PATH, window.location.origin).href;
-}
-
-function currentShareImage() {
-    return new URL('../assets/portal-torino.svg', window.location.href).href;
-}
-
-function buildSeoTitle(provinceLabel) {
-    return provinceLabel ? `${BRAND_NAME} | ${provinceLabel}` : BRAND_NAME;
-}
-
-function buildSeoDescription(provinceLabel) {
-    if (provinceLabel) {
-        return currentLanguage === 'it'
-            ? `${BRAND_NAME}: gioca nella provincia di ${provinceLabel} con mappa interattiva, punteggio, combo e tutti i comuni da trovare.`
-            : `${BRAND_NAME}: play in ${provinceLabel} with an interactive map, score multipliers, combos, and every municipality to guess.`;
+    for(let i=0;i<285;i++){
+        const x=Math.round(random()*1440), y=Math.round(random()*900);
+        shapes+='<path transform="translate('+x+' '+y+')" opacity="'+(.25+random()*.64)+'" fill="'+(i%3?'#dcd5ff':'#ffe99a')+'" d="'+(i%14?'M0 0h2v2H0z':'M-1-6h2v4h2v1h3v2H2v2H1v3h-2V2h-2V1h-3v-2h4v-2h1z')+'"/>';
     }
-    return currentLanguage === 'it'
-        ? `${BRAND_NAME}: scegli una provincia italiana, usa la mappa interattiva e prova a trovare tutti i comuni.`
-        : `${BRAND_NAME}: choose an Italian province, use the interactive map, and try to guess every municipality.`;
+    $('sky').innerHTML='<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+shapes+'</svg>';
+}
+backdrop();
+
+function play(...notes) {
+    if(!sound||!window.AudioContext) return;
+    audio??=new AudioContext();
+    if(audio.state==='suspended') audio.resume();
+    notes.forEach((f,i)=>{
+        const osc=audio.createOscillator(),gain=audio.createGain(),start=audio.currentTime+i*.065;
+        osc.type='triangle';osc.frequency.value=f;
+        gain.gain.setValueAtTime(.14,start);
+        gain.gain.exponentialRampToValueAtTime(.0001,start+.25);
+        osc.connect(gain).connect(audio.destination);
+        osc.start(start);osc.stop(start+.26);
+    });
+}
+function animate(el,frames,duration=320,delay=0) {
+    if(!reduced.matches) el.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.15,.76,.35,1)'});
+}
+function label(id,text) {
+    $(id).setAttribute('aria-label',text);
+    if(id!=='guess') $(id).title=text;
+}
+function copy() {
+    document.documentElement.lang=t('en','it');
+    document.querySelectorAll('[data-label]').forEach(el=>el.textContent=local(el.dataset.label));
+    $('language').textContent=t('IT','EN');
+    input.placeholder=t('Name a municipality…','Scrivi un comune…');
+    label('guess',input.placeholder);
+    label('language',t('IT · Italiano','EN · English'));
+    $('console').setAttribute('aria-label',t('Score','Punti'));
+    $('cards').setAttribute('aria-label',t('Cards','Carte'));
+    label('theme',t('Change table colour','Cambia colore del tavolo'));
+    label('help',t('How to play','Come si gioca'));
+    label('audio',t('Sound','Audio'));
+    label('center',t('Reset map','Ripristina mappa'));
+    label('plus',t('Zoom in','Ingrandisci'));
+    label('minus',t('Zoom out','Riduci'));
+    label('close',t('Close','Chiudi'));
+    label('map',t('Map. Arrows rotate, + and − zoom. Home resets.','Mappa. Frecce per ruotare, + e − per lo zoom. Home per ripristinare.'));
+    if(current) render();
 }
 
-function updateSeo() {
-    const provinceLabel = activeProvince?.label || '';
-    const title = buildSeoTitle(provinceLabel);
-    const description = buildSeoDescription(provinceLabel);
-    const url = currentCanonicalUrl();
-    const image = currentShareImage();
-
-    document.title = title;
-    seoEls.description?.setAttribute('content', description);
-    seoEls.canonical?.setAttribute('href', url);
-    seoEls.ogTitle?.setAttribute('content', title);
-    seoEls.ogDescription?.setAttribute('content', description);
-    seoEls.ogUrl?.setAttribute('content', url);
-    seoEls.ogImage?.setAttribute('content', image);
-    seoEls.twitterTitle?.setAttribute('content', title);
-    seoEls.twitterDescription?.setAttribute('content', description);
-    seoEls.twitterImage?.setAttribute('content', image);
-
-    if (seoEls.schema) {
-        seoEls.schema.textContent = JSON.stringify({
-            '@context': 'https://schema.org',
-            '@type': 'VideoGame',
-            name: BRAND_NAME,
-            alternateName: provinceLabel ? `${BRAND_NAME} ${provinceLabel}` : BRAND_NAME,
-            applicationCategory: 'Game',
-            operatingSystem: 'Web',
-            inLanguage: ['it', 'en'],
-            url,
-            image,
-            description,
-            about: provinceLabel ? `Comuni della provincia di ${provinceLabel}` : 'Comuni e province d Italia'
+function feedback(message,kind='') {
+    $('feedback').textContent=message;
+    $('feedback').className=kind;
+}
+function caption(code) {
+    const town=entries?.get(code);
+    $('map-caption').textContent=town ?
+        (board.found.has(code)?town.officialName:'???')+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
+        (matchMedia('(pointer:coarse)').matches?t('Drag to rotate · Pinch to zoom','Trascina per ruotare · Pizzica per lo zoom'):
+        t('Drag to rotate · Scroll to zoom','Trascina per ruotare · Scorri per lo zoom'));
+}
+function selectTile(code) {
+    if(busy||!entries) return;
+    board.focus(code);
+    caption(code);
+    if(code) play(392);
+}
+function save() {store.saveSession(current.provinceCode,state)}
+function tick() {
+    if (!state) return;
+    const now=state.completedAt||Date.now();
+    const values={mult:'×'+getLiveMultiplier(state,now).toFixed(2),streak:String(getLiveStreak(state,now)),time:formatElapsed(getElapsedMs(state,now))};
+    for (const [id,value] of Object.entries(values)) if($(id).textContent!==value) $(id).textContent=value;
+}
+function stats() {
+    tick();
+    const count=state.foundCodes.length;
+    $('score').textContent=fmt(state.score);
+    $('score').classList.toggle('big',state.score>=100000);
+    $('best').textContent=bestScore?fmt(bestScore.score):'—';
+    $('found').textContent=count+' / '+entries.size;
+    $('bar').style.width=count*100/entries.size+'%';
+    $('log').textContent=state.completedAt?t('Results','Risultati'):t('Found list','Elenco comuni');
+    const pending=state.deck.pending;
+    const available=pending||draws(state)>0;
+    $('deck').classList.toggle('ready',Boolean(available&&!state.completedAt));
+    $('draw').textContent=state.completedAt?t('Deck','Mazzo'):pending?t('Pick a card','Scegli carta'):available?t('Draw card','Pesca carta'):t('Draw pile','Mazzo');
+    $('stock').textContent=state.deck.stock.length;
+    $('stock').title=state.deck.stock.length+t(' cards left',' carte rimaste');
+    $('until').textContent=state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
+        (draws(state)===1?t('1 draw ready','1 pesca pronta'):draws(state)+t(' draws ready',' pescate pronte')):
+        t('Next in ','Mancano ')+(interval-count%interval)+t(' finds',' comuni');
+    input.disabled=busy||Boolean(state.completedAt);
+    $('submit').disabled=input.disabled;
+    $('deck').disabled=busy;
+}
+function cardRow(id,action) {
+    const data=cards[id];
+    const row=document.createElement('button');
+    row.className='slot';
+    row.style.setProperty('--tint',tint(id));
+    const text=document.createElement('span');
+    text.innerHTML='<b>'+data[lang]+'</b><small><em>'+data[2]+'</em> '+data[3+lang]+'</small>';
+    row.append(cardFace(id),text);
+    row.onclick=action;
+    row.dataset.card=id;
+    return row;
+}
+function hand(deal=false) {
+    $('hand').replaceChildren(...state.activeModifiers.map((id,i)=>{
+        const row=cardRow(id,()=>inspect(id));
+        if(deal&&!reduced.matches) requestAnimationFrame(()=>{
+            const start=$('deck').getBoundingClientRect();
+            const end=row.getBoundingClientRect();
+            animate(row.querySelector('.card'),[
+                {opacity:0,transform:'translate('+(start.left-end.left)+'px,'+(start.top-end.top)+'px) rotate(-18deg) scale(.43)'},
+                {opacity:1,offset:.36},
+                {transform:'rotate('+(i===1?5:-5)+'deg)'}
+            ],480,100*i);
+            animate(row.lastElementChild,[{opacity:0},{opacity:1}],220,190+i*100);
         });
-    }
+        return row;
+    }));
+}
+function render() {
+    document.title=current.label+' · Indovina il comune!';
+    $('province-name').textContent=current.label;
+    label('province',t('Change province','Cambia provincia')+' · '+current.label);
+    stats();hand(true);caption();
+    feedback(state.completedAt?t('Province complete!','Provincia completata!'):state.foundCodes.length?
+        t('Keep going!','Continua!'):t('How many towns can you name?','Quanti comuni conosci?'));
 }
 
-function setThemeFromStorage() {
-    const saved = window.localStorage.getItem('theme');
-    if (saved === 'light') {
-        document.body.classList.remove('dark-theme');
-    } else {
-        document.body.classList.add('dark-theme');
-    }
+function modal(title) {
+    $('modal-title').textContent=title;
+    $('content').replaceChildren();
+    if(!dialog.open) dialog.showModal();
+    dialog.scrollTop=0;
+    return $('content');
 }
-
-function buildProvinceLookup() {
-    provinceLookup = new Map();
-    manifest.provinces.forEach(province => {
-        const display = provinceDisplayValue(province);
-        provinceLookup.set(provinceLookupKey(display), province.provinceCode);
-        provinceLookup.set(provinceLookupKey(province.label), province.provinceCode);
-        provinceLookup.set(province.provinceCode, province.provinceCode);
-        if (province.sigla) {
-            provinceLookup.set(provinceLookupKey(province.sigla), province.provinceCode);
-        }
-    });
+function button(text,callback,style='') {
+    const b=document.createElement('button');
+    b.className='key '+style;b.textContent=text;b.onclick=callback;
+    return b;
 }
-
-function resolveProvinceCodeFromInput(value) {
-    const normalized = provinceLookupKey(value);
-    return provinceLookup.get(normalized) || null;
+function inspect(id) {
+    const data=cards[id];
+    const content=modal(data[lang]);
+    const big=document.createElement('div');big.className='big-card';
+    big.append(cardFace(id));
+    const effect=document.createElement('p');
+    effect.textContent=data[2]+' '+(data[2].includes('×')?'':t('chips · ','fiches · '))+data[3+lang];
+    content.append(big,effect,button(t('Got it','Chiudi'),()=>dialog.close(),'yellow'));
 }
-
-function setProvincePickerValue(provinceCode) {
-    const province = provinceIndex.get(provinceCode);
-    if (province) {
-        els.provincePickerInput.value = provinceDisplayValue(province);
-    }
-}
-
-function getFilteredProvinces(query) {
-    const normalized = provinceLookupKey(query);
-    const provinces = manifest?.provinces || [];
-    if (!normalized) {
-        return provinces.slice(0, 10);
-    }
-
-    const startsWith = [];
-    const contains = [];
-    provinces.forEach(province => {
-        const haystack = provinceSearchText(province);
-        if (!haystack.includes(normalized)) {
-            return;
-        }
-        if (haystack.startsWith(normalized) || provinceLookupKey(province.label).startsWith(normalized)) {
-            startsWith.push(province);
-            return;
-        }
-        contains.push(province);
-    });
-    return [...startsWith, ...contains].slice(0, 12);
-}
-
-function closeProvinceMenu() {
-    filteredProvinceCodes = [];
-    activeProvinceOptionIndex = -1;
-    els.provinceOptions.hidden = true;
-    els.provincePickerInput.setAttribute('aria-expanded', 'false');
-}
-
-function updateProvinceMenuHighlight() {
-    const options = els.provinceOptions.querySelectorAll('.province-picker__option');
-    options.forEach((option, index) => {
-        const isActive = index === activeProvinceOptionIndex;
-        option.classList.toggle('is-active', isActive);
-        option.setAttribute('aria-selected', isActive ? 'true' : 'false');
-    });
-}
-
-function renderProvinceMenu(query = els.provincePickerInput.value) {
-    const provinces = getFilteredProvinces(query);
-    filteredProvinceCodes = provinces.map(province => province.provinceCode);
-    activeProvinceOptionIndex = provinces.length > 0 ? 0 : -1;
-    els.provinceOptions.innerHTML = '';
-
-    if (provinces.length === 0) {
-        const empty = document.createElement('div');
-        empty.className = 'province-picker__empty';
-        empty.textContent = tr('provinceNotFound', { value: query.trim() || '?' });
-        els.provinceOptions.appendChild(empty);
-        els.provinceOptions.hidden = false;
-        els.provincePickerInput.setAttribute('aria-expanded', 'true');
+function showDeck() {
+    if(!state||busy) return;
+    if(state.completedAt||(!state.deck.pending&&!draws(state))) {
+        const content=modal(t('Draw pile','Mazzo'));
+        content.innerHTML='<p>'+t('Earn one draw every five finds. The discard pile is shuffled when the deck runs out.','Ogni cinque comuni trovi una carta. A mazzo esaurito si rimescolano gli scarti.')+'</p><p>'+
+            state.deck.stock.length+t(' in deck · ',' nel mazzo · ')+state.deck.spent.length+t(' discarded',' scartate')+'</p>';
         return;
     }
-
-    provinces.forEach((province, index) => {
-        const option = document.createElement('button');
-        option.type = 'button';
-        option.className = 'province-picker__option';
-        option.setAttribute('role', 'option');
-        option.dataset.code = province.provinceCode;
-        option.innerHTML = `
-            <span class="province-picker__option-name">
-                <span>${province.label}</span>
-                ${province.sigla ? `<span class="province-picker__option-sigla">${province.sigla}</span>` : ''}
-            </span>
-            <span class="province-picker__option-meta">${province.count} comuni</span>
-        `;
-        option.addEventListener('mouseenter', () => {
-            activeProvinceOptionIndex = index;
-            updateProvinceMenuHighlight();
-        });
-        option.addEventListener('click', () => {
-            els.provincePickerInput.value = provinceDisplayValue(province);
-            closeProvinceMenu();
-            loadProvince(province.provinceCode, { restoreSession: false }).catch(console.error);
-        });
-        els.provinceOptions.appendChild(option);
-    });
-
-    els.provinceOptions.hidden = false;
-    els.provincePickerInput.setAttribute('aria-expanded', 'true');
-    updateProvinceMenuHighlight();
-}
-
-function buildAnswerIndex(metadata, aliases) {
-    const index = new Map();
-    metadata.forEach(entry => {
-        index.set(entry.normalizedName, entry.istatCode);
-        entry.aliases.forEach(alias => index.set(alias, entry.istatCode));
-    });
-    Object.entries(aliases).forEach(([alias, code]) => {
-        index.set(alias, code);
-    });
-    return index;
-}
-
-function persistState() {
-    if (activeProvince) {
-        saveSession(activeProvince.provinceCode, state);
+    const fresh=!state.deck.pending;
+    draw(state);
+    save();stats();
+    const content=modal(t('Your draw','Hai pescato'));
+    const incoming=cardRow(state.deck.pending,null);
+    incoming.disabled=true;incoming.classList.add('incoming');
+    if(fresh) {
+        play(392,523,659);
+        animate(incoming.querySelector('.card'),[{transform:'perspective(450px) rotateY(90deg) scale(.5)'},{transform:'rotate(-5deg)'}],430);
     }
+    const desc=document.createElement('p');
+    desc.textContent=t('Choose a card to replace, or discard the new one.','Sostituisci una carta della mano o scarta quella nuova.');
+    const options=document.createElement('div');
+    options.className='choices';
+    const finish=i=>{
+        resolve(state,i);save();stats();hand();dialog.close();play(660,880);
+        if(i>=0) flash($('hand').children[i]);
+    };
+    state.activeModifiers.forEach((id,i)=>options.append(cardRow(id,()=>finish(i))));
+    content.append(incoming,desc,options,button(t('Discard new card','Scarta la nuova carta'),()=>finish(-1),'red'));
 }
 
-function ensureRunModifiers() {
-    const validIds = new Set(MODIFIER_POOL.map(modifier => modifier.id));
-    const current = Array.isArray(state.activeModifiers) ? state.activeModifiers.filter(id => validIds.has(id)) : [];
-    if (current.length === 3) {
-        state.activeModifiers = current;
+function records() {
+    const content=modal(state.completedAt?t('Province complete!','Provincia completata!'):t('Found towns','Comuni trovati'));
+    const info=document.createElement('p');
+    info.textContent=current.label+' · '+state.foundCodes.length+' / '+entries.size+' · '+(100*state.foundCodes.length/entries.size).toFixed(1)+'%';
+    const statsLine=document.createElement('p');
+    statsLine.textContent=t('Score ','Punti ')+fmt(state.score)+' · '+t('Top streak ','Serie max ')+state.longestStreak+' · ×'+state.highestMultiplier.toFixed(2)+' · '+formatElapsed(getElapsedMs(state));
+    const best=document.createElement('p');
+    best.textContent=t('Best time ','Tempo record ')+(bestTime?formatElapsed(bestTime.elapsedMs):'—')+' · '+t('Best score ','Record ')+(bestScore?fmt(bestScore.score):'—');
+    content.append(info,statsLine,best);
+    if(state.completedAt)content.append(button(t('New run','Nuova partita'),restart,'yellow'));
+    const list=document.createElement('div');list.className='list';
+    for(const code of [...state.foundCodes].reverse()) {
+        list.append(button(entries.get(code).officialName,()=>{dialog.close();board.focus(code,true)}));
+    }
+    content.append(list);
+}
+
+function restart() {
+    if(!state||busy)return;
+    const content=modal(t('New run?','Nuova partita?'));
+    const description=document.createElement('p');
+    description.textContent=t('Reset progress in ','Azzera i progressi a ')+current.label+t(' and deal three new cards. Your records stay saved.',' e distribuisci tre nuove carte. I record restano salvati.');
+    content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),()=>{
+        dialog.close();
+        state=createEmptyState();restoreDeck(state);
+        board.found.clear();board.focus(null);board.reset();
+        input.value='';save();render();play(523,659,784);
+    },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
+}
+
+function provincesMenu() {
+    if(!provinces)return;
+    const content=modal(t('Choose a province','Scegli la provincia'));
+    const field=document.createElement('input');
+    field.placeholder=t('Province or abbreviation','Provincia o sigla');
+    field.setAttribute('aria-label',field.placeholder);
+    const list=document.createElement('div');list.className='list';
+    const update=()=>{
+        const query=normalizeGuess(field.value);
+        const shown=provinces.filter(p=>normalizeGuess(p.label+' '+p.sigla+' '+p.slug).includes(query));
+        const rank=p=>p.sigla.toLowerCase()===query?0:normalizeGuess(p.label).startsWith(query)?1:2;
+        shown.sort((a,b)=>rank(a)-rank(b));
+        list.replaceChildren(...shown.map(p=>{
+            const b=button(p.label+' · '+p.sigla,()=>{
+                dialog.close();
+                if(current!==p)loadProvince(p);
+            });
+            if(current===p)b.classList.add('current');
+            return b;
+        }));
+        if(!shown.length)list.textContent=t('No matches','Nessun risultato');
+    };
+    field.oninput=update;
+    field.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();if(e.key==='Enter') list.firstElementChild?.click();else list.firstElementChild?.focus()}};
+    content.append(field,list);update();field.focus();
+}
+function help() {
+    const content=modal(t('How to play','Come si gioca'));
+    content.innerHTML=t(
+        '<p>Choose an Italian province at the top. Type any municipality in it and press Enter. Each find turns gold. Find them all to set a record.</p><p><b>Chips × Mult = Score</b>Smaller towns by area pay more. Find a neighbor of your last town for +70 chips, or touch any other find for +30. Answer within 8 seconds for +0.35× per step. A miss breaks the streak. Mult caps at ×5.</p><p><b>Your hand</b>All three cards apply automatically. Bonuses without × add chips. Start with one draw and earn another every five finds. Swap one card or discard the draw. Your hand and map save per province.</p><p><b>Map controls</b>Drag to rotate and tilt. Scroll or pinch to zoom. Drag when zoomed in to pan. Tap a town for its area and chips. The compass shows north.</p>',
+        '<p>Scegli una provincia in alto. Scrivi il nome di un suo comune e premi Invio. I comuni trovati diventano dorati. Trovali tutti per stabilire un record.</p><p><b>Fiches × Moltiplicatore = Punti</b>I comuni meno estesi valgono di più. Se confina con l’ultimo comune ottieni 70 fiches extra, con altri già trovati 30. Entro 8 secondi guadagni +0,35× per passo. Un errore interrompe la serie. Il limite è ×5.</p><p><b>La tua mano</b>Le tre carte sono sempre attive. I bonus senza × aggiungono fiches. Una pesca subito e una ogni cinque comuni. Sostituisci una carta o scarta la nuova. I progressi si salvano per provincia.</p><p><b>Comandi</b>Trascina per ruotare e inclinare. Scorri o pizzica per lo zoom. Trascina con lo zoom attivo per spostarti. Tocca un comune per area e fiches. La bussola indica il nord.</p>')+
+        '<a href="/playground/">← '+t('Beyond research','Oltre la ricerca')+'</a><details><summary>'+t('Credits','Crediti')+'</summary>Three.js · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Attribution</a>. '+t('Terrain height is exaggerated.','Le altezze sono amplificate.')+'</details>';
+}
+function flash(el) {
+    animate(el,[{transform:'scale(1)'},{transform:'scale(1.11) rotate(-2deg)',filter:'brightness(1.7)'},{transform:'none'}],540);
+}
+function burst(event,code) {
+    const p=board.position(code);
+    const tag=$('burst');
+    tag.style.left=Math.max(70,Math.min(board.w-70,p.x))+'px';
+    tag.style.top=Math.max(120,p.y)+'px';
+    tag.textContent='+'+fmt(event.points);
+    tag.hidden=false;
+    for(const a of tag.getAnimations())a.cancel();
+    clearTimeout(burst.timer);
+    animate(tag,[{opacity:0,transform:'translate(-50%,-90%) scale(.6)'},{opacity:1,offset:.18,transform:'translate(-50%,-170%) scale(1.2)'},{opacity:1,offset:.76,transform:'translate(-50%,-180%)'},{opacity:0,transform:'translate(-50%,-200%)'}],1200);
+    if(reduced.matches) tag.hidden=true;
+    burst.timer=setTimeout(()=>tag.hidden=true,1190);
+    flash($('score'));
+    for(const id of event.triggered) flash($('hand').querySelector('[data-card="'+id+'"]'));
+}
+function submit(value) {
+    if(!state||busy||state.completedAt)return;
+    const normalized=normalizeGuess(value);
+    if(!normalized)return;
+    const code=answers.get(normalized);
+    if(!code) {
+        registerMiss(state);save();stats();input.select();
+        feedback(t('No match in ','Nessun comune a ')+current.label+t('. Try again!','. Riprova!'),'error');
+        animate($('controls'),[{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}]);
+        play(196,147);
         return;
     }
-    state.activeModifiers = pickRunModifiers();
-    persistState();
-}
-
-function setFeedback(key, stateName = '', params = {}) {
-    feedbackState = { key, params, stateName };
-    els.feedback.textContent = tr(key, params);
-    if (stateName) {
-        els.feedback.dataset.state = stateName;
-    } else {
-        delete els.feedback.dataset.state;
-    }
-}
-
-function translateTag(tag) {
-    if (tag.startsWith('AREA ')) {
-        return tr('areaTag', { value: tag.slice(5) });
-    }
-    return tr(`tag_${tag.replace(/\s+/g, '_')}`);
-}
-
-function renderStaticCopy() {
-    const provinceLabel = activeProvince ? activeProvince.label : 'Torino';
-    document.documentElement.lang = currentLanguage;
-    els.heroEyebrow.textContent = tr('heroEyebrow');
-    els.heroTitle.textContent = currentLanguage === 'it'
-        ? `Indovina tutti i comuni di ${provinceLabel}`
-        : `Guess all municipalities in ${provinceLabel}`;
-    els.heroLede.textContent = tr('heroLede');
-    els.backLink.textContent = tr('backToWebsite');
-    els.languageToggle.textContent = currentLanguageButton();
-    els.languageToggle.setAttribute('aria-label', tr('switchLanguageLabel', { language: nextLanguageLabel() }));
-    els.themeToggle.textContent = tr('theme');
-    els.resetButton.textContent = tr('resetRun');
-    els.provincePickerEyebrow.textContent = tr('chooseProvinceEyebrow');
-    els.provincePickerTitle.textContent = tr('chooseProvinceTitle');
-    els.provincePickerCopy.textContent = tr('chooseProvinceCopy');
-    els.provincePickerInput.placeholder = tr('provincePlaceholder');
-    els.provinceLoadButton.textContent = tr('loadProvince');
-    els.modifiersTitle.textContent = tr('modifiersTitle');
-    els.modifierHelp.textContent = tr('modifierHelp');
-    els.momentumEyebrow.textContent = tr('momentumEyebrow');
-    els.foundLabel.textContent = tr('found');
-    els.remainingLabel.textContent = tr('remaining');
-    els.progressLabel.textContent = tr('progress');
-    els.timerLabel.textContent = tr('timer');
-    els.bestScoreLabel.textContent = tr('bestScore');
-    els.bestTimeLabel.textContent = tr('bestTime');
-    els.resetViewButton.textContent = tr('resetMapView');
-    els.scopeEyebrow.textContent = tr('currentProvince');
-    els.scoreLabel.textContent = tr('score');
-    els.multiplierLabel.textContent = tr('multiplier');
-    els.streakLabel.textContent = tr('streak');
-    els.guessInput.placeholder = tr('guessPlaceholder');
-    els.guessSubmit.textContent = tr('guess');
-    els.legendUnguessed.textContent = tr('legendUnguessed');
-    els.legendFound.textContent = tr('legendFound');
-    els.legendFocused.textContent = tr('legendFocused');
-    els.summaryTitle.textContent = tr('summaryTitle');
-    els.summaryScoreLabel.textContent = tr('summaryFinalScore');
-    els.summaryMultiplierLabel.textContent = tr('summaryTopMultiplier');
-    els.summaryStreakLabel.textContent = tr('summaryLongestStreak');
-    els.summaryTimeLabel.textContent = tr('summaryFinishTime');
-    els.foundListTitle.textContent = tr('foundMunicipalities');
-    if (!lastScoreEvent) {
-        els.momentumLabel.textContent = tr('initialMomentumLabel');
-        els.scoreBreakdown.textContent = tr('initialMomentumCopy');
-    }
-}
-
-function renderProvinceCopy() {
-    if (!activeProvince || !dataset) {
+    input.value='';
+    const entry=entries.get(code);
+    if(board.found.has(code)){
+        feedback(entry.officialName+t(' already found',' già trovato'));
+        board.focus(code,true);
         return;
     }
-    const provinceLabel = activeProvince.label;
-    els.heroTitle.textContent = currentLanguage === 'it'
-        ? `Indovina tutti i comuni di ${provinceLabel}`
-        : `Guess all municipalities in ${provinceLabel}`;
-    els.scopeTitle.textContent = currentLanguage === 'it' ? `Indovina ${provinceLabel}` : `Guess ${provinceLabel}`;
-    els.scopeCopy.textContent = tr('scopeCopy', {
-        officialScopeLabel: dataset.officialScopeLabel,
-        count: dataset.count
-    });
-    els.mapLoading.textContent = tr('loadingProvince', { label: provinceLabel });
-}
-
-function renderModifiers() {
-    const modifiers = getModifiersById(state.activeModifiers);
-    els.modifierTray.innerHTML = '';
-    modifiers.forEach(modifier => {
-        const localized = trModifier(modifier.id);
-        const card = document.createElement('article');
-        card.className = 'modifier-chip';
-        card.innerHTML = `
-            <span class="modifier-chip__name">${localized.name}</span>
-            <span class="modifier-chip__description">${localized.description}</span>
-        `;
-        els.modifierTray.appendChild(card);
-    });
-    els.modifierCount.textContent = tr('activeModifiers', { count: modifiers.length });
-}
-
-function renderStats() {
-    const found = state.foundCodes.length;
-    const total = municipalities.length;
-    const remaining = total - found;
-    const progress = total === 0 ? 0 : Math.round((found / total) * 100);
-    els.foundCount.textContent = String(found);
-    els.remainingCount.textContent = String(remaining);
-    els.progressPercent.textContent = `${progress}%`;
-    els.timerValue.textContent = formatElapsed(getElapsedMs(state));
-    els.bestScore.textContent = bestScore ? formatPoints(bestScore.score) : '0';
-    els.bestTime.textContent = bestTime ? formatElapsed(bestTime.elapsedMs) : tr('noneYet');
-    els.scoreValue.textContent = formatPoints(state.score);
-    els.multiplierValue.textContent = formatMultiplier(getLiveMultiplier(state));
-    els.streakValue.textContent = String(getLiveStreak(state));
-    els.foundListSummary.textContent = tr('guessedCount', { count: found });
-}
-
-function renderMomentum() {
-    if (!lastScoreEvent) {
-        els.momentumLabel.textContent = tr('initialMomentumLabel');
-        els.scoreBreakdown.textContent = tr('initialMomentumCopy');
-        return;
-    }
-    els.momentumLabel.textContent = `+${formatPoints(lastScoreEvent.points)} ${formatMultiplier(lastScoreEvent.multiplier)}`;
-    els.scoreBreakdown.textContent = lastScoreEvent.tags.map(translateTag).join(' · ');
-}
-
-function renderFoundList() {
-    els.foundList.innerHTML = '';
-    state.foundCodes.forEach((code, index) => {
-        const entry = codeIndex.get(code);
-        const item = document.createElement('li');
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.innerHTML = `<span class="list-index">${String(index + 1).padStart(3, '0')}</span><span>${entry.officialName}</span>`;
-        button.addEventListener('click', () => mapController.focusCode(code));
-        item.appendChild(button);
-        els.foundList.appendChild(item);
-    });
-}
-
-function renderFoundMapState() {
-    mapController.setFoundCodes(state.foundCodes);
-    if (state.lastFoundCode) {
-        mapController.focusCode(state.lastFoundCode);
-    } else {
-        mapController.resetView();
-    }
-}
-
-function renderSummary() {
-    if (!state.completedAt) {
-        els.runSummary.hidden = true;
-        return;
-    }
-    els.runSummary.hidden = false;
-    els.summaryScore.textContent = formatPoints(state.score);
-    els.summaryMultiplier.textContent = formatMultiplier(state.highestMultiplier);
-    els.summaryStreak.textContent = String(state.longestStreak);
-    els.summaryTime.textContent = formatElapsed(getElapsedMs(state));
-    els.summaryRank.textContent = bestScore && bestScore.score === state.score ? tr('summaryNewHighScore') : tr('summaryComplete');
-}
-
-function renderFeedback() {
-    if (!feedbackState) {
-        return;
-    }
-    els.feedback.textContent = tr(feedbackState.key, feedbackState.params);
-}
-
-function renderAll() {
-    renderStaticCopy();
-    renderProvinceCopy();
-    updateSeo();
-    renderStats();
-    renderModifiers();
-    renderMomentum();
-    renderFoundList();
-    renderSummary();
-    renderFeedback();
-}
-
-function spawnScoreBurst(event, municipalityName) {
-    const burst = document.createElement('div');
-    burst.className = 'score-burst';
-    const tagSummary = event.tags.slice(0, 3).map(translateTag).join(' · ');
-    burst.innerHTML = `
-        <span class="score-burst__points">+${formatPoints(event.points)} ${formatMultiplier(event.multiplier)}</span>
-        <span class="score-burst__meta">${municipalityName}${tagSummary ? ` · ${tagSummary}` : ''}</span>
-    `;
-    els.scoreBurstLayer.appendChild(burst);
-    window.setTimeout(() => burst.remove(), 1900);
-}
-
-function handleCompletion() {
-    const elapsedMs = getElapsedMs(state);
-    if (!bestTime || elapsedMs < bestTime.elapsedMs) {
-        bestTime = {
-            elapsedMs,
-            completedAt: state.completedAt
-        };
-        saveBestTime(activeProvince.provinceCode, bestTime);
-    }
-    if (!bestScore || state.score > bestScore.score) {
-        bestScore = {
-            score: state.score,
-            completedAt: state.completedAt
-        };
-        saveBestScore(activeProvince.provinceCode, bestScore);
-    }
-}
-
-function applyLanguage(language) {
-    currentLanguage = language;
-    saveLanguage(language);
-    mapController.setMessages({
-        hoverDefault: tr('mapHoverDefault'),
-        hiddenMunicipality: tr('hiddenMunicipality')
-    });
-    renderAll();
-}
-
-function bindThemeToggle() {
-    setThemeFromStorage();
-    els.themeToggle.addEventListener('click', () => {
-        document.body.classList.toggle('dark-theme');
-        const isDark = document.body.classList.contains('dark-theme');
-        window.localStorage.setItem('theme', isDark ? 'dark' : 'light');
-        mapController.refreshTheme();
-    });
-}
-
-function bindLanguageToggle() {
-    els.languageToggle.addEventListener('click', () => {
-        applyLanguage(currentLanguage === 'en' ? 'it' : 'en');
-    });
-}
-
-function submitGuess(rawGuess) {
-    const guess = normalizeGuess(rawGuess);
-    if (!guess) {
-        setFeedback('startTyping');
-        return;
-    }
-
-    const code = answerIndex.get(guess);
-    if (!code) {
-        registerMiss(state);
-        persistState();
-        renderStats();
-        setFeedback('invalidGuess', 'error', { value: rawGuess });
-        return;
-    }
-
-    if (state.foundCodes.includes(code)) {
-        const entry = codeIndex.get(code);
-        setFeedback('duplicateGuess', 'duplicate', { name: entry.officialName });
-        mapController.focusCode(code);
-        return;
-    }
-
-    const entry = codeIndex.get(code);
-    const lastEntry = state.lastFoundCode ? codeIndex.get(state.lastFoundCode) : null;
-    const timestamp = Date.now();
-    const scoreEvent = scoreGuess({ state, entry, lastEntry, timestamp });
-
-    registerCorrectGuess(state, {
-        code,
-        points: scoreEvent.points,
-        streak: scoreEvent.streak,
-        multiplier: scoreEvent.multiplier,
-        timestamp
-    });
-    completeIfNeeded(state, municipalities.length);
-    persistState();
-
-    lastScoreEvent = scoreEvent;
-    mapController.markFound(code);
-    mapController.focusCode(code);
-    renderAll();
-    spawnScoreBurst(scoreEvent, entry.officialName);
-
-    if (state.completedAt) {
-        handleCompletion();
-        renderAll();
-        setFeedback('completedGuess', 'success', { name: entry.officialName, score: formatPoints(state.score) });
-    } else {
-        setFeedback('correctGuess', 'success', {
-            name: entry.officialName,
-            points: formatPoints(scoreEvent.points),
-            multiplier: formatMultiplier(scoreEvent.multiplier)
-        });
-    }
-}
-
-async function loadManifest() {
-    const response = await fetch('./data/provinces-manifest.json');
-    if (!response.ok) {
-        throw new Error('Could not load provinces manifest.');
-    }
-    manifest = await response.json();
-    provinceIndex = new Map(manifest.provinces.map(province => [province.provinceCode, province]));
-    buildProvinceLookup();
-}
-
-async function loadProvince(provinceCode, { restoreSession = true } = {}) {
-    const province = provinceIndex.get(provinceCode);
-    if (!province) {
-        return false;
-    }
-
-    activeProvince = province;
-    saveLastProvince(provinceCode);
-    setProvincePickerValue(provinceCode);
-    lastScoreEvent = null;
-    els.mapLoading.hidden = false;
-        els.mapLoading.textContent = tr('loadingProvince', { label: province.label });
-
-    const [metadataResponse, aliasesResponse, municipalityResponse, outlineResponse] = await Promise.all([
-        fetch(province.assets.metadata),
-        fetch(province.assets.aliases),
-        fetch(province.assets.municipalities),
-        fetch(province.assets.outline)
-    ]);
-
-    if (!metadataResponse.ok || !aliasesResponse.ok || !municipalityResponse.ok || !outlineResponse.ok) {
-        throw new Error(`Could not load assets for province ${provinceCode}.`);
-    }
-
-    const [metadata, aliases, municipalityGeoJson, outlineGeoJson] = await Promise.all([
-        metadataResponse.json(),
-        aliasesResponse.json(),
-        municipalityResponse.json(),
-        outlineResponse.json()
-    ]);
-
-    dataset = metadata;
-    municipalities = metadata.municipalities;
-    codeIndex = new Map(municipalities.map(entry => [entry.istatCode, entry]));
-    answerIndex = buildAnswerIndex(municipalities, aliases);
-    if (restoreSession) {
-        state = restoreState(loadSession(provinceCode), municipalities.map(entry => entry.istatCode));
-    } else {
-        clearSession(provinceCode);
-        state = createEmptyState();
-    }
-    bestTime = loadBestTime(provinceCode);
-    bestScore = loadBestScore(provinceCode);
-    ensureRunModifiers();
-
-    await mapController.load({
-        municipalityGeoJson,
-        outlineGeoJson,
-        municipalities,
-        messages: {
-            hoverDefault: tr('mapHoverDefault'),
-            hiddenMunicipality: tr('hiddenMunicipality')
-        },
-        onActivate(code) {
-            mapController.focusCode(code);
-            const entry = codeIndex.get(code);
-            if (state.foundCodes.includes(code)) {
-                setFeedback('focusFound', 'success', { name: entry.officialName });
-            } else {
-                setFeedback('focusHidden', '', {});
-            }
+    const timestamp=Date.now();
+    const event=scoreGuess({state,entry,lastEntry:entries.get(state.lastFoundCode),timestamp});
+    registerCorrectGuess(state,{code,...event,timestamp});
+    completeIfNeeded(state,entries.size);
+    board.found.add(code);board.focus(code,true);
+    if(state.completedAt) {
+        const elapsedMs=getElapsedMs(state);
+        if(!bestTime||elapsedMs<bestTime.elapsedMs) {
+            bestTime={elapsedMs,completedAt:state.completedAt};store.saveBestTime(current.provinceCode,bestTime);
         }
-    });
-
-    renderFoundMapState();
-    renderAll();
-    mapController.refreshTheme();
-    els.mapLoading.hidden = true;
-    setFeedback('startTyping');
-    return true;
-}
-
-function tryLoadProvinceFromInput() {
-    const provinceCode = resolveProvinceCodeFromInput(els.provincePickerInput.value);
-    if (!provinceCode) {
-        renderProvinceMenu(els.provincePickerInput.value);
-        setFeedback('provinceNotFound', 'error', { value: els.provincePickerInput.value.trim() || '?' });
-        return;
+        if(!bestScore||state.score>bestScore.score){
+            bestScore={score:state.score,completedAt:state.completedAt};store.saveBestScore(current.provinceCode,bestScore);
+        }
     }
-    closeProvinceMenu();
-    loadProvince(provinceCode, { restoreSession: false }).catch(error => {
-        console.error(error);
-        setFeedback('provinceNotFound', 'error', { value: els.provincePickerInput.value.trim() || provinceCode });
-    });
+    save();stats();caption();burst(event,code);
+    feedback(entry.officialName+' · '+event.chips+' × '+event.multiplier.toFixed(2)+' = +'+fmt(event.points),'good');
+    play(523,659,784,...event.triggered.map((_,i)=>988+i*120));
+    if(state.foundCodes.length%interval===0) flash($('deck'));
+    if(state.completedAt) {play(392,523,659,784,1046);records()}
 }
 
-function bindUi() {
-    els.guessForm.addEventListener('submit', event => {
-        event.preventDefault();
-        submitGuess(els.guessInput.value.trim());
-        els.guessInput.value = '';
-        els.guessInput.focus();
-    });
-
-    els.resetButton.addEventListener('click', () => {
-        if (!activeProvince) {
-            return;
-        }
-        const shouldReset = window.confirm(tr('resetConfirm', { label: activeProvince.label }));
-        if (!shouldReset) {
-            return;
-        }
-        clearSession(activeProvince.provinceCode);
-        state = createEmptyState();
-        lastScoreEvent = null;
-        loadProvince(activeProvince.provinceCode, { restoreSession: false }).catch(console.error);
-    });
-
-    els.resetViewButton.addEventListener('click', () => {
-        mapController.resetView();
-    });
-
-    els.provinceLoadButton.addEventListener('click', () => {
-        tryLoadProvinceFromInput();
-    });
-
-    els.provincePickerInput.addEventListener('focus', () => {
-        renderProvinceMenu();
-    });
-
-    els.provincePickerInput.addEventListener('input', () => {
-        renderProvinceMenu();
-    });
-
-    els.provincePickerInput.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-            closeProvinceMenu();
-            return;
-        }
-
-        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-            if (filteredProvinceCodes.length === 0) {
-                renderProvinceMenu();
-                return;
-            }
-            event.preventDefault();
-            const direction = event.key === 'ArrowDown' ? 1 : -1;
-            activeProvinceOptionIndex = (activeProvinceOptionIndex + direction + filteredProvinceCodes.length) % filteredProvinceCodes.length;
-            updateProvinceMenuHighlight();
-            return;
-        }
-
-        if (event.key === 'Enter') {
-            event.preventDefault();
-            if (filteredProvinceCodes.length > 0 && activeProvinceOptionIndex >= 0) {
-                const provinceCode = filteredProvinceCodes[activeProvinceOptionIndex];
-                const province = provinceIndex.get(provinceCode);
-                if (province) {
-                    els.provincePickerInput.value = provinceDisplayValue(province);
-                    closeProvinceMenu();
-                    loadProvince(provinceCode, { restoreSession: false }).catch(console.error);
-                    return;
-                }
-            }
-            tryLoadProvinceFromInput();
-        }
-    });
-
-    document.addEventListener('click', event => {
-        if (
-            event.target !== els.provincePickerInput
-            && !els.provinceOptions.contains(event.target)
-            && event.target !== els.provinceLoadButton
-        ) {
-            closeProvinceMenu();
-        }
-    });
+async function fetchFile(url,bytes=false) {
+    const response=await fetch(url);
+    if(!response.ok) throw Error(url);
+    return bytes?new Uint8Array(await response.arrayBuffer()):response.json();
 }
-
-function startTimerLoop() {
-    window.setInterval(() => {
-        renderStats();
-        renderMomentum();
-        renderSummary();
-    }, 250);
-}
-
-async function init() {
-    setThemeFromStorage();
-    bindThemeToggle();
-    bindLanguageToggle();
-    bindUi();
-    startTimerLoop();
-
+let ticket=0;
+async function loadProvince(province) {
+    const turn=++ticket;
+    busy=true;
+    $('loading').textContent=t('Building terrain…','Creo la mappa…');
+    $('loading').hidden=false;
+    input.disabled=$('submit').disabled=true;
     try {
-        await loadManifest();
-        const defaultProvinceCode = manifest.defaultProvinceCode;
-        const startupProvince = provinceIndex.has(loadLastProvince(defaultProvinceCode))
-            ? loadLastProvince(defaultProvinceCode)
-            : defaultProvinceCode;
-        applyLanguage(currentLanguage);
-        await loadProvince(startupProvince, { restoreSession: true });
-    } catch (error) {
+        const {assets,provinceCode:code}=province;
+        const [meta,aliases,regions,outline,relief]=await Promise.all([
+            fetchFile(assets.metadata),fetchFile(assets.aliases),fetchFile(assets.municipalities),
+            fetchFile(assets.outline),fetchFile('./data/relief/'+code+'.bin',true)
+        ]);
+        if(turn!==ticket)return;
+        current=province;
+        entries=new Map(meta.municipalities.map(e=>[e.istatCode,e]));
+        answers=new Map(Object.entries(aliases));
+        for(const entry of entries.values()){
+            for(const alias of entry.aliases)answers.set(normalizeGuess(alias),entry.istatCode);
+        }
+        // A complete official name always beats a shorter alias.
+        for(const entry of entries.values()){
+            answers.set(normalizeGuess(entry.officialName),entry.istatCode);
+        }
+        const raw=store.loadSession(code);
+        state=restoreState(raw,entries.keys());
+        restoreDeck(state,raw);
+        bestTime=store.loadBestTime(code);bestScore=store.loadBestScore(code);
+        board.load(regions,outline,relief,entries,state.foundCodes);
+        store.saveLastProvince(code);
+        busy=false;input.value='';
+        save();render();
+        $('loading').hidden=true;
+        animate(board.canvas,[{opacity:0,transform:'translateY(12px) scale(.96)'},{opacity:1,transform:'none'}],420);
+    } catch(error) {
+        if(turn!==ticket)return;
+        busy=false;
+        $('loading').hidden=Boolean(state);
+        $('loading').textContent=t('Could not load map','Mappa non disponibile');
+        feedback(t('Choose another province or retry','Riprova o cambia provincia'),'error');
+        if(state)stats();
         console.error(error);
-        els.mapLoading.hidden = false;
-        els.mapLoading.textContent = tr('loadFailure');
     }
 }
-
-init();
+$('plus').onclick=()=>board.magnify(1.35);
+$('minus').onclick=()=>board.magnify(1/1.35);
+$('center').onclick=()=>{board.reset();board.focus(null);caption()};
+$('log').onclick=()=>{if(state&&!busy)records()};
+$('help').onclick=help;
+$('province').onclick=provincesMenu;
+$('restart').onclick=restart;
+$('deck').onclick=showDeck;
+$('close').onclick=()=>dialog.close();
+dialog.onclick=e=>{
+    const r=dialog.getBoundingClientRect();
+    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+};
+$('language').onclick=()=>{lang=1-lang;store.saveLanguage(t('en','it'));copy()};
+$('audio').onclick=()=>{
+    sound=!sound;icon('audio',sound?'audio':'silent');
+    $('audio').setAttribute('aria-pressed',String(sound));play(523,784);
+};
+$('theme').onclick=()=>{
+    const alt=document.body.classList.toggle('alt');
+    try{localStorage.setItem('comune:table',alt?'alt':'default')}catch{}
+};
+try {document.body.classList.toggle('alt',localStorage.getItem('comune:table')==='alt')}catch{}
+document.querySelector('form').onsubmit=e=>{e.preventDefault();submit(input.value);if(!input.disabled)input.focus()};
+document.addEventListener('keydown',e=>{
+    if(dialog.open||busy||input.disabled||e.ctrlKey||e.metaKey||e.altKey||e.target===input)return;
+    if(e.key.length===1&&/\p{L}/u.test(e.key))input.focus();
+});
+copy();
+setInterval(tick,200);
+fetchFile('./data/provinces-manifest.json').then(manifest=>{
+    provinces=manifest.provinces;
+    const last=store.loadLastProvince(manifest.defaultProvinceCode);
+    loadProvince(provinces.find(p=>p.provinceCode===last)||provinces[0]);
+}).catch(()=>{$('loading').textContent=t('Reload to try again','Ricarica per riprovare')});

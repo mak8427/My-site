@@ -16,7 +16,7 @@ function readJson(key, fallback) {
 }
 
 function writeJson(key, value) {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    try { window.localStorage.setItem(key, JSON.stringify(value)); } catch { /* Session only. */ }
 }
 
 function provinceKey(kind, provinceCode) {
@@ -33,14 +33,14 @@ export function loadSession(provinceCode) {
 export function saveSession(provinceCode, value) {
     writeJson(provinceKey('session', provinceCode), value);
     if (provinceCode === '001') {
-        window.localStorage.removeItem(LEGACY_SESSION_KEY);
+        try { window.localStorage.removeItem(LEGACY_SESSION_KEY); } catch { /* Storage unavailable. */ }
     }
 }
 
 export function clearSession(provinceCode) {
-    window.localStorage.removeItem(provinceKey('session', provinceCode));
+    try { window.localStorage.removeItem(provinceKey('session', provinceCode)); } catch { return; }
     if (provinceCode === '001') {
-        window.localStorage.removeItem(LEGACY_SESSION_KEY);
+        try { window.localStorage.removeItem(LEGACY_SESSION_KEY); } catch { /* Storage unavailable. */ }
     }
 }
 
@@ -67,17 +67,17 @@ export function saveBestScore(provinceCode, value) {
 }
 
 export function loadLastProvince(defaultProvinceCode) {
-    return window.localStorage.getItem(LAST_PROVINCE_KEY) || defaultProvinceCode;
+    try { return window.localStorage.getItem(LAST_PROVINCE_KEY) || defaultProvinceCode; } catch { return defaultProvinceCode; }
 }
 
 export function saveLastProvince(provinceCode) {
-    window.localStorage.setItem(LAST_PROVINCE_KEY, provinceCode);
+    try { window.localStorage.setItem(LAST_PROVINCE_KEY, provinceCode); } catch { /* Session only. */ }
 }
 
 export function loadLanguage(defaultLanguage = 'en') {
-    return window.localStorage.getItem(LANGUAGE_KEY) || defaultLanguage;
+    try { return window.localStorage.getItem(LANGUAGE_KEY) || defaultLanguage; } catch { return defaultLanguage; }
 }
 
 export function saveLanguage(language) {
-    window.localStorage.setItem(LANGUAGE_KEY, language);
+    try { window.localStorage.setItem(LANGUAGE_KEY, language); } catch { /* Session only. */ }
 }

@@ -9,15 +9,15 @@
   "municipalities": [
     {
       "istatCode": "032001",
-      "officialName": "Duino Aurisina-Devin NabreÅ¾ina",
-      "normalizedName": "duino aurisina devin nabrea¾ina",
+      "officialName": "Duino Aurisina-Devin Nabrežina",
+      "normalizedName": "duino aurisina devin nabrezina",
       "aliases": [
         "duino",
         "duino aurisina",
         "duino aurisina devin",
         "duinoaurisina",
         "duinoaurisinadevin",
-        "duinoaurisinadevinnabrea¾ina"
+        "duinoaurisinadevinnabrezina"
       ],
       "areaKm2": 45.21,
       "baseChips": 165,
