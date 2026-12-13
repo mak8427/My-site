@@ -9,12 +9,12 @@
       <a class="text-link" href="#hedgerows"><span data-it="Mappatura delle siepi" data-de="Heckenkartierung">Hedgerow mapping</span><svg aria-hidden="true"><use href="#down"/></svg></a>
     </div>
   </div>
-  <figure class="view-angle" data-state="detected">
+  <figure class="view-angle" data-state="detected" data-mode="raw">
     <div class="angle-stage">
       <svg class="angle-scene" viewBox="0 0 560 342" aria-hidden="true">
         <defs>
           <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle fill="var(--accent)" opacity=".2" cx="1" cy="1" r=".85" stroke="none"/></pattern>
-          <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop id="cone-stop-a" stop-color="currentColor" stop-opacity=".42"/><stop id="cone-stop-b" offset="1" stop-color="currentColor" stop-opacity=".03"/></linearGradient>
+          <linearGradient id="cone" x1="0" y1="0" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".42"/><stop offset="1" stop-color="currentColor" stop-opacity=".03"/></linearGradient>
           <linearGradient id="sun-ray-grad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffd57a" stop-opacity=".55"/><stop offset="1" stop-color="#ffd57a" stop-opacity="0"/></linearGradient>
           <radialGradient id="sun-glow" cx="50%" cy="50%" r="50%"><stop stop-color="#ffd57a" stop-opacity=".75"/><stop offset="1" stop-color="#ffd57a" stop-opacity="0"/></radialGradient>
           <g id="leaf" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25">
@@ -33,43 +33,43 @@
         <!-- Soil strata -->
         <rect x="0" y="302" width="560" height="40" fill="currentColor" opacity=".045" stroke="none" class="scene-neutral"/>
         <path d="M36 302H524" stroke="currentColor" stroke-dasharray="3 6" opacity=".4" class="scene-neutral"/>
-        <!-- Incoming sunlight (solar geometry for directional reflectance) -->
+        <!-- Incoming sunlight (solar geometry / RAA backscatter vs forward-scatter) -->
         <g class="sun-source">
           <circle cx="72" cy="54" r="34" fill="url(#sun-glow)" stroke="none"/>
           <circle cx="72" cy="54" r="9" fill="#ffd57a" stroke="none"/>
           <path d="M84 65L254 214M78 73L236 226M92 58L276 202" stroke="url(#sun-ray-grad)" stroke-width="1.35" stroke-dasharray="4 6"/>
           <text x="72" y="30" text-anchor="middle" class="scene-tag sun-tag">SUN</text>
         </g>
-        <!-- Viewing hemisphere & protractor (centered at 270, 256, r=196) -->
+        <!-- Viewing hemisphere & VZA protractor (centered at 270, 256, r=196, 0°–45° VZA) -->
         <g class="scene-neutral">
-          <path d="M270 36V282M97 164A196 196 0 0 1 443 164" stroke="currentColor" stroke-dasharray="3 6" opacity=".42"/>
+          <path d="M270 36V282M120 130A196 196 0 0 1 420 130" stroke="currentColor" stroke-dasharray="3 6" opacity=".42"/>
           <g class="protractor-ticks" stroke="currentColor" opacity=".55" stroke-width="1.15">
+            <!-- 0°, 10°, 15°, 30°, 45° ticks along r=196 -->
             <line x1="270" y1="56" x2="270" y2="65"/>
+            <line x1="304" y1="59" x2="303" y2="67"/>
             <line x1="321" y1="63" x2="319" y2="71"/>
             <line x1="370" y1="83" x2="365" y2="90"/>
             <line x1="411" y1="115" x2="405" y2="121"/>
-            <line x1="433" y1="141" x2="427" y2="146"/>
           </g>
         </g>
         <text x="270" y="24" text-anchor="middle" class="scene-tag">0° NADIR</text>
-        <text x="447" y="137" class="scene-tag">55°</text>
-        <!-- Active angle sweep arc & readout -->
-        <path id="angle-arc" d="M270 156 A100 100 0 0 1 327 174" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".78"/>
-        <text id="angle-arc-label" x="303" y="150" text-anchor="middle" class="scene-tag angle-arc-tag">35°</text>
+        <text x="434" y="132" class="scene-tag">45° VZA</text>
+        <!-- Active VZA sweep arc & readout -->
+        <path id="angle-arc" d="M270 164 A92 92 0 0 1 323 181" fill="none" stroke="currentColor" stroke-width="1.8" opacity=".78"/>
+        <text id="angle-arc-label" x="303" y="152" text-anchor="middle" class="scene-tag angle-arc-tag">35°</text>
         <!-- Flanking beet plants -->
         <use href="#beet" transform="translate(102 302) scale(.8)" opacity=".48"/>
         <use href="#beet" transform="translate(458 302) scale(-.88 .88)" opacity=".48"/>
-        <!-- Hero center sugar beet with layered lower diseased leaf & upper canopy -->
+        <!-- Hero center sugar beet with lower drooping outer leaf carrying Cercospora spots -->
         <g id="hero-beet" transform="translate(270 302) scale(1.16)">
           <path d="M-15 0q1 14 15 34q12-25 14-34q-14-19-29 0" fill="#baa57e" stroke="none"/>
           <use href="#leaf" transform="rotate(-69) scale(.8)"/>
           <use href="#leaf" transform="rotate(-43) scale(.98)"/>
           <use href="#leaf" transform="rotate(-10) scale(1.05)"/>
-          <!-- Lower-right outer leaf carrying Cercospora leaf spots (hidden at nadir, revealed at oblique angles) -->
-          <g id="diseased-leaf" transform="rotate(64) scale(.9)">
+          <!-- Outer rosette leaf (slightly flatter/drooping with Cercospora leaf spot) -->
+          <g id="diseased-leaf" transform="rotate(66) scale(.9)">
             <path d="M0 0Q-3-16 0-27C-16-22-21-37-18-43C-30-55-18-66-19-71C-23-86-8-91 0-99C8-91 25-88 20-70C30-58 18-51 20-43Q22-25 1-27Z" fill="#2a523c" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25"/>
             <path d="M0-23Q4-62 0-91M0-74L-12-81M1-60L14-72M1-49L-12-61M1-38L14-50" stroke="#94d3aa" stroke-width="1.2"/>
-            <!-- Necrotic Cercospora lesions (brown center + reddish-amber halo) -->
             <g id="lesion-spots" stroke-width="1.15">
               <circle cx="-6" cy="-54" r="3.6" fill="#7a4224" stroke="#d97543"/>
               <circle cx="5" cy="-65" r="4.1" fill="#6e3a1f" stroke="#e57d47"/>
@@ -78,19 +78,18 @@
               <circle cx="10" cy="-78" r="2.4" fill="#7a4224" stroke="#d97543"/>
             </g>
           </g>
-          <!-- Upper crown leaves that occlude the lower leaf from straight above (0° nadir) -->
+          <!-- Young healthy central crown leaves that occlude outer leaves at 0–10° near-nadir -->
           <g id="canopy-cover">
             <use href="#leaf" transform="rotate(26) scale(.98)"/>
             <use href="#leaf" transform="rotate(44) scale(.72)"/>
             <use href="#leaf" transform="rotate(4) scale(.64)"/>
           </g>
         </g>
-        <!-- Sensor viewing cone, scan pulses, reflected signal & drone -->
+        <!-- Sensor viewing cone, scan pulses, reflected signal & DJI + MicaSense RedEdge-P UAV -->
         <g transform="translate(270 256)" stroke="currentColor">
           <g id="sightline" transform="rotate(35)">
             <path id="scan-cone" d="M0-196L-58 2H58Z" fill="url(#cone)" stroke-width="1" opacity=".88"/>
             <path id="scan-axis" d="M0-196V-4" stroke-dasharray="4 5" opacity=".75"/>
-            <!-- Downward scan wavefronts & upward reflected spectral packets -->
             <line class="scan-wave wave-1" x1="-18" y1="-150" x2="18" y2="-150" stroke-width="1.2" opacity=".5"/>
             <line class="scan-wave wave-2" x1="-34" y1="-92" x2="34" y2="-92" stroke-width="1.2" opacity=".35"/>
             <g class="reflect-pulses" stroke="none">
@@ -98,7 +97,6 @@
               <circle class="reflect-dot d2" cx="-7" cy="-84" r="2.6"/>
               <circle class="reflect-dot d3" cx="6" cy="-140" r="2.3"/>
             </g>
-            <!-- Quadcopter UAV -->
             <g id="aircraft" transform="translate(0 -196) rotate(-35)" stroke="var(--ink)" stroke-width="2">
               <path d="M-40-12L-12-8H12L40-12M-40-19V-10M40-19V-10M-11-4L-17 3H-23M11-4L17 3H23" fill="none"/>
               <g class="rotors" stroke="currentColor" stroke-width="2.2">
@@ -111,15 +109,15 @@
             </g>
           </g>
         </g>
-        <!-- Target lock reticle over revealed lower-leaf disease spots -->
-        <g id="lesion-reticle" transform="translate(333 266)" opacity="1">
+        <!-- Target lock reticle over revealed lower-leaf Cercospora lesions -->
+        <g id="lesion-reticle" transform="translate(333 268)" opacity="1">
           <circle class="reticle-ring" r="19" fill="none" stroke="var(--alert)" stroke-width="1.35" stroke-dasharray="5 4"/>
           <path d="M-23-12V-23H-12M12-23H23V-12M23 12V23H12M-12 23H-23V12" fill="none" stroke="var(--alert)" stroke-width="1.6"/>
           <line x1="20" y1="-20" x2="42" y2="-46" stroke="var(--alert)" stroke-width="1.15"/>
           <text id="reticle-tag" x="46" y="-43" class="scene-tag reticle-label">LESION</text>
         </g>
-        <!-- Nadir occlusion callout (visible near 0°) -->
-        <g id="occlusion-callout" transform="translate(333 266)" opacity="0">
+        <!-- Near-nadir occlusion callout (0–10° VZA) -->
+        <g id="occlusion-callout" transform="translate(333 268)" opacity="0">
           <circle r="15" fill="none" stroke="var(--body)" stroke-width="1.1" stroke-dasharray="3 3" opacity=".8"/>
           <line x1="14" y1="-12" x2="40" y2="-42" stroke="var(--body)" stroke-width="1" stroke-dasharray="2 3" opacity=".8"/>
           <text id="occlusion-tag" x="44" y="-39" class="scene-tag occlusion-label">HIDDEN</text>
@@ -127,60 +125,69 @@
       </svg>
     </div>
 
-    <!-- Live Multispectral Reflectance & Detection HUD -->
+    <!-- Live MicaSense RedEdge-P 5-Band Reflectance HUD (Raw ρ vs 5-band Sum-Normalized p_b) -->
     <div class="reflectance-hud">
       <div class="hud-head">
-        <span class="signal-pill"><span class="signal-dot" aria-hidden="true"></span><span id="signal-status" data-it="Malattia rilevata" data-de="Krankheitssignal">Disease signal</span></span>
-        <div class="band-deltas" aria-label="Spectral shifts">
-          <span class="delta-chip red">R <strong id="red-val">11%</strong></span>
-          <span class="delta-chip nir">NIR <strong id="nir-val">37%</strong></span>
+        <span class="signal-pill"><span class="signal-dot" aria-hidden="true"></span><span id="signal-status" data-it="Off-nadir (15–45°) · lesioni visibili" data-de="Off-Nadir (15–45°) · Flecken sichtbar">Off-nadir (15–45°) · lesions exposed</span></span>
+        <div class="mode-switch" role="group" aria-label="Reflectance normalization">
+          <button type="button" data-spec-mode="raw" aria-pressed="true" data-it="Grezza ρ" data-de="Roh ρ">Raw ρ</button>
+          <button type="button" data-spec-mode="norm" aria-pressed="false" data-it="Norm. p_b" data-de="Norm. p_b">Norm. p_b</button>
+        </div>
+      </div>
+      <div class="hud-metrics">
+        <span class="metric-sensor">MicaSense RedEdge-P</span>
+        <div class="band-deltas" aria-label="Spectral values">
+          <span class="delta-chip red"><span id="red-lbl">R</span> <strong id="red-val">0.045</strong></span>
+          <span class="delta-chip nir"><span id="nir-lbl">NIR</span> <strong id="nir-val">0.27</strong></span>
         </div>
       </div>
       <div class="spectrum-mini">
-        <svg viewBox="0 0 360 76" aria-hidden="true">
+        <svg viewBox="0 0 360 78" aria-hidden="true">
           <g class="spec-grid" stroke="currentColor" stroke-width=".6" opacity=".18">
-            <line x1="22" y1="12" x2="346" y2="12"/>
-            <line x1="22" y1="36" x2="346" y2="36"/>
-            <line x1="22" y1="60" x2="346" y2="60"/>
+            <line x1="20" y1="10" x2="346" y2="10"/>
+            <line x1="20" y1="35" x2="346" y2="35"/>
+            <line x1="20" y1="60" x2="346" y2="60"/>
           </g>
-          <!-- Healthy nadir (0°) reference curve -->
-          <path id="spec-ref" d="" fill="none" stroke="var(--body)" stroke-width="1.25" stroke-dasharray="3 3" opacity=".62"/>
-          <!-- Live angle reflectance fill + curve -->
+          <!-- Healthy canopy at same VZA (shows angular brightness drift in Raw ρ, flat in Norm. p_b) -->
+          <path id="spec-ref" d="" fill="none" stroke="var(--body)" stroke-width="1.35" stroke-dasharray="3 3" opacity=".7"/>
+          <!-- Symptomatic canopy at current VZA -->
           <path id="spec-fill" d="" stroke="none"/>
           <path id="spec-live" d="" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/>
-          <!-- MicaSense multispectral band markers (G, R, RE, NIR) -->
+          <!-- Exact MicaSense RedEdge-P 5 bands (475, 560, 668, 717, 842 nm) -->
           <g id="spec-bands">
-            <circle id="band-g" cx="98" cy="46" r="3.1"/>
-            <circle id="band-r" cx="176" cy="54" r="3.4"/>
-            <circle id="band-re" cx="212" cy="36" r="3.1"/>
-            <circle id="band-nir" cx="304" cy="18" r="3.4"/>
+            <circle id="band-b" cx="35" cy="57" r="2.9"/>
+            <circle id="band-g" cx="105" cy="52" r="3.0"/>
+            <circle id="band-r" cx="194" cy="54" r="3.4"/>
+            <circle id="band-re" cx="234" cy="44" r="3.0"/>
+            <circle id="band-nir" cx="336" cy="24" r="3.4"/>
           </g>
           <g class="spec-labels">
-            <text x="98" y="72" text-anchor="middle">G 560</text>
-            <text x="167" y="72" text-anchor="middle">R 668</text>
-            <text x="220" y="72" text-anchor="middle">RE 717</text>
-            <text x="304" y="72" text-anchor="middle">NIR 842 nm</text>
+            <text x="35" y="74" text-anchor="middle">B 475</text>
+            <text x="105" y="74" text-anchor="middle">G 560</text>
+            <text x="188" y="74" text-anchor="middle">R 668</text>
+            <text x="242" y="74" text-anchor="middle">RE 717</text>
+            <text x="322" y="74" text-anchor="middle">NIR 842</text>
           </g>
         </svg>
         <div class="spec-legend">
-          <span><i class="leg-dash"></i><span data-it="0° sana" data-de="0° gesund">0° healthy</span></span>
-          <span><i class="leg-solid"></i><span data-it="Angolo attuale" data-de="Aktueller Winkel">Current angle</span></span>
+          <span><i class="leg-dash"></i><span id="leg-healthy" data-it="Sana (stesso VZA)" data-de="Gesund (gleicher VZA)">Healthy (same VZA)</span></span>
+          <span><i class="leg-solid"></i><span data-it="Cercospora" data-de="Cercospora">Cercospora</span></span>
         </div>
       </div>
     </div>
 
     <figcaption>
       <div class="angle-control-row">
-        <label for="view-angle" data-it="Angolo rispetto alla verticale" data-de="Winkel zur Senkrechten">Angle from vertical</label>
+        <label for="view-angle" data-it="Angolo zenitale di vista (VZA)" data-de="Blickzenitwinkel (VZA)">View zenith angle (VZA)</label>
         <div class="angle-readout-group">
           <output for="view-angle">35°</output>
-          <button type="button" id="angle-play" class="angle-toggle" aria-pressed="true" aria-label="Pause sweep">
+          <button type="button" id="angle-play" class="angle-toggle" aria-pressed="true" aria-label="Pause angle sweep">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop" d="M9 5v14m6-14v14"/><path class="play" d="M7 4v16l12-8Z"/></svg>
           </button>
         </div>
       </div>
-      <input id="view-angle" type="range" min="0" max="55" step="1" value="35">
-      <span id="angle-caption" data-it="Angolazioni più inclinate scoprono le lesioni sulle foglie basse e modificano la riflettanza nel rosso e nel NIR." data-de="Steilere Blickwinkel legen Flecken auf unteren Blättern frei und verändern die Reflexion im Rot- und NIR-Bereich.">Steeper angles expose lower-leaf lesions and alter Red and NIR reflectance.</span>
+      <input id="view-angle" type="range" min="0" max="45" step="1" value="35">
+      <span id="angle-caption" data-it="In vista obliqua (15–45°) la riflettanza grezza sale con l’angolo, ma le foglie esterne colpite separano il rosso e il NIR dalla coltura sana." data-de="Bei schrägem Blick (15–45°) steigt die Rohreflexion mit dem Winkel, doch befallene Außenblätter trennen Rot und NIR deutlich von gesunden Pflanzen.">At 15–45° off-nadir, raw reflectance drifts up with angle while exposed outer lesions separate Red and NIR from healthy plants.</span>
     </figcaption>
   </figure>
 </section>

@@ -754,15 +754,21 @@ if (angle && angleFigure) {
     const reticleTag = document.querySelector("#reticle-tag");
     const occlusionTag = document.querySelector("#occlusion-tag");
     const signalStatus = document.querySelector("#signal-status");
+    const redLbl = document.querySelector("#red-lbl");
+    const nirLbl = document.querySelector("#nir-lbl");
     const redVal = document.querySelector("#red-val");
     const nirVal = document.querySelector("#nir-val");
     const specRef = document.querySelector("#spec-ref");
     const specLive = document.querySelector("#spec-live");
     const specFill = document.querySelector("#spec-fill");
-    const bandG = document.querySelector("#band-g");
-    const bandR = document.querySelector("#band-r");
-    const bandRE = document.querySelector("#band-re");
-    const bandNIR = document.querySelector("#band-nir");
+    const bandDots = [
+        document.querySelector("#band-b"),
+        document.querySelector("#band-g"),
+        document.querySelector("#band-r"),
+        document.querySelector("#band-re"),
+        document.querySelector("#band-nir")
+    ];
+    const modeButtons = [...angleFigure.querySelectorAll("[data-spec-mode]")];
     const angleCaption = document.querySelector("#angle-caption");
     const anglePlay = document.querySelector("#angle-play");
 
@@ -770,67 +776,97 @@ if (angle && angleFigure) {
         en: {
             reticle: "LESION", occlusion: "HIDDEN",
             pause: "Pause angle sweep", play: "Play angle sweep",
-            status: ["Occluded at nadir", "Reflectance shifting", "Disease signal"],
-            caption: [
-                "At 0° nadir, healthy upper leaves block lower-canopy spots — the spectrum looks normal.",
-                "Tilting off-nadir peers beneath the crown. Red reflectance starts rising as lower tissue appears.",
-                "Steeper angles expose lower-leaf lesions, raising Red and lowering NIR reflectance."
+            status: [
+                "Near-nadir (0–10°) · occluded",
+                "Transition (10–22°) · shifting",
+                "Off-nadir (15–45°) · lesions exposed"
+            ],
+            captionRaw: [
+                "At 0–10° near-nadir, green crown leaves hide lower Cercospora spots — symptomatic plots look nearly healthy.",
+                "Moving off-nadir hides soil gaps and begins exposing outer rosette leaves while raw reflectance drifts upward.",
+                "At 15–45° off-nadir, raw reflectance rises ~28% with angle while exposed outer lesions raise Red and lower NIR vs healthy plants."
+            ],
+            captionNorm: [
+                "With 5-band sum normalization (p_b), healthy p_NIR stays flat (~0.63), while occluded nadir spots stay close to healthy.",
+                "As oblique geometry exposes outer symptomatic leaves, brightness drift is removed and normalized p_NIR starts separating.",
+                "Sum normalization removes angular brightness drift — healthy p_NIR stays flat (~0.63) while Cercospora separates cleanly (~0.52)."
             ]
         },
         it: {
             reticle: "LESIONE", occlusion: "NASCOSTA",
             pause: "Metti in pausa la scansione", play: "Avvia la scansione",
-            status: ["Nascosta al nadir", "Riflettanza in variazione", "Malattia rilevata"],
-            caption: [
-                "A 0° (nadir) le foglie superiori sane coprono le macchie inferiori: lo spettro appare normale.",
-                "Inclinando la camera si osserva sotto la chioma e la riflettanza nel rosso inizia a salire.",
-                "Angoli più inclinati scoprono le lesioni sulle foglie basse, alzando il rosso e riducendo il NIR."
+            status: [
+                "Quasi nadir (0–10°) · nascosta",
+                "Transizione (10–22°) · in variazione",
+                "Off-nadir (15–45°) · lesioni visibili"
+            ],
+            captionRaw: [
+                "A 0–10° (quasi nadir) la chioma superiore verde copre le macchie di Cercospora sulle foglie esterne.",
+                "Inclinando la camera scompaiono gli spazi di suolo e iniziano a comparire le foglie esterne mentre la riflettanza sale.",
+                "A 15–45° off-nadir la riflettanza grezza sale di ~28% con l’angolo, ma le lesioni esterne separano rosso e NIR dalla coltura sana."
+            ],
+            captionNorm: [
+                "Con la normalizzazione sulle 5 bande (p_b), il p_NIR sano resta piatto (~0,63) mentre al nadir la malattia è ancora coperta.",
+                "Con la vista obliqua la deriva di luminosità viene rimossa e il p_NIR normalizzato inizia a separarsi.",
+                "La normalizzazione annulla la deriva angolare: il p_NIR sano resta a ~0,63 mentre Cercospora scende a ~0,52."
             ]
         },
         de: {
             reticle: "FLECKEN", occlusion: "VERDECKT",
             pause: "Schwenk anhalten", play: "Schwenk starten",
-            status: ["Im Nadir verdeckt", "Reflexion verschiebt sich", "Krankheitssignal"],
-            caption: [
-                "Bei 0° (Nadir) verdecken gesunde obere Blätter die unteren Flecken — das Spektrum wirkt unauffällig.",
-                "Ein schräger Blickwinkel blickt unter die Krone: Die Rot-Reflexion beginnt zu steigen.",
-                "Steilere Winkel legen Blattflecken frei, erhöhen die Rot-Reflexion und senken das NIR-Signal."
+            status: [
+                "Nadirnah (0–10°) · verdeckt",
+                "Übergang (10–22°) · Verschiebung",
+                "Off-Nadir (15–45°) · Flecken sichtbar"
+            ],
+            captionRaw: [
+                "Bei 0–10° (Nadir) verdecken gesunde Kronenblätter die Cercospora-Flecken auf den älteren Außenblättern.",
+                "Mit schrägerem Blick verschwinden Bodenlücken, Außenblätter kommen ins Bild und die Rohreflexion steigt an.",
+                "Bei 15–45° steigt die Rohreflexion um ~28 % mit dem Winkel, während sichtbare Flecken Rot und NIR von gesunden Pflanzen trennen."
+            ],
+            captionNorm: [
+                "Nach 5-Band-Summennormierung (p_b) bleibt gesundes p_NIR stabil (~0,63), doch im Nadir bleiben Flecken verdeckt.",
+                "Sobald der schräge Blick Außenblätter erfasst, entfällt die Winkeldrift und normiertes p_NIR beginnt sich zu trennen.",
+                "Die Summennormierung entfernt die Winkeldrift: gesundes p_NIR bleibt bei ~0,63, Cercospora trennt sich klar (~0,52)."
             ]
         }
     };
 
-    // Physically grounded illustrative sugar-beet reflectance (460–890 nm).
-    const SPEC_MIN = 460, SPEC_MAX = 890, SPEC_X0 = 22, SPEC_W = 324, SPEC_Y0 = 60, SPEC_H = 50;
-    const wavelengths = Array.from({ length: 36 }, (_, i) => SPEC_MIN + (SPEC_MAX - SPEC_MIN) * (i / 35));
+    // MicaSense RedEdge-P 5-band reflectance profile grounded in the ONCERCO manuscript (0–45° VZA).
+    // Bands: Blue 475, Green 560, Red 668, Red edge 717, NIR 842 nm.
+    const BAND_NM = [475, 560, 668, 717, 842];
+    const H0 = [0.016, 0.045, 0.022, 0.108, 0.320]; // Healthy nadir (sum=0.511, p_NIR≈0.63)
+    const D_NADIR = [0.017, 0.046, 0.024, 0.106, 0.305]; // Symptomatic plot occluded at 0–10° nadir
+    const D_OBLIQUE = [0.024, 0.060, 0.048, 0.120, 0.268]; // Symptomatic oblique 45° (p_NIR≈0.52, raw NIR≈0.27)
+
+    const SPEC_MIN = 458, SPEC_MAX = 860, SPEC_X0 = 20, SPEC_W = 326, SPEC_Y0 = 60, SPEC_H = 50;
     const sx = nm => SPEC_X0 + ((nm - SPEC_MIN) / (SPEC_MAX - SPEC_MIN)) * SPEC_W;
-    const sy = r => SPEC_Y0 - Math.max(0, Math.min(.55, r)) / .55 * SPEC_H;
-    const gauss = (x, mu, s) => Math.exp(-0.5 * ((x - mu) / s) ** 2);
-    const sig = (x, c, k) => 1 / (1 + Math.exp(-(x - c) / k));
+    const bandXs = BAND_NM.map(sx);
 
-    function healthyReflectance(nm) {
-        return .038 + .105 * gauss(nm, 554, 34) - .015 * gauss(nm, 670, 22)
-            + .445 * sig(nm, 718, 12.5) * (1 - .04 * gauss(nm, 890, 50));
-    }
-    function stressedReflectance(nm) {
-        return .048 + .082 * gauss(nm, 560, 44) + .098 * gauss(nm, 666, 38)
-            + .285 * sig(nm, 725, 19);
-    }
-    function reflectanceAt(nm, vis, brdf) {
-        const h = healthyReflectance(nm) * (1 - .07 * brdf);
-        const s = stressedReflectance(nm);
-        return h * (1 - vis) + s * vis;
-    }
-    function buildCurve(vis, brdf) {
-        return wavelengths.map((nm, i) =>
-            (i ? "L" : "M") + sx(nm).toFixed(1) + " " + sy(reflectanceAt(nm, vis, brdf)).toFixed(1)
-        ).join(" ");
+    function normalize5(vals) {
+        const sum = vals.reduce((a, b) => a + b, 0) || 1;
+        return vals.map(v => v / sum);
     }
 
-    const baseRed = Math.round(healthyReflectance(668) * 100);
-    const baseNir = Math.round(healthyReflectance(842) * 100);
-    specRef?.setAttribute("d", buildCurve(0, 0));
+    // Smooth Catmull-Rom spline passing strictly through all 5 MicaSense band measurements.
+    function smoothPath(xs, ys) {
+        let d = `M${xs[0].toFixed(1)} ${ys[0].toFixed(1)}`;
+        for (let i = 0; i < xs.length - 1; i++) {
+            const p0x = xs[Math.max(0, i - 1)], p0y = ys[Math.max(0, i - 1)];
+            const p1x = xs[i], p1y = ys[i];
+            const p2x = xs[i + 1], p2y = ys[i + 1];
+            const p3x = xs[Math.min(xs.length - 1, i + 2)], p3y = ys[Math.min(ys.length - 1, i + 2)];
+            const c1x = p1x + (p2x - p0x) / 6;
+            const c1y = Math.min(SPEC_Y0, Math.max(8, p1y + (p2y - p0y) / 6));
+            const c2x = p2x - (p3x - p1x) / 6;
+            const c2y = Math.min(SPEC_Y0, Math.max(8, p2y - (p3y - p1y) / 6));
+            d += ` C${c1x.toFixed(1)} ${c1y.toFixed(1)} ${c2x.toFixed(1)} ${c2y.toFixed(1)} ${p2x.toFixed(1)} ${p2y.toFixed(1)}`;
+        }
+        return d;
+    }
 
-    let currentAngle = Number(angle.value) || 35;
+    let currentAngle = Math.min(45, Number(angle.value) || 35);
+    let specMode = "raw";
     let lastStateIdx = -1;
     let sweepPlaying = !motionPreference.matches;
     let inView = false;
@@ -843,7 +879,9 @@ if (angle && angleFigure) {
         if (reticleTag) reticleTag.textContent = copy.reticle;
         if (occlusionTag) occlusionTag.textContent = copy.occlusion;
         if (signalStatus) signalStatus.textContent = copy.status[stateIdx];
-        if (angleCaption) angleCaption.textContent = copy.caption[stateIdx];
+        if (angleCaption) {
+            angleCaption.textContent = (specMode === "norm" ? copy.captionNorm : copy.captionRaw)[stateIdx];
+        }
         if (anglePlay) {
             anglePlay.setAttribute("aria-pressed", String(sweepPlaying));
             anglePlay.setAttribute("aria-label", sweepPlaying ? copy.pause : copy.play);
@@ -851,12 +889,13 @@ if (angle && angleFigure) {
     }
 
     function renderAngle(theta, syncInput = true) {
-        currentAngle = Math.max(0, Math.min(55, theta));
+        currentAngle = Math.max(0, Math.min(45, theta));
         const deg = Math.round(currentAngle);
         const rad = currentAngle * Math.PI / 180;
-        const t = Math.max(0, Math.min(1, (currentAngle - 14) / 30));
+        const t = Math.max(0, Math.min(1, (currentAngle - 8) / 32));
         const vis = t * t * (3 - 2 * t);
-        const brdf = Math.pow(Math.sin(rad), 1.35);
+        // ~+28% non-Lambertian angular brightness drift from 0° to 45° VZA.
+        const drift = 1 + 0.28 * Math.pow(currentAngle / 45, 1.35);
 
         sightline?.setAttribute("transform", `rotate(${currentAngle.toFixed(2)})`);
         aircraft?.setAttribute("transform", `translate(0 -196) rotate(${(-currentAngle * .88).toFixed(2)})`);
@@ -864,7 +903,6 @@ if (angle && angleFigure) {
         angleOut.value = deg + "°";
         angle.setAttribute("aria-valuetext", deg + "°");
 
-        // Dynamic protractor wedge arc (radius 92 centered at 270, 256).
         if (angleArc && angleArcLabel) {
             if (currentAngle < 3) {
                 angleArc.setAttribute("d", "");
@@ -878,40 +916,53 @@ if (angle && angleFigure) {
                 angleArcLabel.setAttribute("x", (270 + 109 * Math.sin(mid)).toFixed(1));
                 angleArcLabel.setAttribute("y", (256 - 109 * Math.cos(mid)).toFixed(1));
                 angleArcLabel.textContent = deg + "°";
-                angleArcLabel.style.opacity = String(Math.min(1, (currentAngle - 3) / 8));
+                angleArcLabel.style.opacity = String(Math.min(1, (currentAngle - 3) / 7));
             }
         }
 
-        // Reveal lower diseased leaf as oblique viewing clears upper canopy occlusion.
         if (canopyCover) canopyCover.style.opacity = (1 - vis * .44).toFixed(3);
-        const lock = Math.max(0, Math.min(1, (currentAngle - 23) / 14));
+        const lock = Math.max(0, Math.min(1, (currentAngle - 21) / 13));
         if (lesionReticle) {
             lesionReticle.setAttribute("opacity", lock.toFixed(3));
             const s = 1.2 - lock * .2;
-            lesionReticle.setAttribute("transform", `translate(333 266) scale(${s.toFixed(3)})`);
+            lesionReticle.setAttribute("transform", `translate(333 268) scale(${s.toFixed(3)})`);
         }
         if (occlusionCallout) {
-            occlusionCallout.setAttribute("opacity", Math.max(0, Math.min(1, 1 - (currentAngle - 8) / 12)).toFixed(3));
+            occlusionCallout.setAttribute("opacity", Math.max(0, Math.min(1, 1 - (currentAngle - 7) / 11)).toFixed(3));
         }
 
-        // Update live multispectral reflectance curve & MicaSense band dots.
-        const d = buildCurve(vis, brdf);
-        specLive?.setAttribute("d", d);
-        specFill?.setAttribute("d", `${d} L${SPEC_X0 + SPEC_W} ${SPEC_Y0} L${SPEC_X0} ${SPEC_Y0} Z`);
-        [[bandG, 560], [bandR, 668], [bandRE, 717], [bandNIR, 842]].forEach(([dot, nm]) => {
+        const healthyRaw = H0.map(v => v * drift);
+        const diseaseRaw = D_NADIR.map((v, i) => (v * drift) * (1 - vis) + D_OBLIQUE[i] * vis);
+        const isNorm = specMode === "norm";
+        const healthyVals = isNorm ? normalize5(healthyRaw) : healthyRaw;
+        const diseaseVals = isNorm ? normalize5(diseaseRaw) : diseaseRaw;
+        const yMax = isNorm ? 0.72 : 0.45;
+        const sy = v => SPEC_Y0 - Math.max(0, Math.min(yMax, v)) / yMax * SPEC_H;
+
+        const refYs = healthyVals.map(sy);
+        const liveYs = diseaseVals.map(sy);
+        const liveD = smoothPath(bandXs, liveYs);
+        specRef?.setAttribute("d", smoothPath(bandXs, refYs));
+        specLive?.setAttribute("d", liveD);
+        specFill?.setAttribute("d", `${liveD} L${bandXs[4].toFixed(1)} ${SPEC_Y0} L${bandXs[0].toFixed(1)} ${SPEC_Y0} Z`);
+        bandDots.forEach((dot, i) => {
             if (!dot) return;
-            dot.setAttribute("cx", sx(nm).toFixed(1));
-            dot.setAttribute("cy", sy(reflectanceAt(nm, vis, brdf)).toFixed(1));
+            dot.setAttribute("cx", bandXs[i].toFixed(1));
+            dot.setAttribute("cy", liveYs[i].toFixed(1));
         });
 
-        const rPct = Math.round(reflectanceAt(668, vis, brdf) * 100);
-        const nPct = Math.round(reflectanceAt(842, vis, brdf) * 100);
-        const dR = rPct - baseRed;
-        const dN = nPct - baseNir;
-        if (redVal) redVal.textContent = dR > 0 ? `${rPct}% (+${dR}%)` : `${rPct}%`;
-        if (nirVal) nirVal.textContent = dN < 0 ? `${nPct}% (−${Math.abs(dN)}%)` : `${nPct}%`;
+        if (redLbl) redLbl.textContent = isNorm ? "p_R" : "R";
+        if (nirLbl) nirLbl.textContent = isNorm ? "p_NIR" : "NIR";
+        if (redVal) {
+            redVal.textContent = isNorm
+                ? `${diseaseVals[2].toFixed(2)} vs ${healthyVals[2].toFixed(2)}`
+                : `${diseaseVals[2].toFixed(3)} vs ${healthyVals[2].toFixed(3)}`;
+        }
+        if (nirVal) {
+            nirVal.textContent = `${diseaseVals[4].toFixed(2)} vs ${healthyVals[4].toFixed(2)}`;
+        }
 
-        const stateIdx = currentAngle < 19 ? 0 : currentAngle < 34 ? 1 : 2;
+        const stateIdx = currentAngle <= 10 ? 0 : currentAngle < 23 ? 1 : 2;
         angleFigure.dataset.state = ["occluded", "shifting", "detected"][stateIdx];
         if (stateIdx !== lastStateIdx) {
             lastStateIdx = stateIdx;
@@ -921,15 +972,25 @@ if (angle && angleFigure) {
 
     refreshAngleCopy = () => applyCopy(Math.max(0, lastStateIdx));
 
-    // Smooth periodic sweep: hold at 0° nadir -> sweep to 48° -> hold on detection -> return.
+    modeButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+            specMode = btn.dataset.specMode === "norm" ? "norm" : "raw";
+            angleFigure.dataset.mode = specMode;
+            modeButtons.forEach(b => b.setAttribute("aria-pressed", String(b === btn)));
+            applyCopy(Math.max(0, lastStateIdx));
+            renderAngle(currentAngle, false);
+        });
+    });
+
+    // Smooth periodic sweep: hold at 0° nadir -> sweep to 42° VZA -> hold -> return.
     const CYCLE = 9.4;
     const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
     function angleForTime(t) {
         const u = ((t % CYCLE) + CYCLE) % CYCLE;
         if (u < 1.5) return 0;
-        if (u < 4.3) return 48 * ease((u - 1.5) / 2.8);
-        if (u < 6.8) return 48;
-        return 48 * (1 - ease((u - 6.8) / 2.6));
+        if (u < 4.3) return 42 * ease((u - 1.5) / 2.8);
+        if (u < 6.8) return 42;
+        return 42 * (1 - ease((u - 6.8) / 2.6));
     }
 
     function stopSweepLoop() {
@@ -956,7 +1017,7 @@ if (angle && angleFigure) {
         sweepPlaying = active;
         applyCopy(Math.max(0, lastStateIdx));
         if (sweepPlaying) {
-            sweepClock = currentAngle > 24 ? 4.4 : 1.4;
+            sweepClock = currentAngle > 22 ? 4.4 : 1.4;
             startSweepLoop();
         } else {
             stopSweepLoop();
