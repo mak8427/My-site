@@ -161,10 +161,10 @@ function measureAdvances(text) {
         measureCtx = document.createElement("canvas").getContext("2d");
     }
     if (measureCtx) {
-        measureCtx.font = `700 ${BASE_TITLE_PX}px Syne, sans-serif`;
+        measureCtx.font = `700 ${BASE_TITLE_PX}px JetBrainsMono, monospace`;
         return [...text].map(ch => {
             const w = measureCtx.measureText(ch === " " ? "\u00a0" : ch).width;
-            return ch === " " ? Math.max(8, w) : Math.max(7, w * 1.05 + 2.2);
+            return ch === " " ? Math.max(8, w) : Math.max(7, w + 1.4);
         });
     }
     return [...text].map(ch => ch === " " ? 8 : 15);
@@ -705,7 +705,7 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213d");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213e");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;
