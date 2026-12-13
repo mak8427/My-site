@@ -39,6 +39,15 @@ const KIND_COPY={
         miss:['No match in ','Nessun comune a '],
         unit:[' finds',' comuni']
     },
+    regions:{
+        placeholder:['Name a region…','Scrivi una regione…'],
+        prompt:['How many regions can you name?','Quante regioni conosci?'],
+        foundTitle:['Found regions','Regioni trovate'],
+        listBtn:['Found list','Elenco regioni'],
+        complete:['Italy complete!','Italia completata!'],
+        miss:['No match in ','Nessuna regione in '],
+        unit:[' regions',' regioni']
+    },
     states:{
         placeholder:['Name a state…','Scrivi uno stato…'],
         prompt:['How many states can you name?','Quanti stati conosci?'],
@@ -419,10 +428,10 @@ function countryMenu(onReady) {
         {
             code:'it',
             name:t('Italy','Italia'),
-            desc:t('110 Provinces · 7,896 Municipalities','110 Province · 7.896 Comuni'),
+            desc:t('20 Regions · 110 Provinces (7,896 Municipalities)','20 Regioni · 110 Province (7.896 Comuni)'),
             actions:[
-                [t('Play Torino','Gioca Torino'),()=>choose('it','001'),'yellow'],
-                [t('All provinces (110)','Scegli provincia (110)'),()=>choose('it',null,'municipalities'),'']
+                [t('20 Regions','20 Regioni'),()=>choose('it','it-regions'),'yellow'],
+                [t('Provinces (110)','Province (110)'),()=>choose('it',null,'municipalities'),'']
             ]
         },
         {
@@ -536,19 +545,21 @@ function provincesMenu(initialCountry,onlyKind=null) {
             shown.sort((a,b)=>rank(a)-rank(b));
         }
         const nodes=[];
-        const statesMap=!query&&!kindFilter?shown.find(p=>p.kind==='states'):null;
-        if(statesMap) {
-            nodes.push(makeItem(statesMap,true));
+        const topMap=!query&&!kindFilter?shown.find(p=>p.kind==='states'||p.kind==='regions'):null;
+        if(topMap) {
+            nodes.push(makeItem(topMap,true));
             const sub=document.createElement('div');
             sub.className='list-label';
             sub.textContent=activeCountry==='us'
                 ? t('Counties by state (50)','Contee per stato (50)')
-                : t('Districts / Kreise by state (13)','Distretti / Kreise per Land (13)');
+                : activeCountry==='de'
+                ? t('Districts / Kreise by state (13)','Distretti / Kreise per Land (13)')
+                : t('Provinces · Municipalities (110)','Province · Comuni (110)');
             nodes.push(sub);
         }
         for(const p of shown) {
-            if(statesMap&&p.provinceCode===statesMap.provinceCode) continue;
-            nodes.push(makeItem(p,p.kind==='states'));
+            if(topMap&&p.provinceCode===topMap.provinceCode) continue;
+            nodes.push(makeItem(p,p.kind==='states'||p.kind==='regions'));
         }
         list.replaceChildren(...nodes);
         if(!shown.length)list.textContent=t('No matches','Nessun risultato');

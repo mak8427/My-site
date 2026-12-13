@@ -733,6 +733,71 @@ def clean_de_district_name(raw_name: str, base_counts: dict[str, int]) -> tuple[
     return display, extras
 
 
+IT_REGIONS = {
+    "ITC1": ("Piemonte", ["Piedmont"]),
+    "ITC2": ("Valle d'Aosta", ["Valle d'Aosta/Vallée d'Aoste", "Val d'Aosta", "Vallee d'Aoste", "Aosta Valley", "Aosta"]),
+    "ITC3": ("Liguria", []),
+    "ITC4": ("Lombardia", ["Lombardy"]),
+    "ITF1": ("Abruzzo", ["Abruzzi"]),
+    "ITF2": ("Molise", []),
+    "ITF3": ("Campania", []),
+    "ITF4": ("Puglia", ["Apulia"]),
+    "ITF5": ("Basilicata", ["Lucania"]),
+    "ITF6": ("Calabria", []),
+    "ITG1": ("Sicilia", ["Sicily"]),
+    "ITG2": ("Sardegna", ["Sardinia"]),
+    "ITH12": ("Trentino-Alto Adige", ["Trentino Alto Adige", "Trentino-Südtirol", "Trentino Sudtirol", "Trentino", "Alto Adige", "South Tyrol"]),
+    "ITH3": ("Veneto", ["Venetia"]),
+    "ITH4": ("Friuli-Venezia Giulia", ["Friuli Venezia Giulia", "Friuli"]),
+    "ITH5": ("Emilia-Romagna", ["Emilia Romagna"]),
+    "ITI1": ("Toscana", ["Tuscany"]),
+    "ITI2": ("Umbria", []),
+    "ITI3": ("Marche", ["The Marches", "Marches"]),
+    "ITI4": ("Lazio", ["Latium"]),
+}
+
+
+def build_italy_regions():
+    n2 = json.loads((SRC / "nuts2.geojson").read_text())
+    it2 = {f["properties"]["NUTS_ID"]: f["geometry"] for f in n2["features"] if f["properties"]["CNTR_CODE"] == "IT"}
+    # Merge ITH1 (Bolzano) + ITH2 (Trento) into Trentino-Alto Adige.
+    geoms = {}
+    for nid, geom in it2.items():
+        if nid in ("ITH1", "ITH2"):
+            continue
+        geoms[nid] = geom
+    geoms["ITH12"] = exterior_outline_from_geoms([it2["ITH1"], it2["ITH2"]])
+
+    items = [(nid, geoms[nid]) for nid in sorted(IT_REGIONS)]
+    nbrs, borders = features_neighbors_and_borders_from_edges(items)
+    entries = []
+    for nid, (name, extras) in sorted(IT_REGIONS.items()):
+        geom = geoms[nid]
+        entries.append({
+            "istatCode": nid,
+            "officialName": name,
+            "extraAliases": extras,
+            "areaKm2": geom_area_km2(geom),
+            "isBorder": borders[nid],
+            "neighbors": nbrs[nid],
+            "focusPoint": focus_point(geom),
+            "geometry": geom,
+        })
+    outline = exterior_outline_from_geoms([g for _, g in items])
+    m = write_map_bundle(
+        code="it-regions",
+        country="it",
+        kind="regions",
+        label="Italia · 20 Regioni",
+        official_scope="Regioni d'Italia",
+        sigla="IT",
+        slug="regioni",
+        entries_raw=entries,
+        outline_geom=outline,
+    )
+    return [m], [("it-regions", "it-regions-regioni", 6, None)]
+
+
 def build_germany():
     n1 = json.loads((SRC / "nuts1.geojson").read_text())
     n3 = json.loads((SRC / "nuts3.geojson").read_text())
@@ -975,12 +1040,14 @@ def build_relief_for(code: str, folder_name: str, zoom: int, insets: dict | None
 
 
 def main():
+    it_reg_manifest, it_reg_relief = build_italy_regions()
+    print(f"Built {len(it_reg_manifest)} Italy regions map", flush=True)
     us_manifest, us_relief = build_usa()
     print(f"Built {len(us_manifest)} USA maps", flush=True)
     de_manifest, de_relief = build_germany()
     print(f"Built {len(de_manifest)} Germany maps", flush=True)
 
-    all_relief = us_relief + de_relief
+    all_relief = it_reg_relief + us_relief + de_relief
     print(f"Building {len(all_relief)} terrain relief grids...", flush=True)
     for idx, (code, folder_name, zoom, insets) in enumerate(all_relief, 1):
         build_relief_for(code, folder_name, zoom, insets)
@@ -991,15 +1058,15 @@ def main():
     manifest = json.loads(manifest_path.read_text())
     it_provinces = []
     for p in manifest["provinces"]:
-        if p.get("country", "it") == "it":
+        if p.get("country", "it") == "it" and p.get("provinceCode") != "it-regions":
             p["country"] = "it"
             p["kind"] = "municipalities"
             it_provinces.append(p)
-    combined = it_provinces + us_manifest + de_manifest
+    combined = it_reg_manifest + it_provinces + us_manifest + de_manifest
     manifest["provinces"] = combined
     manifest["count"] = len(combined)
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    print(f"Updated manifest: {len(it_provinces)} IT + {len(us_manifest)} US + {len(de_manifest)} DE = {len(combined)} total maps")
+    print(f"Updated manifest: {len(it_reg_manifest) + len(it_provinces)} IT + {len(us_manifest)} US + {len(de_manifest)} DE = {len(combined)} total maps")
 
 
 if __name__ == "__main__":
