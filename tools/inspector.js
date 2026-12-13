@@ -125,27 +125,30 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         startEffect();
     };
 
-    // 3D callout points on the Spacecraft Bus view: clickable Roll/Pitch/Yaw
-    // reaction-wheel rings plus Star tracker and Nadir lock labels.
+    // Interactive 3D callout points on the Spacecraft Bus view: Roll/Pitch/Yaw
+    // reaction-wheel rings plus clickable Star tracker and Nadir lock sensors.
+    function busCenter(missionId) {
+        return missionId ? [.305, 0, -.108] : [-.252, .132, .061];
+    }
     function busAnchors(missionId) {
-        const c = missionId ? [.305, 0, -.108] : [-.252, .132, .061];
+        const c = busCenter(missionId);
         const r = missionId ? .165 : .125;
         const add = (dx, dy, dz) => [c[0] + dx, c[1] + dy, c[2] + dz];
-        const star = missionId ? [-.6, .7, .38] : [.55, .75, .36];
+        const star = missionId ? [-.62, .68, .38] : [.55, .75, .36];
         const sLen = Math.hypot(...star);
         const nadir = missionId ? [0, -1, 0] : [-.85, -.52, 0];
         const nLen = Math.hypot(...nadir);
         const bLen = missionId ? .30 : .33;
         return [
-            { axis: 0, color: "#58c8ff", slot: 0, label: ["Roll", "Rollio", "Rollen"],
-              point: add(-.72 * r, .70 * r, 0) },
-            { axis: 1, color: "#49f1c7", slot: 1, label: ["Pitch", "Beccheggio", "Nicken"],
-              point: add(0, 1.12 * r, 0) },
-            { axis: 2, color: "#ffb85c", slot: 2, label: ["Yaw", "Imbardata", "Gieren"],
-              point: add((missionId ? -.85 : .85) * r, 0, .62 * r) },
-            { axis: -1, color: "#9ec8ff", slot: 3, label: ["Star tracker", "Sensore stellare", "Sternsensor"],
-              point: add(star[0] / sLen * 1.75 * r, star[1] / sLen * 1.75 * r, star[2] / sLen * 1.75 * r) },
-            { axis: -1, color: "#3de085", slot: 4, label: ["Nadir lock", "Puntamento nadir", "Nadir-Sperre"],
+            { mode: "axis", axis: 0, color: "#58c8ff", label: ["Roll", "Rollio", "Rollen"],
+              point: add(missionId ? -.52 * r : -.72 * r, missionId ? .86 * r : .70 * r, missionId ? .22 * r : 0) },
+            { mode: "axis", axis: 1, color: "#49f1c7", label: ["Pitch", "Beccheggio", "Nicken"],
+              point: add(missionId ? .48 * r : 0, missionId ? .96 * r : 1.12 * r, missionId ? -.35 * r : 0) },
+            { mode: "axis", axis: 2, color: "#ffb85c", label: ["Yaw", "Imbardata", "Gieren"],
+              point: add(missionId ? -.48 * r : .85 * r, missionId ? -.65 * r : 0, missionId ? .72 * r : .62 * r) },
+            { mode: "star", axis: -1, color: "#9ec8ff", label: ["Star tracker", "Sensore stellare", "Sternsensor"],
+              point: add(star[0] / sLen * 1.72 * r, star[1] / sLen * 1.72 * r, star[2] / sLen * 1.72 * r) },
+            { mode: "nadir", axis: -1, color: "#3de085", label: ["Nadir lock", "Puntamento nadir", "Nadir-Sperre"],
               point: add(nadir[0] / nLen * bLen, nadir[1] / nLen * bLen, nadir[2] / nLen * bLen) }
         ];
     }
@@ -154,18 +157,17 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         if (!busPins) return;
         busPins.replaceChildren();
         busAnchors(id).forEach((item, idx) => {
-            const el = document.createElement(item.axis >= 0 ? "button" : "div");
-            el.className = item.axis >= 0 ? "bus-pin interactive" : "bus-pin";
+            const el = document.createElement("button");
+            el.type = "button";
+            el.className = "bus-pin interactive";
             el.dataset.idx = idx;
+            el.dataset.mode = item.mode;
             el.dataset.axis = item.axis;
             el.style.setProperty("--pin-color", item.color);
             const tag = document.createElement("span");
             tag.textContent = local(item.label);
             el.append(tag);
-            if (item.axis >= 0) {
-                el.type = "button";
-                el.addEventListener("click", () => demo.setAxis(item.axis));
-            }
+            el.addEventListener("click", () => demo.setBusFocus(item.mode, item.axis));
             busPins.append(el);
         });
     }
@@ -175,22 +177,59 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
         craft.updateMatrixWorld();
         const items = busAnchors(id);
         const { width, height, left, top } = bounds;
-        const slotsX = [.13, .48, .85, .17, .82];
-        const slotsY = [.10, .09, .14, .82, .83];
+        const frameW = Math.min(width, Math.max(460, height * 1.28));
+        const frameL = (width - frameW) / 2;
+
+        // Project bus center so every callout radiates outward without crossing the craft.
+        projected.fromArray(busCenter(id)).applyMatrix4(craft.matrixWorld);
+        const cx = projected.x - left, cy = camera.top - projected.y - top;
+        const rx = Math.min(frameW * .41, Math.max(150, height * .36));
+        const ry = Math.min(height * .40, Math.max(140, height * .38));
+
+        const nodes = [];
         for (const el of busPins.children) {
             const item = items[+el.dataset.idx];
             projected.fromArray(item.point).applyMatrix4(craft.matrixWorld);
             const x = projected.x - left, y = camera.top - projected.y - top;
-            const pad = el.firstElementChild.offsetWidth / 2 + 4;
-            const tx = limit(width * slotsX[item.slot], pad, width - pad);
-            const ty = height * slotsY[item.slot];
+            const halfW = (el.firstElementChild.offsetWidth || 74) / 2 + 8;
+            const ang = Math.atan2(y - cy, x - cx);
+            const tx = limit(cx + Math.cos(ang) * rx, frameL + halfW, frameL + frameW - halfW);
+            const ty = limit(cy + Math.sin(ang) * ry, 24, height - 42);
+            nodes.push({ el, item, x, y, tx, ty, halfW });
+        }
+
+        // Resolve any pairwise label overlap gently so pills stay cleanly separated.
+        for (let pass = 0; pass < 4; pass++) {
+            for (let i = 0; i < nodes.length; i++) {
+                for (let j = i + 1; j < nodes.length; j++) {
+                    const a = nodes[i], b = nodes[j];
+                    const ox = (a.halfW + b.halfW + 10) - Math.abs(a.tx - b.tx);
+                    const oy = 38 - Math.abs(a.ty - b.ty);
+                    if (ox > 0 && oy > 0) {
+                        const push = (oy / 2) + 2;
+                        if (a.ty <= b.ty) {
+                            a.ty = limit(a.ty - push, 24, height - 42);
+                            b.ty = limit(b.ty + push, 24, height - 42);
+                        } else {
+                            a.ty = limit(a.ty + push, 24, height - 42);
+                            b.ty = limit(b.ty - push, 24, height - 42);
+                        }
+                    }
+                }
+            }
+        }
+
+        for (const { el, item, x, y, tx, ty } of nodes) {
             const dx = tx - x, dy = ty - y;
             el.style.transform = "translate(" + x + "px," + y + "px)";
             el.style.setProperty("--dx", dx + "px");
             el.style.setProperty("--dy", dy + "px");
             el.style.setProperty("--length", Math.hypot(dx, dy) + "px");
             el.style.setProperty("--angle", Math.atan2(dy, dx) + "rad");
-            if (item.axis >= 0) el.setAttribute("aria-pressed", String(demo.activeAxis === item.axis));
+            const active = item.mode === "axis"
+                ? (demo.busFocus === "axis" && demo.activeAxis === item.axis)
+                : demo.busFocus === item.mode;
+            el.setAttribute("aria-pressed", String(active));
         }
     }
 
@@ -222,7 +261,9 @@ export function createInspector({ links, scene, camera, models, sun, draw, onOpe
             const pad = pads[index - 1];
             const slots = id ? [1,2,0,4,3] : [0,1,2,3,4];
             const slot = slots[index - 1];
-            const anchor = width * [.09,.5,.91,.16,.84][slot];
+            const frameW = Math.min(width, Math.max(520, height * 1.42));
+            const frameL = (width - frameW) / 2;
+            const anchor = frameL + frameW * [.09,.5,.91,.16,.84][slot];
             const dx = limit(anchor, pad, width - pad) - x;
             const dy = (slot < 3 ? .07 : .84) * height - y;
             pin.style.transform = "translate(" + x + "px," + y + "px)";

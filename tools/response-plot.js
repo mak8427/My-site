@@ -215,9 +215,9 @@ export function responsePlot(scene) {
     function render(bounds, viewportHeight, visible, phase, time) {
         group.visible = visible;
         if (!visible) return;
-        const width = bounds.width * .9 - 18;
-        const room = Math.max(45, bounds.height * .46 - 82);
-        const height = Math.min(room * .82, width * .24);
+        const width = Math.min(1060, bounds.width * .9) - 18;
+        const room = Math.max(45, Math.min(310, bounds.height * .46 - 82));
+        const height = Math.min(room * .82, width * .24, 240);
         const depth = height * .58;
         const rise = Math.min(1, (phase - .6) / .4);
         group.position.set(bounds.left + bounds.width / 2, viewportHeight - bounds.bottom + 49 + room / 2, 4200);

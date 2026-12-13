@@ -2,7 +2,7 @@
 // flight hardware. Each pose frames its group in the close-up model.
 const platform = {
     key: "bus",
-    short: ["Bus", "Bus", "Bus"],
+    short: ["Spacecraft bus", "Piattaforma", "Plattform"],
     name: ["Spacecraft bus", "Piattaforma", "Satellitenplattform"],
     text: [
         "The bus keeps the instruments pointed at Earth, distributes power and stores measurements between ground contacts. Precise pointing helps align observations of the same field on different dates.",
@@ -24,7 +24,7 @@ const solar = {
 const antenna = {
     key: "antenna",
     name: ["Downlink antenna", "Antenna di trasmissione", "Downlink-Antenne"],
-    short: ["Antenna", "Antenna", "Antenne"],
+    short: ["Radio antenna", "Antenna radio", "Funkantenne"],
     text: [
         "A ground station only sees the spacecraft for part of its orbit. During a pass, the antenna sends stored image data down by radio. The expanding rings illustrate the signal leaving the spacecraft.",
         "La stazione a terra vede il satellite solo per una parte dell’orbita. Durante il passaggio, l’antenna trasmette via radio le immagini memorizzate. Gli anelli mostrano la propagazione del segnale.",
@@ -34,7 +34,7 @@ const antenna = {
 const tank = {
     key: "tank",
     name: ["Propellant & thrusters", "Propellente e propulsori", "Treibstoff und Triebwerke"],
-    short: ["Propellant", "Propellente", "Treibstoff"],
+    short: ["Thrusters & fuel", "Propulsori e carburante", "Triebwerke & Tank"],
     text: [
         "The spacecraft coasts through most of its orbit. For a small correction, a valve releases propellant from a tank. Gas streams out through a thruster and nudges the satellite in the opposite direction.",
         "Per gran parte dell’orbita il satellite procede per inerzia. Per una piccola correzione, una valvola fa uscire il propellente dal serbatoio. Il gas espulso dall’ugello spinge il satellite nella direzione opposta.",
@@ -57,7 +57,7 @@ export const missions = [
                 "Landsat 8 misura luce riflessa e calore emesso. Un campo può sembrare ancora verde mentre le foglie si scaldano per la carenza d’acqua. Seleziona un’etichetta per scoprire i componenti.",
                 "Landsat 8 misst reflektiertes Sonnenlicht und abgestrahlte Wärme. Ein Feld kann noch grün aussehen, obwohl sich die Blätter durch Wassermangel bereits erwärmen. Wähle eine Beschriftung, um das Bauteil zu erkunden."] },
             { key: "payload", name: ["Imaging instruments", "Strumenti di osservazione", "Aufnahmeinstrumente"],
-              short: ["OLI + TIRS", "OLI + TIRS", "OLI + TIRS"],
+              short: ["Imaging cameras", "Camere spettrali", "Bildsensoren"],
               fact: ["One 30 m Landsat pixel covers 900 m². A narrow hedgerow can share that pixel with crops on both sides.", "Un pixel Landsat di 30 m copre 900 m². Una siepe stretta può condividere il pixel con le colture ai lati.", "Ein 30-m-Pixel von Landsat umfasst 900 m². Eine schmale Hecke kann sich dieses Pixel mit den Feldern auf beiden Seiten teilen."],
               point: [-.345,.139,-.074], focus: [-.416,.139,-.072], pose: [.08,1.05,.48], zoom: 1.68,
               text: ["The Operational Land Imager (OLI) records nine bands, including near-infrared light reflected by leaves. The Thermal Infrared Sensor (TIRS) measures emitted energy in two thermal bands. Together they help map vegetation and estimate land surface temperature.",
@@ -83,7 +83,7 @@ export const missions = [
                 "Sentinel-2 osserva la Terra in 13 bande spettrali. Il visibile e il vicino infrarosso aiutano a distinguere la vegetazione dal suolo. Seleziona un’etichetta per esplorare i componenti di questa ricostruzione semplificata.",
                 "Sentinel-2 beobachtet die Landoberfläche in 13 Spektralbändern. Sichtbares Licht und Nahinfrarot helfen, Vegetation vom Boden zu unterscheiden. Wähle eine Beschriftung, um die Baugruppen dieser vereinfachten Rekonstruktion zu erkunden."] },
             { key: "payload", name: ["Multispectral Instrument", "Strumento multispettrale", "Multispektralinstrument"],
-              short: ["MSI sensor", "Sensore MSI", "MSI-Sensor"],
+              short: ["Multispectral camera", "Camera multispettrale", "Multispektralkamera"],
               fact: ["A single pass covers a strip 290 km wide. Four of the 13 bands resolve the ground in 10 m pixels.", "Una singola acquisizione copre una fascia larga 290 km. Quattro delle 13 bande hanno pixel di 10 m.", "Ein Überflug erfasst einen 290 km breiten Streifen. Vier der 13 Bänder bilden den Boden mit 10 m großen Pixeln ab."],
               point: [.294,-.156,.079], focus: [.294,-.202,.035], pose: [-.79,-.67,-.38], zoom: 1.38,
               text: ["The Multispectral Instrument (MSI) records strips of the landscape as the satellite moves forward. Its red-edge bands sample the sharp rise in leaf reflectance between red and near-infrared light. These measurements help track changes in chlorophyll.",

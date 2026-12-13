@@ -3,16 +3,35 @@ import { buildSun } from "./sun.js";
 import { region, sunlight } from "./earth-time.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import {
-    Color, DirectionalLight, HemisphereLight, Mesh, OrthographicCamera, ShaderMaterial,
-    SphereGeometry, RepeatWrapping, TextureLoader, Scene, Vector3, WebGLRenderer
+    Color, DirectionalLight, Group, HemisphereLight, Mesh, OrthographicCamera, ShaderMaterial,
+    SphereGeometry, RepeatWrapping, Texture, TextureLoader, Scene, Vector3, WebGLRenderer
 } from "three";
+
+// Decode WebP Earth textures off the main thread via createImageBitmap when available,
+// preventing the synchronous main-thread Decode Image freeze on first WebGL upload.
+async function loadTexture(url, fallbackLoader) {
+    if (typeof createImageBitmap === "function" && !url.startsWith("file:")) {
+        try {
+            const response = await fetch(url);
+            const blob = await response.blob();
+            const bitmap = await createImageBitmap(blob, { imageOrientation: "flipY" });
+            const texture = new Texture(bitmap);
+            texture.flipY = false;
+            texture.needsUpdate = true;
+            return texture;
+        } catch {
+            // Fall through to standard TextureLoader (e.g. offline file:// or restricted env).
+        }
+    }
+    return fallbackLoader.loadAsync(url);
+}
 
 async function buildEarth() {
     const loader = new TextureLoader();
     const [surface, weather, lights] = await Promise.all([
-        loader.loadAsync(new URL("./earth.webp", import.meta.url).href),
-        loader.loadAsync(new URL("./clouds.webp", import.meta.url).href),
-        loader.loadAsync(new URL("./lights.webp", import.meta.url).href)
+        loadTexture(new URL("./earth.webp", import.meta.url).href, loader),
+        loadTexture(new URL("./clouds.webp", import.meta.url).href, loader),
+        loadTexture(new URL("./lights.webp", import.meta.url).href, loader)
     ]);
     surface.wrapS = weather.wrapS = lights.wrapS = RepeatWrapping;
     const material = new ShaderMaterial({
@@ -70,15 +89,15 @@ async function buildEarth() {
                 gl_FragColor = vec4(color, 1.);
             }`
     });
-    return new Mesh(new SphereGeometry(1, 112, 64), material);
+    return new Mesh(new SphereGeometry(1, 72, 48), material);
 }
 
 export async function start(canvas, context, pause) {
-    const renderer = new WebGLRenderer({ canvas, context, alpha: true });
-    // Keep software rasterizers and high-density displays within a pixel budget.
+    const renderer = new WebGLRenderer({ canvas, context, alpha: true, powerPreference: "high-performance" });
+    // Keep software rasterizers bounded while staying >= 1x crisp on ultrawide GPUs.
     const info = context.getExtension("WEBGL_debug_renderer_info");
     const software = info && /swiftshader|llvmpipe|software/i.test(context.getParameter(info.UNMASKED_RENDERER_WEBGL));
-    const pixels = software ? 480000 : 2400000;
+    const pixels = software ? 380000 : 5600000;
     const scene = new Scene();
     const camera = new OrthographicCamera(-1, 1, 1, -1, 1, 10000);
     camera.position.z = 5000;
@@ -87,7 +106,9 @@ export async function start(canvas, context, pause) {
         new GLTFLoader().loadAsync(new URL("./landsat.glb", import.meta.url).href),
         new GLTFLoader().loadAsync(new URL("./sentinel-2.glb", import.meta.url).href)
     ]);
-    const sun = buildSun();
+    // Lazy-build the 3D Sun mesh & noise shaders only when the user nears #contact.
+    const sun = new Group();
+    let sunMesh = null;
     scene.add(sun);
     const models = [earth, landsat.scene, sentinel.scene];
     const mounts = [...document.querySelectorAll(".model")];
@@ -177,20 +198,32 @@ export async function start(canvas, context, pause) {
         return { x: heroLeft + x, y: heroTop + y, size: diameter };
     }
 
-    // Calm, steady margin cruising while reading: no jarring cross-screen jumps
-    // or erratic vertical snaps. Satellites glide softly along the margins and
-    // stay smoothly clickable without distracting from the content.
+    let docScrollHeight = 1, globeOffsetTop = 0;
+    const labelPads = [60, 60];
+    function measureLabelPads() {
+        const mobile = width <= 760;
+        labels.forEach((label, i) => {
+            const w = label.firstElementChild?.offsetWidth || 0;
+            labelPads[i] = w ? w / 2 + 8 : (mobile ? 48 : 64);
+        });
+    }
+
+    // Calm, steady margin cruising while reading: anchored comfortably near the
+    // content column on ultrawide monitors and clear of the right scroll ruler.
     function flyBy(index) {
         const side = index === 1 ? 1 : -1;
-        const total = Math.max(1, document.documentElement.scrollHeight - viewportHeight);
-        const scrollRatio = clamp(scrollY / total);
+        const scrollRatio = clamp(scrollOffset / docScrollHeight);
         const baseY = viewportHeight * (index === 1 ? .54 : .44);
         const drift = (scrollRatio - .5) * viewportHeight * (index === 1 ? -.14 : .14);
         const float = Math.sin(elapsed * .35 + index * 2.1) * 7;
-        const offset = Math.min(116, Math.max(54, gutter * .56));
+        const marginPad = side > 0 && viewportWidth >= 1200 ? 170 : 112;
+        const distFromContent = Math.min(200, gutter * .46);
+        const fromEdge = gutter > 260
+            ? Math.max(marginPad, gutter - distFromContent)
+            : Math.min(116, Math.max(54, gutter * .56));
         const edgeSize = width <= 760 ? 0 : Math.min(144, gutter * 1.18);
         return {
-            x: viewportWidth / 2 + side * (viewportWidth / 2 - offset),
+            x: viewportWidth / 2 + side * (viewportWidth / 2 - fromEdge),
             y: Math.max(150, Math.min(viewportHeight - 170, baseY + drift + float)),
             bank: flight * (1 - arrival) * .85,
             size: edgeSize * (index === 1 ? 1 : .92)
@@ -217,7 +250,7 @@ export async function start(canvas, context, pause) {
         const cruising = flight > .5 && !inOrbit;
         const side = index === 1 ? -1 : 1;
         const above = inOrbit ? y < end.y : y < heroTop + height * .42;
-        const pad = mobile ? 46 : 57;
+        const pad = labelPads[index - 1] || (mobile ? 48 : 64);
         let dx = side * Math.max(pad + 12, size * (mobile ? .4 : .25));
         let dy = (above ? -1 : 1) * Math.max(38, Math.min(89, size * .32));
         if (cruising) {
@@ -272,22 +305,23 @@ export async function start(canvas, context, pause) {
             "ZYX"
         );
         const start = heroOrbit(index, angle);
-        const cruise = flyBy(index);
-        // Turn the long solar wings along the margins as the craft get closer.
-        model.rotation.z += cruise.bank * (index === 1 ? -.78 : .78);
+        let x = start.x, y = start.y, size = start.size;
         const a = angle + (paused ? 0 : scrollOffset * .00043);
-        const finishX = end.x + end.size * .67 * Math.cos(a);
-        const finishY = end.y + end.size * (.32 * Math.sin(a) - .18 * Math.cos(a));
-        // Follow the last divider before turning into the final orbit.
-        const mobile = width <= 760;
-        // Stay in the gutter until the last divider is under the spacecraft.
-        const across = mobile ? ease((arrival - .5) * 2) : ease((arrival - .2) / .4);
-        const descent = mobile ? ease(arrival * 2) : ease((arrival - .6) / .4);
-        const approach = mobile ? cruise.y : mix(cruise.y, borders.at(-1), ease(arrival * 5));
-        const x = mix(mix(start.x, cruise.x, flight), finishX, across);
-        const y = mix(start.y, mix(approach, finishY, descent), flight);
-        const size = mix(mix(start.size, cruise.size, flight), end.size * (index === 1 ? .42 : .28),
-            Math.min(across, descent));
+        if (flight > 0) {
+            const cruise = flyBy(index);
+            // Turn the long solar wings along the margins as the craft get closer.
+            model.rotation.z += cruise.bank * (index === 1 ? -.78 : .78);
+            const finishX = end.x + end.size * .67 * Math.cos(a);
+            const finishY = end.y + end.size * (.32 * Math.sin(a) - .18 * Math.cos(a));
+            const mobile = width <= 760;
+            const across = mobile ? ease((arrival - .5) * 2) : ease((arrival - .2) / .4);
+            const descent = mobile ? ease(arrival * 2) : ease((arrival - .6) / .4);
+            const approach = mobile ? cruise.y : mix(cruise.y, borders.at(-1), ease(arrival * 5));
+            x = mix(mix(start.x, cruise.x, flight), finishX, across);
+            y = mix(start.y, mix(approach, finishY, descent), flight);
+            size = mix(mix(start.size, cruise.size, flight), end.size * (index === 1 ? .42 : .28),
+                Math.min(across, descent));
+        }
         model.scale.setScalar(size);
         // The far half of the final orbit passes behind the planet.
         model.position.set(x, viewportHeight - y, arrival === 1 && Math.sin(a) < 0 ? -1200 : 1200);
@@ -316,11 +350,15 @@ export async function start(canvas, context, pause) {
         planet.material.uniforms.sunrise.value = opening ? 0 : sunrise;
         sun.visible = !opening && end.y - end.size < viewportHeight && end.y + end.size > 0;
         if (sun.visible) {
+            if (!sunMesh) {
+                sunMesh = buildSun();
+                sun.add(sunMesh);
+            }
             const distance = end.size * mix(.35, .513, sunrise);
             sun.scale.setScalar(end.size * .111);
             sun.position.set(end.x - .42 * distance, viewportHeight - end.y + .908 * distance, -2000);
-            sun.rotation.y = elapsed * .048;
-            sun.material.uniforms.time.value = elapsed;
+            sunMesh.rotation.y = elapsed * .048;
+            sunMesh.material.uniforms.time.value = elapsed;
         }
         planet.visible = opening || end.y - end.size / 2 < viewportHeight;
         planet.material.uniforms.horizon.value = opening
@@ -363,7 +401,7 @@ export async function start(canvas, context, pause) {
         const zoom = 1 + .43 * progress;
         const radius = positions[0] * zoom / 2;
         planet.scale.setScalar(radius);
-        planet.position.set(heroLeft + width / 2, viewportHeight - heroTop - mounts[0].offsetTop + rise - radius, 0);
+        planet.position.set(heroLeft + width / 2, viewportHeight - heroTop - globeOffsetTop + rise - radius, 0);
         mounts[0].style.setProperty("--rise", -rise + "px");
         mounts[0].style.setProperty("--zoom", zoom);
         profile.style.setProperty("--lift", lift + "px");
@@ -380,7 +418,10 @@ export async function start(canvas, context, pause) {
         const widthBefore = viewportWidth, heightBefore = viewportHeight;
         viewportWidth = canvas.clientWidth;
         viewportHeight = canvas.clientHeight;
-        const ratio = Math.min(devicePixelRatio, 1.75, Math.sqrt(pixels / (viewportWidth * viewportHeight)));
+        const area = Math.max(1, viewportWidth * viewportHeight);
+        const ratio = software
+            ? Math.min(1, Math.sqrt(pixels / area))
+            : Math.min(devicePixelRatio, 1.5, Math.max(1, Math.sqrt(pixels / area)));
         if (viewportWidth !== widthBefore || viewportHeight !== heightBefore || renderer.getPixelRatio() !== ratio) {
             renderer.setDrawingBufferSize(viewportWidth, viewportHeight, ratio);
         }
@@ -388,9 +429,12 @@ export async function start(canvas, context, pause) {
         camera.left = camera.bottom = 0;
         camera.top = viewportHeight;
         camera.updateProjectionMatrix();
+        docScrollHeight = Math.max(1, document.documentElement.scrollHeight - viewportHeight);
+        globeOffsetTop = mounts[0].offsetTop;
         mounts.forEach((mount, i) => positions[i] = mount.offsetWidth);
-        const cap = Math.min(height, viewportHeight - profile.offsetTop) - mounts[0].offsetTop;
+        const cap = Math.min(height, viewportHeight - profile.offsetTop) - globeOffsetTop;
         framing = Math.asin(clamp(1 - cap / positions[0]));
+        measureLabelPads();
         const top = hero.getBoundingClientRect().top;
         const lift = parseFloat(profile.style.getPropertyValue("--lift")) || 0;
         controlBounds = controls.map((el, i) => {
@@ -454,9 +498,11 @@ export async function start(canvas, context, pause) {
         canvas.hidden = reduce.matches;
     }
     canvas.hidden = false;
+    profile.classList.add("discover");
     resize();
     const observer = new ResizeObserver(resize);
     [canvas, hero, ...mounts, ...controls, ...sections].forEach(el => observer.observe(el));
+    document.querySelector("header select")?.addEventListener("change", () => requestAnimationFrame(measureLabelPads));
     new IntersectionObserver(([entry]) => {
         visible = entry.isIntersecting;
         update();
@@ -471,6 +517,10 @@ export async function start(canvas, context, pause) {
         links, scene, camera, models, sun, draw,
         onOpenChange(open) {
             inspecting = open;
+            if (open && profile.classList.contains("discover")) {
+                profile.classList.remove("discover");
+                measureLabelPads();
+            }
             update();
             if (!open) resize();
         }
@@ -517,7 +567,7 @@ export async function start(canvas, context, pause) {
         contextLost = true;
         inspector.close(true);
         update();
-        profile.classList.remove("departed", "in-flight");
+        profile.classList.remove("departed", "in-flight", "discover");
         observer.disconnect();
         resetLabels();
         canvas.hidden = pause.hidden = true;
@@ -529,6 +579,8 @@ export async function start(canvas, context, pause) {
         update();
         if (!reduce.matches) resize();
     });
-    update();
     canvas.classList.add("ready");
+    measureLabelPads();
+    draw();
+    update();
 }

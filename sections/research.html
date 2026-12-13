@@ -4,7 +4,12 @@
     <h2 data-it="Dove finisce una siepe?" data-de="Wo endet eine Hecke?">Where does a hedgerow end?</h2>
     <p data-it="Sulle carte, spesso una siepe è solo una linea. Vista dall’alto, la sua larghezza varia da un albero all’altro. Uso la segmentazione semantica per classificare ogni pixel come siepe o sfondo, partendo da annotazioni approssimative." data-de="Auf Karten ist eine Hecke oft nur eine Linie. Aus der Luft sieht man, wie sich ihre Breite von Baum zu Baum verändert. Mit semantischer Segmentierung ordne ich jedes Pixel einer Hecke oder dem Hintergrund zu. Als Ausgangspunkt dienen grobe Kartendaten.">On a map, a hedgerow is often a single line. From above, its width changes from tree to tree. I use semantic segmentation to classify each pixel as hedgerow or background, starting with those rough map labels.</p>
     <p data-it="Con DINOv3 abbiamo affinato le annotazioni prima dell’addestramento. Con lo stesso modello DINO-FusionGate, la IoU media è passata da 0,46 a 0,83 su un campione indipendente annotato a mano." data-de="Mit DINOv3 haben wir die Trainingsdaten verfeinert. Beim gleichen DINO-FusionGate-Modell stieg die mittlere IoU auf einem unabhängigen, manuell annotierten Datensatz von 0,46 auf 0,83.">We used DINOv3 to refine the labels before training. With the same DINO-FusionGate model, mean intersection over union rose from 0.46 to 0.83 on an independent, hand-labeled sample.</p>
-    <a class="text-link" href="https://doi.org/10.1109/JSTARS.2026.3754258"><span data-it="Leggi l’articolo" data-de="Zum Fachartikel">Read the paper</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+    <div class="link-row">
+      <a class="text-link" href="https://doi.org/10.1109/JSTARS.2026.3754258"><span data-it="Leggi l’articolo" data-de="Zum Fachartikel">Read the paper</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      <a class="text-link" href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge"><span>SegEdge</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      <a class="text-link" href="https://github.com/facebookresearch/dinov3"><span>DINOv3</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      <a class="text-link" href="https://www.uni-goettingen.de/en/36647.html"><span>Remote Sensing Lab</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+    </div>
   </div>
   <figure class="annotation" aria-labelledby="caption">
     <div class="figure-tools">
@@ -19,9 +24,9 @@
       </button>
     </div>
     <div class="compare">
-      <img src="assets/fields-rgb.webp" width="3000" height="2000" alt="">
-      <img class="infrared" src="assets/fields-cir.webp" loading="lazy" width="3000" height="2000" alt="" hidden>
-      <img class="mask" src="assets/hedgerows.svg" width="3000" height="2000" alt="">
+      <img src="assets/fields-rgb.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="">
+      <img class="infrared" src="assets/fields-cir.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="" hidden>
+      <img class="mask" src="assets/hedgerows.svg" loading="lazy" decoding="async" width="3000" height="2000" alt="">
       <div class="divider"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></div>
       <input type="range" min="0" max="100" value="50" aria-label="Reveal original image" aria-describedby="caption">
     </div>

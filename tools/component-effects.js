@@ -408,19 +408,20 @@ function guidance(root, id) {
     const reticleInner = ring(root, beamEnd, nadirDir, radius * .17, .0018, 0xffffff);
     const targetDot = mesh(root, new SphereGeometry(.0065, 14, 10), lit(0xffffff, .95), beamEnd);
 
-    // Two star-tracker sightlines reaching toward tiny reference stars.
+    // Dual-head star-tracker sightlines grouped cleanly on the skyward side (away from Earth).
     const starDirs = [
-        id ? v(-.6, .7, .38).normalize() : v(.55, .75, .36).normalize(),
-        id ? v(.45, .65, -.6).normalize() : v(.35, .62, -.7).normalize()
+        id ? v(-.62, .68, .38).normalize() : v(.55, .75, .36).normalize(),
+        id ? v(-.38, .84, .18).normalize() : v(.34, .82, .12).normalize()
     ];
-    const stars = starDirs.map(dir => {
-        const tip = center.clone().addScaledVector(dir, radius * 1.75);
-        const lineMat = new LineBasicMaterial({ color: 0x9ec8ff, transparent: true, opacity: .45 });
+    const stars = starDirs.map((dir, i) => {
+        const tip = center.clone().addScaledVector(dir, radius * (i === 0 ? 1.72 : 1.48));
+        const lineMat = new LineBasicMaterial({ color: 0x9ec8ff, transparent: true, opacity: .5 });
         const line = new Line(new BufferGeometry().setFromPoints([center, tip]), lineMat);
-        const star = mesh(root, new SphereGeometry(.006, 12, 8), lit(0xeef6ff, .95), tip);
-        const glow = mesh(root, new SphereGeometry(.014, 12, 8), lit(0x88bfff, .26), tip);
+        const star = mesh(root, new SphereGeometry(i === 0 ? .007 : .005, 12, 8), lit(0xeef6ff, .95), tip);
+        const glow = mesh(root, new SphereGeometry(i === 0 ? .017 : .011, 12, 8), lit(0x88bfff, .28), tip);
+        const sightRing = i === 0 ? ring(root, tip, dir, .022, .0018, 0x9ec8ff) : null;
         root.add(line);
-        return { star, glow };
+        return { star, glow, lineMat, sightRing };
     });
 
     const lockColor = new Color(0x3de085);
@@ -431,6 +432,7 @@ function guidance(root, id) {
         const spins = demo.spins || [time * 1.4, time * 1.4, time * 1.4];
         const torques = demo.torques || [0, 0, 0];
         const activeAxis = demo.activeAxis ?? 0;
+        const focus = demo.busFocus || "axis";
         const locked = demo.locked;
         curColor.copy(locked ? lockColor : slewColor);
 
@@ -439,27 +441,38 @@ function guidance(root, id) {
         wheels.forEach(({ rotor, rim, arc, arc2, guideRing }, i) => {
             const axisIdx = order[i];
             const torqueLevel = Math.min(1, Math.abs(torques[axisIdx] || 0) / 30);
-            const selected = axisIdx === activeAxis;
+            const selected = focus === "axis" && axisIdx === activeAxis;
+            const dim = focus !== "axis";
             const dir = i === 1 ? -1 : 1;
             rotor.rotation.z = dir * (spins[axisIdx] * 1.35 + time * .7);
-            rim.material.emissiveIntensity = (selected ? .32 : .16) + .55 * torqueLevel;
-            arc.material.opacity = arc2.material.opacity = (selected ? .75 : .42) + .25 * torqueLevel;
-            guideRing.material.opacity = (selected ? .68 : .28) + .25 * torqueLevel;
+            rim.material.emissiveIntensity = (selected ? .36 : dim ? .10 : .16) + .55 * torqueLevel;
+            arc.material.opacity = arc2.material.opacity = (selected ? .82 : dim ? .22 : .42) + .25 * torqueLevel;
+            guideRing.material.opacity = (selected ? .72 : dim ? .16 : .28) + .25 * torqueLevel;
         });
 
+        const nadirFocus = focus === "nadir";
         beamMat.color.copy(curColor);
+        beamMat.opacity = nadirFocus ? 1 : .86;
         coneMat.color.copy(curColor);
-        coneMat.opacity = locked ? .11 : .2;
+        coneMat.opacity = nadirFocus ? .26 : (locked ? .11 : .2);
         reticleOuter.material.color.copy(curColor);
-        const pulse = locked ? 1 + .05 * Math.sin(time * 3.5) : 1 + .14 * Math.sin(time * 12);
+        const pulse = nadirFocus
+            ? 1.08 + .1 * Math.sin(time * 7)
+            : (locked ? 1 + .05 * Math.sin(time * 3.5) : 1 + .14 * Math.sin(time * 12));
         reticleOuter.scale.setScalar(pulse);
         reticleInner.scale.setScalar(1 + .08 * Math.sin(time * 5));
         targetDot.material.color.copy(locked ? lockColor : new Color(0xffffff));
 
-        stars.forEach(({ star, glow }, i) => {
-            const twinkle = .82 + .22 * Math.sin(time * (3.1 + i * 1.3) + i * 2);
+        const starFocus = focus === "star";
+        stars.forEach(({ star, glow, lineMat, sightRing }, i) => {
+            const twinkle = (starFocus ? 1.25 : .88) + .2 * Math.sin(time * (3.1 + i * 1.3) + i * 2);
             star.scale.setScalar(twinkle);
-            glow.scale.setScalar(twinkle * 1.15);
+            glow.scale.setScalar(twinkle * (starFocus ? 1.45 : 1.12));
+            lineMat.opacity = starFocus ? .95 : .42;
+            if (sightRing) {
+                sightRing.material.opacity = starFocus ? .95 : .45;
+                sightRing.scale.setScalar(starFocus ? 1.15 + .12 * Math.sin(time * 6) : 1);
+            }
         });
     };
 }

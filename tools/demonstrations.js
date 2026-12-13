@@ -41,6 +41,34 @@ const AXIS_NAMES = [
     ["Yaw", "Imbardata", "Gieren"]
 ];
 
+const BUS_NOTES = {
+    axis0: [
+        "Roll — Tilts the spacecraft sideways across its flight track to image off-nadir targets or correct lateral drift.",
+        "Rollio — Inclina il satellite lateralmente rispetto alla rotta per osservare bersagli fuori nadir o correggere derive.",
+        "Rollen — Kippt den Satelliten seitlich zur Flugrichtung, um schräge Ziele zu erfassen oder Drift auszugleichen."
+    ],
+    axis1: [
+        "Pitch — Tilts the nose forward or backward along the orbit to keep the cameras aligned with the ground track.",
+        "Beccheggio — Inclina il satellite avanti o indietro lungo l’orbita per mantenere le camere allineate al suolo.",
+        "Nicken — Neigt den Satelliten vor oder zurück entlang der Bahn, um die Kameras über dem Boden auszurichten."
+    ],
+    axis2: [
+        "Yaw — Twists around the Earth-pointing axis to compensate for Earth’s rotation beneath the satellite.",
+        "Imbardata — Ruota attorno all’asse verticale per compensare la rotazione terrestre sotto il satellite.",
+        "Gieren — Dreht um die erdgerichtete Achse, um die Erdrotation unter dem Satelliten auszugleichen."
+    ],
+    star: [
+        "Star tracker — An optical camera that photographs star patterns and matches them to an onboard catalog to measure 3D orientation to within arcseconds.",
+        "Sensore stellare — Una camera ottica fotografa i campi stellari e li confronta con un catalogo di bordo per misurare l’assetto 3D con precisione al secondo d’arco.",
+        "Sternsensor — Eine optische Kamera vergleicht Sternmuster mit einem Bordkatalog und bestimmt die 3D-Ausrichtung auf Bogensekunden genau."
+    ],
+    nadir: [
+        "Nadir lock — Keeps the imaging telescope aimed straight down at Earth’s surface so consecutive passes line up pixel-for-pixel.",
+        "Puntamento nadir — Mantiene il telescopio puntato verticalmente verso la Terra affinché i passaggi successivi si allineino pixel per pixel.",
+        "Nadir-Sperre — Hält das Teleskop senkrecht auf die Erde ausgerichtet, damit aufeinanderfolgende Überflüge pixelgenau deckungsgleich bleiben."
+    ]
+};
+
 const CELL_COUNT = 20;
 
 export function demonstration(panel, local, draw) {
@@ -69,7 +97,7 @@ export function demonstration(panel, local, draw) {
 
     let id, key, time, total, fraction, rate;
     // Independent 3-axis PD attitude controller state: [roll, pitch, yaw].
-    let activeAxis = 0, nudgeSign = 1;
+    let activeAxis = 0, busFocus = "axis", nudgeSign = 1;
     const angles = [0, 0, 0];
     const targets = [0, 0, 0];
     const vels = [0, 0, 0];
@@ -94,11 +122,13 @@ export function demonstration(panel, local, draw) {
     function updateAxisTabs() {
         if (!axisWrap) return;
         axisButtons.forEach((btn, i) => {
-            btn.setAttribute("aria-pressed", String(i === activeAxis));
+            btn.setAttribute("aria-pressed", String(busFocus === "axis" && i === activeAxis));
             const t = Math.round(targets[i]);
             btn.textContent = local(AXIS_NAMES[i]) + " " + (t > 0 ? "+" : "") + t + "°";
         });
         find("label").textContent = local(lessons.bus.label) + " · " + local(AXIS_NAMES[activeAxis]);
+        const noteKey = busFocus === "axis" ? "axis" + activeAxis : busFocus;
+        find(".sim-note").textContent = local(BUS_NOTES[noteKey] || lessons.bus.note);
     }
 
     function values() {
@@ -230,6 +260,7 @@ export function demonstration(panel, local, draw) {
             key = part;
             if (part === "bus") {
                 activeAxis = 0;
+                busFocus = "axis";
                 input.min = -25;
                 input.max = 25;
                 input.step = 1;
@@ -254,20 +285,32 @@ export function demonstration(panel, local, draw) {
 
     function setAxis(i) {
         if (key !== "bus" || i < 0 || i > 2) return;
+        busFocus = "axis";
         activeAxis = i;
         input.value = String(Math.round(targets[i]));
+        display();
+        draw();
+    }
+    function setBusFocus(mode, axisIndex) {
+        if (key !== "bus") return;
+        if (mode === "axis") return setAxis(axisIndex ?? activeAxis);
+        busFocus = mode;
         display();
         draw();
     }
     axisButtons.forEach((btn, i) => {
         btn.onclick = () => setAxis(i);
     });
-    input.oninput = () => { display(); draw(); };
+    input.oninput = () => {
+        if (key === "bus") busFocus = "axis";
+        display();
+        draw();
+    };
     action.onclick = () => { reset(); draw(); };
 
     const deg = Math.PI / 180;
     return {
-        show, tick: display, setAxis,
+        show, tick: display, setAxis, setBusFocus,
         get intensity() { return fraction; },
         get seconds() { return time; },
         get charge() { return total / 340; },
@@ -275,6 +318,7 @@ export function demonstration(panel, local, draw) {
         get pitch() { return key === "bus" ? angles[1] * deg : 0; },
         get yaw() { return key === "bus" ? angles[2] * deg : 0; },
         get activeAxis() { return activeAxis; },
+        get busFocus() { return busFocus; },
         get torques() { return torques; },
         get spins() { return spins; },
         get locked() {

@@ -85,13 +85,23 @@ function sectionName(section) {
     return match ? match.textContent.trim() : "";
 }
 function trackSection() {
-    const current = links[targets.findLastIndex(section => section.getBoundingClientRect().top <= 150)];
+    const scrollY = window.scrollY;
+    const atBottom = cachedMaxScroll > 1 && scrollY >= cachedMaxScroll - 24;
+    let current;
+    if (atBottom && links.length) {
+        current = links.at(-1);
+    } else {
+        let idx = -1;
+        for (let i = 1; i < sectionTops.length; i++) {
+            if (scrollY + 150 >= sectionTops[i]) idx = i - 1;
+        }
+        current = idx >= 0 ? links[idx] : undefined;
+    }
     if (current !== currentLink) {
         currentLink?.removeAttribute("aria-current");
         current?.setAttribute("aria-current", "location");
         currentLink = current;
     }
-    updateRuler();
 }
 
 const rulerTrack = ruler?.querySelector(".ruler-track");
@@ -144,17 +154,20 @@ const BASE_TITLE_PX = 24;
 const SMALL_SCALE = .48;
 const VERTICAL_SCALE = .58;
 
+// Measure glyph widths via offscreen Canvas2D (zero forced DOM layout reflows).
+let measureCtx = null;
 function measureAdvances(text) {
-    const probe = document.createElement("span");
-    probe.className = "rail-char rail-probe";
-    document.body.append(probe);
-    const widths = [...text].map(ch => {
-        probe.textContent = ch === " " ? "\u00a0" : ch;
-        const w = probe.getBoundingClientRect().width;
-        return ch === " " ? Math.max(7, w) : Math.max(6, w + .8);
-    });
-    probe.remove();
-    return widths;
+    if (!measureCtx) {
+        measureCtx = document.createElement("canvas").getContext("2d");
+    }
+    if (measureCtx) {
+        measureCtx.font = `700 ${BASE_TITLE_PX}px Archivo, sans-serif`;
+        return [...text].map(ch => {
+            const w = measureCtx.measureText(ch === " " ? "\u00a0" : ch).width;
+            return ch === " " ? Math.max(7, w) : Math.max(6, w + 1.4);
+        });
+    }
+    return [...text].map(ch => ch === " " ? 8 : 15);
 }
 
 // Measure each character's exact viewport center & scale inside the landing <h1>
@@ -214,20 +227,29 @@ function rebuildTitleRail() {
     layoutRuler();
 }
 
+let cachedMaxScroll = 1, cachedDocH = 900, cachedTrackH = 600, cachedHeader = 62;
 function maxScroll() {
-    return Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    return cachedMaxScroll;
 }
 
 function layoutRuler() {
-    const total = maxScroll();
-    const header = parseFloat(getComputedStyle(root).getPropertyValue("--header")) || 62;
+    cachedDocH = Math.max(window.innerHeight, document.documentElement.scrollHeight);
+    cachedMaxScroll = Math.max(1, cachedDocH - window.innerHeight);
+    cachedHeader = parseFloat(getComputedStyle(root).getPropertyValue("--header")) || 62;
+    cachedTrackH = rulerTrack?.clientHeight || 600;
+    const total = cachedMaxScroll;
     sectionTops = allSections.map(section =>
-        section.id === "profile" ? 0 : Math.max(0, section.offsetTop - header)
+        section.id === "profile" ? 0 : Math.min(total, Math.max(0, section.offsetTop - cachedHeader))
     );
     sectionMarks.forEach(({ mark }, i) => {
         const pct = Math.max(0, Math.min(100, (sectionTops[i] / total) * 100));
         mark.style.top = pct.toFixed(2) + "%";
     });
+    if (rulerBracket) {
+        const bh = Math.max(24, (window.innerHeight / cachedDocH) * cachedTrackH);
+        rulerBracket.dataset.bh = bh.toFixed(1);
+        rulerBracket.style.height = bh.toFixed(1) + "px";
+    }
 }
 
 // Sample a continuous 3-segment rounded-corner C-path parameterized by arc length s:
@@ -299,7 +321,7 @@ function updateTitleRail(scrollY) {
         if (heroTitle) heroTitle.style.visibility = "";
         return;
     }
-    const header = parseFloat(getComputedStyle(root).getPropertyValue("--header")) || 62;
+    const header = cachedHeader;
     const vw = window.innerWidth, vh = window.innerHeight;
     const rightX = vw - 52;
     const railX = vw - 42;
@@ -488,12 +510,13 @@ function updateTitleRail(scrollY) {
 }
 
 function updateRuler() {
+    trackSection();
     if (!ruler || !rulerCursor || !rulerTrack) return;
-    const total = maxScroll();
+    const total = cachedMaxScroll;
     const scrollY = window.scrollY;
     const ratio = Math.max(0, Math.min(1, scrollY / total));
     const pct = Math.round(ratio * 100);
-    const trackH = rulerTrack.clientHeight || 600;
+    const trackH = cachedTrackH;
     const cursorPx = ratio * trackH;
 
     // Move glowing needle + roll mechanical odometer digit columns.
@@ -508,12 +531,10 @@ function updateRuler() {
     const offset = -ratio * stripSpan;
     if (rulerScale) rulerScale.style.transform = `translate3d(0, ${offset.toFixed(2)}px, 0)`;
 
-    // Viewport indicator bracket (proportional to viewport height / document height).
+    // Viewport indicator bracket (translate only — height cached in layoutRuler).
     if (rulerBracket) {
-        const docH = Math.max(window.innerHeight, document.documentElement.scrollHeight);
-        const bh = Math.max(24, (window.innerHeight / docH) * trackH);
+        const bh = parseFloat(rulerBracket.dataset.bh) || 40;
         const by = ratio * (trackH - bh);
-        rulerBracket.style.height = bh.toFixed(1) + "px";
         rulerBracket.style.transform = `translate3d(0, ${by.toFixed(1)}px, 0)`;
     }
 
@@ -532,7 +553,16 @@ function updateRuler() {
             : "";
     }
 
-    const active = allSections[Math.max(0, allSections.findLastIndex(section => section.getBoundingClientRect().top <= 160))];
+    // Determine active section from cached sectionTops (zero getBoundingClientRect calls).
+    let activeIdx = 0;
+    if (total > 1 && scrollY >= total - 24) {
+        activeIdx = allSections.length - 1;
+    } else {
+        for (let i = 1; i < sectionTops.length; i++) {
+            if (scrollY + 160 >= sectionTops[i]) activeIdx = i;
+        }
+    }
+    const active = allSections[activeIdx];
     const name = sectionName(active);
     ruler.setAttribute("aria-valuenow", String(pct));
     ruler.setAttribute("aria-valuetext", pct + "%" + (name ? " · " + name : ""));
@@ -600,17 +630,14 @@ if (ruler && rulerTrack) {
         layoutRuler();
         scheduleRuler();
     }, { passive: true });
+    layoutRuler();
     document.fonts?.ready.then(() => {
         rebuildTitleRail();
         updateRuler();
     });
-    rebuildTitleRail();
 }
-document.addEventListener("scroll", () => {
-    trackSection();
-    scheduleRuler();
-}, { passive: true });
-trackSection();
+document.addEventListener("scroll", scheduleRuler, { passive: true });
+updateRuler();
 
 const annotation = document.querySelector(".annotation");
 const enlarge = annotation.querySelector(".expand");
@@ -661,10 +688,12 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213b");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;
     }
 }
-window.addEventListener("load", loadScene);
+// Start loading the WebGL scene immediately (script is deferred, DOM is parsed)
+// rather than blocking on off-screen images at window.load.
+loadScene();

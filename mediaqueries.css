@@ -102,6 +102,7 @@
   * { transition: none; }
   .timeline li:hover .timeline-mark { transform: none; }
   #title-rail { display: none; }
+  #profile.discover .mission a, #profile.discover .mission::after, #profile.discover .playback span::before { animation: none; }
 }
 @media print {
   header, #pause, #scroll-ruler, #title-rail, .scene, .mission, .social, .actions, footer { display: none; }
@@ -123,8 +124,11 @@
   .globe { top: 84%; }
 }
 @media (min-aspect-ratio: 19/10) and (min-width: 1100px) {
-  .landsat { width: min(21%, 42svh); }
-  .sentinel { width: min(16%, 31svh); }
+  .landsat { width: min(21%, 42svh, 460px); }
+  .sentinel { width: min(16%, 31svh, 340px); }
+}
+@media (min-width: 2200px) {
+  :root { --max: 1460px; }
 }
 @media (max-width: 760px) {
   #experience { grid-template-columns: 1fr; gap: 42px; }
@@ -143,6 +147,7 @@
   .mission { --dx: -55px; --dy: 30px; --leader: 63; --angle: 151deg; }
   .mission.sentinel { --dy: 32px; --leader: 77; --angle: 25deg; }
   .mission a { font-size: 9px; gap: 3px; padding: 4px; }
+  #orbit-view.ready:not([hidden]) ~ main #profile.discover:not(.in-flight) .mission-cue { font-size: 8px; padding: 1px 4px; margin-left: 2px; }
 }
 @media (max-width: 960px) {
   .pins button, .dismiss, .part-nav, #gesture { font-size: 10px; }

@@ -126,3 +126,40 @@ for name in ('goettingen','gwdg','turin'):
         data.resolution_u = 8
         obj.rotation_euler = (radians(10),radians(-14),radians(-2))
     render(name)
+
+# Two-layer metallic emblem for Machine Learning Journal Club Torino:
+# brushed gold square plaque with embossed dark-bronze ML / JC monogram.
+gold = metal('Brushed gold', (.94, .64, .18))
+gold.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .92
+gold.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .25
+bronze = metal('Dark bronze', (.11, .09, .08))
+bronze.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value = .88
+bronze.node_tree.nodes['Principled BSDF'].inputs['Roughness'].default_value = .28
+
+bpy.ops.import_curve.svg(filepath=str(folder / 'mljc-plaque.svg'))
+plaque = [o for o in scene.objects if o.type == 'CURVE']
+bpy.ops.import_curve.svg(filepath=str(folder / 'mljc-letters.svg'))
+letters = [o for o in scene.objects if o.type == 'CURVE' and o not in plaque]
+corners = [o.matrix_world @ Vector(v) for o in plaque for v in o.bound_box]
+low, high = [Vector([f(v[i] for v in corners) for i in range(3)]) for f in (min, max)]
+center = (low + high) * .5
+scale = 1.88 / max(high - low)
+for group, mat, extrude, bevel, z_shift in (
+    (plaque, gold, .07, .022, 0.0),
+    (letters, bronze, .045, .010, .062),
+):
+    for obj in group:
+        data = obj.data
+        data.materials.clear()
+        data.materials.append(mat)
+        for spline in data.splines:
+            for pt in spline.bezier_points:
+                pt.co = (pt.co - center) * scale + Vector((0, 0, z_shift))
+                pt.handle_left = (pt.handle_left - center) * scale + Vector((0, 0, z_shift))
+                pt.handle_right = (pt.handle_right - center) * scale + Vector((0, 0, z_shift))
+        data.extrude = extrude
+        data.bevel_depth = bevel
+        data.bevel_resolution = 4
+        data.resolution_u = 8
+        obj.rotation_euler = (radians(10), radians(-14), radians(-2))
+render('mljc')
