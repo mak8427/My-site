@@ -57,7 +57,7 @@
   .intro { top: 43%; }
   .landsat { top: 16%; width: 31%; left: 76%; }
   .sentinel { width: 22%; top: 67%; left: 16%; }
-  h1 { font-size: 9vw; }
+  h1 { font-size: 7.4vw; }
   .block { padding-block: 58px; }
   .paper { grid-template-columns: 1fr 24px; gap: 16px; padding-block: 26px; }
   .paper .meta { grid-column: span 2; }
@@ -74,7 +74,7 @@
   #profile { height: clamp(690px, calc(100svh - var(--header)), 890px); }
   .intro { top: 43%; }
   .eyebrow { font-size: clamp(9px, 2.35vw, 11px); gap: 8px; letter-spacing: .06em; }
-  h1 { margin-block: 17px; font-size: 13vw; line-height: .9; max-width: 98%; }
+  h1 { margin-block: 17px; font-size: 10.2vw; line-height: .98; max-width: 92%; }
   .intro p { max-width: 88%; font-size: clamp(16px,4.7vw,23px); }
   .actions { margin-top: 25px; gap: 8px; }
   .actions .button { font-size: clamp(9px,2.5vw,11px); min-height: 45px; gap: 7px; padding-inline: 4vw; }
@@ -111,14 +111,17 @@
   .block { padding-block: 24px; }
   .paper, .project-grid a { break-inside: avoid; }
 }
+@media (max-width: 540px) {
+  #orbit-view.ready:not([hidden]) ~ main #profile.discover .playback span { display: none; }
+}
 @media (max-width: 480px) {
   .block { overflow-wrap: anywhere; hyphens: auto; }
-  :lang(de) .block h2 { font-size: clamp(26px,8.35vw,38px); }
+  :lang(de) .block h2 { font-size: clamp(22px, 7.2vw, 34px); }
   .project-grid a { min-width: 0; }
 }
 @media (min-width: 460px) and (max-width: 600px) and (max-height: 800px) {
   .landsat { width: 155px; top: 11%; }
-  h1 { font-size: 15vw; }
+  h1 { font-size: 9.8vw; }
   .intro { top: 42%; }
   .sentinel { top: 75%; width: 20%; }
   .globe { top: 84%; }

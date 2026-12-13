@@ -150,9 +150,9 @@ let titleEntries = [];
 let sectionTops = [];
 let heroGlyphs = [];
 let hoveredRail = -1;
-const BASE_TITLE_PX = 24;
-const SMALL_SCALE = .48;
-const VERTICAL_SCALE = .58;
+const BASE_TITLE_PX = 20;
+const SMALL_SCALE = .54;
+const VERTICAL_SCALE = .62;
 
 // Measure glyph widths via offscreen Canvas2D (zero forced DOM layout reflows).
 let measureCtx = null;
@@ -323,7 +323,7 @@ function updateTitleRail(scrollY) {
     }
     const header = cachedHeader;
     const vw = window.innerWidth, vh = window.innerHeight;
-    const rightX = vw - 52;
+    const rightX = vw - 56;
     const railX = vw - 42;
     const R = 64;
     const topBase = header + 18;
@@ -705,7 +705,7 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213c");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213d");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;

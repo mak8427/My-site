@@ -248,12 +248,13 @@ body.exploring #profile { border-bottom-color: transparent; }
 .eyebrow::before { content: ""; height: 7px; width: 7px; background: currentColor; flex: none; }
 h1, h2, h3, h4 { font-family: Syne, InstrumentSans, sans-serif; font-weight: 700; text-wrap: balance; }
 h1 {
-  font-size: min(5.9vw, 12svh, 128px);
+  font-size: min(5.4vw, 11.5svh, 122px);
   font-weight: 800;
-  line-height: .96;
+  line-height: 1.02;
   text-transform: uppercase;
   letter-spacing: -.035em;
   word-spacing: .04em;
+  padding-inline: 3%;
   margin-block: 24px 22px;
 }
 .intro p {
@@ -268,8 +269,8 @@ h1 {
 .actions { gap: 12px; margin-top: 37px; }
 .block { padding-block: clamp(75px, 7.5vw, 125px); }
 .block + .block, footer { border-top: 1px solid var(--line); }
-h2 { font-size: clamp(34px, 3.4vw, 56px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 28px; }
-h3 { font-size: clamp(20px,1.7vw,28px); line-height: 1.3; letter-spacing: -.025em; }
+h2 { font-size: clamp(32px, 3.2vw, 54px); line-height: 1.14; letter-spacing: -.03em; margin: 0 0 28px; }
+h3 { font-size: clamp(19px,1.65vw,27px); line-height: 1.32; letter-spacing: -.02em; }
 p { color: var(--body); }
 .block p { max-width: 62ch; }
 .block > div > p, #contact p { font-size: clamp(16px,1.16vw,19px); margin-top: 18px; }
@@ -693,8 +694,8 @@ body.exploring { overflow: hidden; }
   scrollbar-width: thin;
 }
 .viewer-info .eyebrow { font-size: 10px; }
-#craft-name { margin: 12px 0 22px; font-size: clamp(40px, 4.7vw, 88px); }
-#part-name { font-size: clamp(20px, 1.7vw, 32px); margin-bottom: 10px; }
+#craft-name { margin: 12px 0 22px; font-size: clamp(30px, 3.4vw, 64px); line-height: 1.08; }
+#part-name { font-size: clamp(19px, 1.6vw, 28px); line-height: 1.22; margin-bottom: 10px; }
 #part-name:empty { display: none; }
 #part-info { font-size: clamp(15px, 1.15vw, 21px); max-width: 42ch; }
 .part-nav { border-top: 1px solid var(--line); margin-top: 22px; color: var(--accent); }
@@ -954,7 +955,7 @@ body.exploring { overflow: hidden; }
 .scan-help { font-size: 13px; margin-top: 6px; color: var(--accent); }
 .band-value { margin: 12px 0 3px; white-space: pre-line; font: 500 14px/1.5 var(--mono); }
 .band-note { color: var(--body); font-size: 12px; }
-.viewer-info:has(.spectrum:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
+.viewer-info:has(.spectrum:not([hidden])) #craft-name { font-size: clamp(26px,2.5vw,46px); margin: 8px 0 14px; }
 .viewer-info:has(.spectrum:not([hidden])) #part-info { font-size: 15px; }
 
 .flight-board:not([hidden]) {
@@ -1430,7 +1431,7 @@ body.exploring { overflow: hidden; }
 .experiment .sim-action, .sim-level { text-align: right; color: var(--accent); text-transform: uppercase; font-variant-numeric: tabular-nums; }
 .experiment .sim-action { min-height: 36px; }
 .sim-note { font: 400 13px/1.45 InstrumentSans, sans-serif; text-transform: none; margin-top: 6px; }
-.viewer-info:has(.experiment:not([hidden]), .flight-board:not([hidden])) #craft-name { font-size: clamp(32px,3vw,54px); margin: 8px 0 14px; }
+.viewer-info:has(.experiment:not([hidden]), .flight-board:not([hidden])) #craft-name { font-size: clamp(26px,2.5vw,46px); margin: 8px 0 14px; }
 .viewer-info:has(.experiment:not([hidden])) #part-info { font-size: 15px; }
 
 /* ArtCraft-inspired moving vernier ruler & curved section-title conveyor. */
@@ -1490,7 +1491,7 @@ body:has(.annotation.expanded) #scroll-ruler {
   position: absolute;
   top: 0;
   left: 0;
-  font: 700 24px/1 Syne, sans-serif;
+  font: 700 20px/1.1 Syne, sans-serif;
   letter-spacing: .04em;
   white-space: pre;
   text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg);
