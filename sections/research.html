@@ -1,4 +1,4 @@
-<section id="research" class="wrap block split">
+<section id="hedgerows" class="wrap block split">
   <div>
     <h2 data-it="Dove finisce una siepe?" data-de="Wo endet eine Hecke?">Where does a hedgerow end?</h2>
     <p data-it="Sulle carte, spesso una siepe è solo una linea. Vista dall’alto, la sua larghezza varia da un albero all’altro. Uso la segmentazione semantica per classificare ogni pixel come siepe o sfondo, partendo da annotazioni approssimative." data-de="Auf Karten ist eine Hecke oft nur eine Linie. Aus der Luft sieht man, wie sich ihre Breite von Baum zu Baum verändert. Mit semantischer Segmentierung ordne ich jedes Pixel einer Hecke oder dem Hintergrund zu. Als Ausgangspunkt dienen grobe Kartendaten.">On a map, a hedgerow is often a single line. From above, its width changes from tree to tree. I use semantic segmentation to classify each pixel as hedgerow or background, starting with those rough map labels.</p>
@@ -18,14 +18,14 @@
       </button>
     </div>
     <div class="compare">
-      <img src="assets/fields-rgb.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="">
-      <img class="infrared" src="assets/fields-cir.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="" hidden>
+      <img src="assets/fields-rgb-1200.webp" srcset="assets/fields-rgb-600.webp 600w, assets/fields-rgb-1200.webp 1200w, assets/fields-rgb-1800.webp 1800w, assets/fields-rgb.webp 3000w" sizes="(max-width: 960px) 89vw, (max-width: 1600px) 42vw, 710px" loading="lazy" decoding="async" width="3000" height="2000" alt="Aerial photograph of fields separated by hedgerows and tree lines." data-alt-it="Foto aerea di campi separati da siepi e filari." data-alt-de="Luftbild von Feldern mit Hecken und Baumreihen.">
+      <img class="infrared" src="assets/fields-cir-1200.webp" srcset="assets/fields-cir-600.webp 600w, assets/fields-cir-1200.webp 1200w, assets/fields-cir-1800.webp 1800w, assets/fields-cir.webp 3000w" sizes="(max-width: 960px) 89vw, (max-width: 1600px) 42vw, 710px" loading="lazy" decoding="async" width="3000" height="2000" alt="The same fields in false-colour infrared, with vegetation in red." data-alt-it="Gli stessi campi in falso colore infrarosso, con la vegetazione in rosso." data-alt-de="Dieselben Felder im Infrarot-Falschfarbenbild mit roter Vegetation." hidden>
       <img class="mask" src="assets/hedgerows.svg" loading="lazy" decoding="async" width="3000" height="2000" alt="">
       <div class="divider"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></div>
       <input type="range" min="0" max="100" value="50" aria-label="Reveal original image" aria-describedby="caption">
     </div>
     <figcaption id="caption">
-      <span class="legend" data-it="Siepi e filari di alberi predetti dal modello. Trascina per vedere la foto originale." data-de="Vom Modell vorhergesagte Hecken und Baumreihen. Regler für das Originalbild verschieben.">Model-predicted hedgerows and tree lines. Drag to reveal the original photo.</span>
+      <span class="legend" data-it="Maschera illustrativa di siepi e filari. Trascina per confrontarla con la foto originale." data-de="Beispielmaske für Hecken und Baumreihen. Zum Vergleich mit dem Original den Regler verschieben.">Illustrative mask of hedgerows and tree lines. Drag to compare with the original photo.</span>
       <a href="assets/hedgerow-mask.png" download="hedgerows.png" data-it="Scarica maschera PNG" data-de="PNG-Maske herunterladen">Download mask (PNG)</a>
       <a href="https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/">Geobasis NRW</a>
     </figcaption>

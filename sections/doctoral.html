@@ -1,0 +1,54 @@
+<section id="research" class="wrap block split">
+  <div>
+    <h2 data-it="Cosa sfugge a un drone che guarda in basso?" data-de="Was übersieht eine Drohne beim Blick nach unten?">What does a drone miss when it looks straight down?</h2>
+    <p data-it="Le foglie più alte della barbabietola da zucchero possono nascondere quelle sottostanti. Anche le foglie verticali sono difficili da vedere dall’alto. Cambiando angolo di ripresa si vedono parti diverse della stessa pianta." data-de="Die oberen Blätter einer Zuckerrübe verdecken oft die unteren. Auch aufrechte Blätter sind von oben kaum zu sehen. Ein anderer Blickwinkel zeigt andere Teile derselben Pflanze.">A sugar beet’s upper leaves can hide the ones below. Upright leaves are hard to see from above, too. Tilt the camera and a different part of the same plant comes into view.</p>
+    <p data-it="Nel mio dottorato verifico se combinando immagini multispettrali da diverse angolazioni i modelli di deep learning riescano a riconoscere la cercosporiosi in modo più affidabile." data-de="In meiner Promotion teste ich, ob Deep-Learning-Modelle Cercospora-Blattflecken zuverlässiger erkennen, wenn sie multispektrale Bilder aus mehreren Blickwinkeln kombinieren.">My PhD investigates whether combining multispectral drone images from several angles helps deep learning models detect Cercospora leaf spot more reliably.</p>
+    <p class="project-note" data-it="Progetto finanziato dalla DFG e diretto dal dott. René H. J. Heim presso l’Università di Göttingen, in collaborazione con l’Istituto di ricerca sulla barbabietola da zucchero." data-de="DFG-Projekt unter der Leitung von Dr. René H. J. Heim an der Universität Göttingen in Zusammenarbeit mit dem Institut für Zuckerrübenforschung.">Dr. René H. J. Heim leads this DFG-funded project at the University of Göttingen in collaboration with the Institute of Sugar Beet Research.</p>
+    <div class="research-links">
+      <a class="text-link" href="https://www.uni-goettingen.de/en/709577.html"><span data-it="Progetto di dottorato" data-de="Zum Promotionsprojekt">Doctoral project</span><svg aria-hidden="true"><use href="#out"/></svg></a>
+      <a class="text-link" href="#hedgerows"><span data-it="Mappatura delle siepi" data-de="Heckenkartierung">Hedgerow mapping</span><svg aria-hidden="true"><use href="#down"/></svg></a>
+    </div>
+  </div>
+  <figure class="view-angle">
+    <svg viewBox="0 0 540 338" aria-hidden="true">
+      <defs>
+        <pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle fill="currentColor" opacity=".22" cx="1" cy="1" r=".85" stroke="none"/></pattern>
+        <linearGradient id="cone" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"/><stop offset="1" stop-color="currentColor" stop-opacity=".025"/></linearGradient>
+        <g id="leaf" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25">
+          <path d="M0 0Q-3-16 0-27C-16-22-21-37-18-43C-30-55-18-66-19-71C-23-86-8-91 0-99C8-91 25-88 20-70C30-58 18-51 20-43Q22-25 1-27Z" fill="#204839"/>
+          <path d="M0-23Q4-62 0-91M0-74L-12-81M1-60L14-72M1-49L-12-61M1-38L14-50"/>
+        </g>
+        <g id="beet">
+          <path d="M-15 0q1 14 15 34q12-25 14-34q-14-19-29 0" fill="#baa57e" stroke="none"/>
+          <use href="#leaf" transform="rotate(-69) scale(.8)"/><use href="#leaf" transform="rotate(71) scale(.86)"/>
+          <use href="#leaf" transform="rotate(-10) scale(1.05)"/><use href="#leaf" transform="rotate(31) scale(.94)"/>
+          <use href="#leaf" transform="rotate(-43) scale(.98)"/><use href="#leaf" transform="rotate(58) scale(.66)"/>
+          <use href="#leaf" transform="rotate(6) scale(.61)"/>
+        </g>
+      </defs>
+      <rect width="540" height="338" fill="url(#dots)" stroke="none"/>
+      <path d="M46 303H494M270 34V285M88 156A211 211 0 0 1 452 156" stroke="currentColor" stroke-dasharray="3 6" opacity=".5"/>
+      <g transform="translate(270 261)" stroke="currentColor">
+        <g id="sightline" transform="rotate(35)">
+          <path d="M0-211L-68 0H68Z" fill="url(#cone)" stroke-width="1"/>
+          <path d="M0-211V0" stroke-dasharray="4 5"/>
+          <g id="aircraft" transform="translate(0 -211) rotate(-35)" stroke="var(--ink)" stroke-width="2">
+            <path d="M-43-13L-12-9H12L43-13M-43-21V-10M43-21V-10M-12-5L-19 2H-25M12-5L19 2H25"/>
+            <path d="M-60-21H-26M26-21H60" stroke="currentColor"/>
+            <rect x="-16" y="-16" width="32" height="13" rx="4" fill="var(--surface)"/>
+            <circle r="5" fill="currentColor" stroke="var(--surface)"/>
+          </g>
+        </g>
+      </g>
+      <use href="#beet" transform="translate(98 303) scale(.83)" opacity=".55"/>
+      <use href="#beet" transform="translate(442 303) scale(-.91 .91)" opacity=".55"/>
+      <use href="#beet" transform="translate(270 303) scale(1.17)"/>
+    </svg>
+    <figcaption>
+      <label for="view-angle" data-it="Angolo rispetto alla verticale" data-de="Winkel zur Senkrechten">Angle from vertical</label>
+      <output for="view-angle">35°</output>
+      <input id="view-angle" type="range" min="0" max="55" value="35">
+      <span data-it="Schema illustrativo del campo visivo" data-de="Schematische Darstellung des Sichtfelds">Illustration of the camera’s field of view</span>
+    </figcaption>
+  </figure>
+</section>

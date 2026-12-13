@@ -24,27 +24,33 @@ function preference(key, value) {
 
 nav.append(document.querySelector(".contact-link").cloneNode(true));
 const translated = document.querySelectorAll("[data-it]");
-translated.forEach(element => element.dataset.en = element.textContent);
+translated.forEach(element => element.dataset.en ??= element.textContent);
 function setLanguage(code) {
     if (!Object.hasOwn(languages, code)) code = "en";
     root.lang = selector.value = code;
     translated.forEach(element => element.textContent = element.dataset[code]);
+    document.querySelectorAll("[data-alt-it]").forEach(img => {
+        img.dataset.altEn ??= img.alt;
+        img.alt = img.getAttribute("data-alt-" + code);
+    });
     [theme, pause, slider, ruler].forEach((control, index) => {
         control?.setAttribute("aria-label", languages[code][index]);
     });
 }
 
 const url = new URL(location.href);
-setLanguage(url.searchParams.get("lang") || preference("language") || "en");
+setLanguage(url.searchParams.get("lang") || root.lang);
 selector.addEventListener("change", () => {
     setLanguage(selector.value);
     rebuildTitleRail();
     updateRuler();
-    preference("language", selector.value);
-    if (url.searchParams.has("lang")) {
+    if (location.protocol !== "file:") {
         const updated = new URL(location.href);
-        updated.searchParams.set("lang", selector.value);
+        updated.searchParams.delete("lang");
+        updated.pathname = selector.value === "en" ? "/" : "/" + selector.value + "/";
         history.replaceState(null, "", updated);
+        document.querySelector('link[rel="canonical"]').href =
+            document.querySelector('link[hreflang="' + selector.value + '"]').href;
     }
 });
 
@@ -697,10 +703,14 @@ for (const button of bands) {
 
 function resizeAnnotation(expanded) {
     annotation.classList.toggle("expanded", expanded);
+    annotation.querySelectorAll("[srcset]").forEach(img => {
+        img.dataset.sizes ??= img.sizes;
+        img.sizes = expanded ? "100vw" : img.dataset.sizes;
+    });
     enlarge.setAttribute("aria-expanded", String(expanded));
     if (expanded) annotation.setAttribute("role", "dialog");
     else annotation.removeAttribute("role");
-    document.querySelectorAll("header, footer, main > :not(#research), #research > :not(figure)").forEach(el => {
+    document.querySelectorAll("header, footer, main > :not(#hedgerows), #hedgerows > :not(figure)").forEach(el => {
         el.inert = expanded;
     });
     enlarge.focus({ preventScroll: true });
@@ -728,18 +738,63 @@ slider.addEventListener("input", () => {
     comparison.style.setProperty("--cut", slider.value + "%");
 });
 
+const angle = document.querySelector("#view-angle");
+function pointCamera() {
+    document.querySelector("#sightline").setAttribute("transform", "rotate(" + angle.value + ")");
+    document.querySelector("#aircraft").setAttribute("transform", "translate(0 -211) rotate(-" + angle.value + ")");
+    document.querySelector(".view-angle output").value = angle.value + "°";
+    angle.setAttribute("aria-valuetext", angle.value + "°");
+}
+pointCamera();
+angle.addEventListener("input", pointCamera);
+
+// The HTML posters remain usable during loading and on devices without WebGL.
+const canvas = document.querySelector("#orbit-view");
+const missions = [...document.querySelectorAll(".mission a")];
+let scenePromise;
 async function loadScene() {
     if (location.protocol === "file:" || motionPreference.matches) return;
-    const canvas = document.querySelector("#orbit-view");
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213g");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213h");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;
     }
 }
-// Start loading the WebGL scene immediately (script is deferred, DOM is parsed)
-// rather than blocking on off-screen images at window.load.
-loadScene();
+function ensureScene() {
+    return scenePromise ??= loadScene();
+}
+const profile = document.querySelector("#profile");
+profile.classList.add("posters");
+let requestedMission = 0;
+document.querySelector("header").addEventListener("click", () => requestedMission++);
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape") requestedMission++;
+});
+async function explore(event, index) {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || motionPreference.matches ||
+        canvas.classList.contains("ready")) return;
+    event.preventDefault();
+    const ticket = ++requestedMission;
+    profile.setAttribute("aria-busy", "true");
+    await ensureScene();
+    profile.removeAttribute("aria-busy");
+    if (ticket !== requestedMission || motionPreference.matches) return;
+    if (canvas.classList.contains("ready")) missions[index].click();
+    else location.assign(missions[index].href);
+}
+missions.forEach((link, index) => {
+    link.addEventListener("click", event => explore(event, index));
+    document.querySelectorAll(".model:not(.globe)")[index].addEventListener("click", event => explore(event, index));
+});
+function animateDesktop() {
+    if (!motionPreference.matches && !navigator.connection?.saveData &&
+        (matchMedia("(min-width: 961px) and (hover: hover)").matches || location.protocol === "file:")) {
+        if (window.requestIdleCallback) requestIdleCallback(ensureScene, { timeout: 1200 });
+        else setTimeout(ensureScene, 100);
+    }
+}
+animateDesktop();
+motionPreference.addEventListener("change", animateDesktop);

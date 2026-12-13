@@ -1,394 +1,453 @@
 <!-- Generated with python3 tools/build-page.py from sections/ -->
-<!doctype html>
+<!DOCTYPE html>
+
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Davide Mattioli · Earth Observation &amp; Deep Learning</title>
-  <meta name="description" content="Davide Mattioli, PhD student at the University of Göttingen. I use deep learning and satellite and drone imagery to map vegetation across agricultural landscapes.">
-  <meta name="theme-color" content="#101117">
-  <meta property="og:title" content="Davide Mattioli · Earth Observation &amp; Deep Learning">
-  <meta property="og:description" content="PhD research, publications and open-source remote sensing projects at the University of Göttingen.">
-  <meta property="og:image" content="https://www.davidemattioli.net/assets/orbit/share.jpg">
-  <link rel="icon" href="assets/marks/orbit.webp">
-  <link rel="preload" href="assets/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/fonts/victor-mono.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="modulepreload" href="assets/orbit/satellite.js?v=20261213g">
-  <link rel="stylesheet" href="style.css?v=20261213g">
-  <link rel="stylesheet" href="mediaqueries.css?v=20261213e">
-  <script src="script.js?v=20261213g" defer></script>
-</head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1" name="viewport"/>
+<title>Davide Mattioli · Earth Observation &amp; Deep Learning</title>
+<meta content="Davide Mattioli, PhD researcher at the University of Göttingen. Deep learning for crop disease detection and hedgerow mapping from aerial imagery." name="description"/>
+<meta content="#101117" name="theme-color"/>
+<meta content="Davide Mattioli · Earth Observation &amp; Deep Learning" property="og:title"/>
+<meta content="Davide Mattioli, PhD researcher at the University of Göttingen. Deep learning for crop disease detection and hedgerow mapping from aerial imagery." property="og:description"/>
+<meta content="https://www.davidemattioli.net/assets/orbit/share.jpg" property="og:image"/>
+<link href="/assets/marks/orbit.webp" rel="icon"/>
+<link as="font" crossorigin="" href="/assets/fonts/jetbrains-mono.woff2" rel="preload" type="font/woff2"/>
+<link href="/style.css?v=20261213h" rel="stylesheet"/>
+<link href="/mediaqueries.css?v=20261213h" rel="stylesheet"/>
+<noscript><link href="/static.css" rel="stylesheet"/></noscript>
+<script defer="" src="/script.js?v=20261213h"></script>
+<link href="https://www.davidemattioli.net/" rel="canonical"/><meta content="https://www.davidemattioli.net/" property="og:url"/><link href="https://www.davidemattioli.net/" hreflang="en" rel="alternate"/><link href="https://www.davidemattioli.net/it/" hreflang="it" rel="alternate"/><link href="https://www.davidemattioli.net/de/" hreflang="de" rel="alternate"/><link href="https://www.davidemattioli.net/" hreflang="x-default" rel="alternate"/><script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Person", "@id": "https://www.davidemattioli.net/#davide", "name": "Davide Mattioli", "url": "https://www.davidemattioli.net/", "jobTitle": "PhD Researcher", "affiliation": {"@type": "CollegeOrUniversity", "name": "University of Göttingen"}, "sameAs": ["https://www.uni-goettingen.de/en/711026.html", "https://orcid.org/0009-0001-4491-4520", "https://github.com/mak8427", "https://www.linkedin.com/in/davide-mattioli-605ab41b3/"]}, {"@type": "ScholarlyArticle", "name": "Coarse-to-Refined Label Conversion for Segmenting Linear Woody Features With Foundation Models", "url": "https://doi.org/10.1109/JSTARS.2026.3754258", "datePublished": "2026", "author": [{"@id": "https://www.davidemattioli.net/#davide"}, {"@type": "Person", "name": "N. Okole"}, {"@type": "Person", "name": "T. Lüddecke"}, {"@type": "Person", "name": "C. Pape"}, {"@type": "Person", "name": "A. Ecker"}, {"@type": "Person", "name": "J. Muro"}, {"@type": "Person", "name": "R. H. J. Heim"}]}, {"@type": "Chapter", "name": "The Role of Artificial Intelligence (AI) and Geographic Information Systems (GIS) in Powering Digital Twins for Digital Plant Pathology", "url": "https://doi.org/10.1007/978-3-032-20311-3_12", "datePublished": "2026", "author": [{"@type": "Person", "name": "R. Heim"}, {"@type": "Person", "name": "P. K. Garg"}, {"@type": "Person", "name": "P. Kumar"}, {"@id": "https://www.davidemattioli.net/#davide"}, {"@type": "Person", "name": "M. Kappas"}]}]}</script></head>
 <body>
-  <canvas id="orbit-view" aria-hidden="true" hidden></canvas>
-  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
-    <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
-    <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
-    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="2.5"/><path d="m3 6 9 7 9-7"/></symbol>
-    <symbol id="github" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 0.6a11.7 11.7 0 0 0-3.7 22.8c.59.1.8-.26.8-.56v-2.17c-3.26.7-3.94-1.37-3.94-1.37-.53-1.36-1.3-1.72-1.3-1.72-1.06-.73.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.33-1.3-5.33-5.8 0-1.28.46-2.33 1.2-3.15-.12-.3-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.85 0c2.23-1.52 3.21-1.2 3.21-1.2.65 1.61.25 2.8.13 3.1.75.82 1.2 1.87 1.2 3.15 0 4.5-2.74 5.5-5.35 5.79.42.36.8 1.07.8 2.17v3.2c0 .31.2.68.8.56A11.7 11.7 0 0 0 12 .6Z"/></symbol>
-    <symbol id="linkedin" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M20.5 2h-17A1.5 1.5 0 0 0 2 3.5v17A1.5 1.5 0 0 0 3.5 22h17a1.5 1.5 0 0 0 1.5-1.5v-17A1.5 1.5 0 0 0 20.5 2ZM8 19H5V9.5h3ZM6.5 8a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 1 1 0 3.5ZM19 19h-3v-5c0-2.75-3-2.45-3 0v5h-3V9.5h2.9v1.3c1.3-2.4 6.1-2.57 6.1 2.3Z"/></symbol>
-  </svg>
-  <a class="skip" href="#main-content" data-it="Vai al contenuto" data-de="Zum Inhalt">Skip to content</a>
-  <header>
-    <div class="wrap bar">
-      <a class="brand" href="#profile"><img src="assets/marks/orbit.webp" width="41" height="41" alt="">D. Mattioli</a>
-      <nav id="navigation" aria-label="Navigation">
-        <a href="#research" data-it="Ricerca" data-de="Forschung">Research</a>
-        <a href="#publications" data-it="Pubblicazioni" data-de="Publikationen">Publications</a>
-        <a href="#projects" data-it="Progetti" data-de="Projekte">Projects</a>
-        <a href="#about" data-it="Chi sono" data-de="Über mich">About</a>
-        <a href="#experience" data-it="Percorso" data-de="Werdegang">Timeline</a>
-      </nav>
-      <div class="controls">
-        <label class="language">
-          <select aria-label="Language / Lingua / Sprache">
-            <option value="en" lang="en">EN</option>
-            <option value="it" lang="it">IT</option>
-            <option value="de" lang="de">DE</option>
-          </select>
-          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg>
-        </label>
-        <button id="theme" type="button" aria-label="Light theme" aria-pressed="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></g><path class="moon" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>
-        </button>
-        <a class="button contact-link" href="#contact"><span data-it="Contatti" data-de="Kontakt">Contact</span><svg aria-hidden="true"><use href="#out"/></svg></a>
-        <button class="menu" aria-label="Menu" aria-expanded="false" aria-controls="navigation"><span></span><span></span></button>
-      </div>
-    </div>
-  </header>
-<section id="inspector" hidden aria-labelledby="craft-name">
-  <div class="viewer-controls">
-    <button class="dismiss"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg><span data-it="Torna in orbita" data-de="Zurück zur Umlaufbahn">Back to orbit</span></button>
-    <div>
-      <button id="effect-playback" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop" d="M9 5v14m6-14v14"/><path class="play" d="M7 4v16l12-8Z"/></svg>
-      </button>
-      <button data-zoom="out" aria-label="Zoom out">−</button>
-      <button data-zoom="in" aria-label="Zoom in">+</button>
-    </div>
-  </div>
-  <div class="viewer-stage" tabindex="0" role="group" aria-describedby="gesture">
-    <div class="pins"></div>
-    <div class="bus-pins" hidden></div>
-    <div class="scan" hidden>
-      <div class="scan-head">
-        <label for="wavelength" class="response">
-          <span class="wave-viz" aria-hidden="true"><svg viewBox="0 0 84 22" fill="none"><path class="wave-path"/></svg></span>
-          <strong class="nm-readout"></strong>
-          <span class="resp-viz" aria-hidden="true"><span class="resp-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
-          <span class="resp-readout"></span>
-        </label>
-        <div class="scan-tools">
-          <span class="spec-map" aria-hidden="true"><span class="spec-win"></span><span class="spec-dot"></span></span>
-          <button data-it="Scansione" data-de="Durchlauf">Auto scan</button>
-        </div>
-      </div>
-      <div class="prism" aria-hidden="true"></div>
-      <span class="edge-cue edge-left" aria-hidden="true" hidden>‹</span>
-      <span class="edge-cue edge-right" aria-hidden="true" hidden>›</span>
-      <input id="wavelength" type="range" min="0" max="1000" step="1">
-      <div class="ticks" aria-hidden="true"></div>
-    </div>
-    <span id="gesture" data-it="Trascina o usa le frecce per ruotare" data-de="Ziehen oder mit Pfeiltasten drehen">Drag or use arrow keys to rotate</span>
-  </div>
-  <div class="viewer-info">
-    <div id="craft-source" class="eyebrow"></div>
-    <h2 id="craft-name"></h2>
-    <div aria-live="polite">
-      <h3 id="part-name"></h3>
-    </div>
-    <div class="experiment" hidden>
-      <div class="sim-metric"><span class="sim-first"></span><strong class="sim-a"></strong></div>
-      <div class="sim-metric"><span class="sim-second"></span><strong class="sim-b"></strong></div>
-      <div class="sim-track"><div class="sim-fill"></div></div>
-      <span class="sim-time"></span>
-      <button class="sim-action" data-it="Riavvia" data-de="Neustart">Restart</button>
-      <div class="axis-tabs" hidden role="group" aria-label="Attitude axis / Asse di assetto / Lageachse">
-        <button type="button" data-axis="0" aria-pressed="true"></button>
-        <button type="button" data-axis="1" aria-pressed="false"></button>
-        <button type="button" data-axis="2" aria-pressed="false"></button>
-      </div>
-      <label for="sim-input"></label><span class="sim-level"></span>
-      <input id="sim-input" type="range">
-      <p class="sim-note"></p>
-    </div>
-    <div class="flight-board" hidden>
-      <div class="thrusters" role="group" aria-labelledby="thrust-guide">
-        <button data-thrust="w" aria-label="W ↑">W</button>
-        <button data-thrust="a" aria-label="A ←">A</button>
-        <button data-thrust="s" aria-label="S ↓">S</button>
-        <button data-thrust="d" aria-label="D →">D</button>
-      </div>
-      <div class="reserve">
-        <label for="propellant" data-it="Riserva simulata" data-de="Simulierter Vorrat">Simulated fuel</label>
-        <output for="propellant" aria-live="off">100%</output>
-        <meter id="propellant" min="0" max="100" value="100" low="20" optimum="100"></meter>
-        <button class="reset-flight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg><span data-it="Ripristina" data-de="Zurücksetzen">Reset</span></button>
-      </div>
-      <p id="thrust-guide" data-it="Tieni premuto WASD per muoverti. Rilascia per proseguire per inerzia." data-de="WASD zum Steuern gedrückt halten. Loslassen zum Weitergleiten.">Hold WASD to thrust. Release to coast.</p>
-    </div>
-    <div class="spectrum" hidden>
-      <div class="band-head">
-        <span class="band-badge"></span>
-        <span class="band-region"></span>
-      </div>
-      <div class="band-value"></div>
-      <div class="band-note"></div>
-      <p class="scan-help" data-it="Trascina sullo spettro e spingi ai bordi per esplorare tutte le bande. Trascina in verticale per inclinarlo." data-de="Über das Spektrum ziehen und an den Rändern weiterfahren, um alle Bänder zu zeigen. Vertikal ziehen zum Kippen.">Drag across the spectrum and push past either edge to reveal more wavelengths. Drag vertically to tilt.</p>
-    </div>
-    <div>
-      <p id="part-info"></p>
-      <p id="part-fact"></p>
-    </div>
-    <div class="part-nav">
-      <button class="overview" data-it="Tutti i componenti" data-de="Alle Bauteile">All components</button>
-      <button class="next"><span data-it="Avanti" data-de="Weiter">Next</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18m-7-7 7 7-7 7"/></svg></button>
-    </div>
-    <a class="text-link" id="mission-link"><span data-it="Dettagli della missione" data-de="Missionsdetails">Mission details</span><svg aria-hidden="true"><use href="#out"/></svg></a>
-  </div>
+<canvas aria-hidden="true" hidden="" id="orbit-view"></canvas>
+<svg aria-hidden="true" class="symbols" xmlns="http://www.w3.org/2000/svg">
+<symbol id="out" viewbox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"></path></symbol>
+<symbol id="down" viewbox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"></path></symbol>
+<symbol id="download" viewbox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M4 15v5h16v-5"></path></symbol>
+<symbol id="mail" viewbox="0 0 24 24"><rect height="15" rx="2.5" width="20" x="2" y="4.5"></rect><path d="m3 6 9 7 9-7"></path></symbol>
+<symbol id="github" viewbox="0 0 24 24"><path d="M12 0.6a11.7 11.7 0 0 0-3.7 22.8c.59.1.8-.26.8-.56v-2.17c-3.26.7-3.94-1.37-3.94-1.37-.53-1.36-1.3-1.72-1.3-1.72-1.06-.73.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.73 1.27 3.4.97.1-.76.4-1.27.74-1.56-2.6-.3-5.33-1.3-5.33-5.8 0-1.28.46-2.33 1.2-3.15-.12-.3-.52-1.49.12-3.1 0 0 .99-.32 3.22 1.2a11 11 0 0 1 5.85 0c2.23-1.52 3.21-1.2 3.21-1.2.65 1.61.25 2.8.13 3.1.75.82 1.2 1.87 1.2 3.15 0 4.5-2.74 5.5-5.35 5.79.42.36.8 1.07.8 2.17v3.2c0 .31.2.68.8.56A11.7 11.7 0 0 0 12 .6Z" fill="currentColor" stroke="none"></path></symbol>
+<symbol id="linkedin" viewbox="0 0 24 24"><path d="M20.5 2h-17A1.5 1.5 0 0 0 2 3.5v17A1.5 1.5 0 0 0 3.5 22h17a1.5 1.5 0 0 0 1.5-1.5v-17A1.5 1.5 0 0 0 20.5 2ZM8 19H5V9.5h3ZM6.5 8a1.75 1.75 0 1 1 0-3.5 1.75 1.75 0 1 1 0 3.5ZM19 19h-3v-5c0-2.75-3-2.45-3 0v5h-3V9.5h2.9v1.3c1.3-2.4 6.1-2.57 6.1 2.3Z" fill="currentColor" stroke="none"></path></symbol>
+</svg>
+<a class="skip" data-de="Zum Inhalt" data-it="Vai al contenuto" href="#main-content">Skip to content</a>
+<header>
+<div class="wrap bar">
+<a class="brand" href="#profile"><img alt="" height="41" src="/assets/marks/orbit.webp" width="41"/>D. Mattioli</a>
+<nav aria-label="Navigation" id="navigation">
+<a data-de="Forschung" data-it="Ricerca" href="#research">Research</a>
+<a data-de="Publikationen" data-it="Pubblicazioni" href="#publications">Publications</a>
+<a data-de="Projekte" data-it="Progetti" href="#projects">Projects</a>
+<a data-de="Über mich" data-it="Chi sono" href="#about">About</a>
+<a data-de="Werdegang" data-it="Percorso" href="#experience">Timeline</a>
+</nav>
+<div class="controls">
+<noscript><a href="/" lang="en">EN</a> <a href="/it/" lang="it">IT</a> <a href="/de/" lang="de">DE</a></noscript>
+<label class="language">
+<select aria-label="Language / Lingua / Sprache">
+<option lang="en" selected="" value="en">EN</option>
+<option lang="it" value="it">IT</option>
+<option lang="de" value="de">DE</option>
+</select>
+<svg aria-hidden="true" viewbox="0 0 24 24"><path d="m5 9 7 7 7-7"></path></svg>
+</label>
+<button aria-label="Light theme" aria-pressed="false" id="theme" type="button">
+<svg aria-hidden="true" viewbox="0 0 24 24"><g class="sun"><circle cx="12" cy="12" r="4"></circle><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"></path></g><path class="moon" d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"></path></svg>
+</button>
+<a class="button contact-link" href="#contact"><span data-de="Kontakt" data-it="Contatti">Contact</span><svg aria-hidden="true"><use href="#out"></use></svg></a>
+<button aria-controls="navigation" aria-expanded="false" aria-label="Menu" class="menu"><span></span><span></span></button>
+</div>
+</div>
+</header>
+<section aria-labelledby="craft-name" hidden="" id="inspector">
+<div class="viewer-controls">
+<button class="dismiss"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M21 12H3m7-7-7 7 7 7"></path></svg><span data-de="Zurück zur Umlaufbahn" data-it="Torna in orbita">Back to orbit</span></button>
+<div>
+<button hidden="" id="effect-playback">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path class="stop" d="M9 5v14m6-14v14"></path><path class="play" d="M7 4v16l12-8Z"></path></svg>
+</button>
+<button aria-label="Zoom out" data-zoom="out">−</button>
+<button aria-label="Zoom in" data-zoom="in">+</button>
+</div>
+</div>
+<div aria-describedby="gesture" class="viewer-stage" role="group" tabindex="0">
+<div class="pins"></div>
+<div class="bus-pins" hidden=""></div>
+<div class="scan" hidden="">
+<div class="scan-head">
+<label class="response" for="wavelength">
+<span aria-hidden="true" class="wave-viz"><svg fill="none" viewbox="0 0 84 22"><path class="wave-path"></path></svg></span>
+<strong class="nm-readout"></strong>
+<span aria-hidden="true" class="resp-viz"><span class="resp-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+<span class="resp-readout"></span>
+</label>
+<div class="scan-tools">
+<span aria-hidden="true" class="spec-map"><span class="spec-win"></span><span class="spec-dot"></span></span>
+<button data-de="Durchlauf" data-it="Scansione">Auto scan</button>
+</div>
+</div>
+<div aria-hidden="true" class="prism"></div>
+<span aria-hidden="true" class="edge-cue edge-left" hidden="">‹</span>
+<span aria-hidden="true" class="edge-cue edge-right" hidden="">›</span>
+<input id="wavelength" max="1000" min="0" step="1" type="range"/>
+<div aria-hidden="true" class="ticks"></div>
+</div>
+<span data-de="Ziehen oder mit Pfeiltasten drehen" data-it="Trascina o usa le frecce per ruotare" id="gesture">Drag or use arrow keys to rotate</span>
+</div>
+<div class="viewer-info">
+<div class="eyebrow" id="craft-source"></div>
+<h2 id="craft-name"></h2>
+<div aria-live="polite">
+<h3 id="part-name"></h3>
+</div>
+<div class="experiment" hidden="">
+<div class="sim-metric"><span class="sim-first"></span><strong class="sim-a"></strong></div>
+<div class="sim-metric"><span class="sim-second"></span><strong class="sim-b"></strong></div>
+<div class="sim-track"><div class="sim-fill"></div></div>
+<span class="sim-time"></span>
+<button class="sim-action" data-de="Neustart" data-it="Riavvia">Restart</button>
+<div aria-label="Attitude axis / Asse di assetto / Lageachse" class="axis-tabs" hidden="" role="group">
+<button aria-pressed="true" data-axis="0" type="button"></button>
+<button aria-pressed="false" data-axis="1" type="button"></button>
+<button aria-pressed="false" data-axis="2" type="button"></button>
+</div>
+<label for="sim-input"></label><span class="sim-level"></span>
+<input id="sim-input" type="range"/>
+<p class="sim-note"></p>
+</div>
+<div class="flight-board" hidden="">
+<div aria-labelledby="thrust-guide" class="thrusters" role="group">
+<button aria-label="W ↑" data-thrust="w">W</button>
+<button aria-label="A ←" data-thrust="a">A</button>
+<button aria-label="S ↓" data-thrust="s">S</button>
+<button aria-label="D →" data-thrust="d">D</button>
+</div>
+<div class="reserve">
+<label data-de="Simulierter Vorrat" data-it="Riserva simulata" for="propellant">Simulated fuel</label>
+<output aria-live="off" for="propellant">100%</output>
+<meter id="propellant" low="20" max="100" min="0" optimum="100" value="100"></meter>
+<button class="reset-flight"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"></path></svg><span data-de="Zurücksetzen" data-it="Ripristina">Reset</span></button>
+</div>
+<p data-de="WASD zum Steuern gedrückt halten. Loslassen zum Weitergleiten." data-it="Tieni premuto WASD per muoverti. Rilascia per proseguire per inerzia." id="thrust-guide">Hold WASD to thrust. Release to coast.</p>
+</div>
+<div class="spectrum" hidden="">
+<div class="band-head">
+<span class="band-badge"></span>
+<span class="band-region"></span>
+</div>
+<div class="band-value"></div>
+<div class="band-note"></div>
+<p class="scan-help" data-de="Über das Spektrum ziehen und an den Rändern weiterfahren, um alle Bänder zu zeigen. Vertikal ziehen zum Kippen." data-it="Trascina sullo spettro e spingi ai bordi per esplorare tutte le bande. Trascina in verticale per inclinarlo.">Drag across the spectrum and push past either edge to reveal more wavelengths. Drag vertically to tilt.</p>
+</div>
+<div>
+<p id="part-info"></p>
+<p id="part-fact"></p>
+</div>
+<div class="part-nav">
+<button class="overview" data-de="Alle Bauteile" data-it="Tutti i componenti">All components</button>
+<button class="next"><span data-de="Weiter" data-it="Avanti">Next</span><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"></path></svg></button>
+</div>
+<a class="text-link" id="mission-link"><span data-de="Missionsdetails" data-it="Dettagli della missione">Mission details</span><svg aria-hidden="true"><use href="#out"></use></svg></a>
+</div>
 </section>
-
-  <main id="main-content">
+<main id="main-content">
 <section id="profile">
-  <div class="scene" aria-hidden="true">
-    <svg class="tracks" viewBox="0 0 1600 900" preserveAspectRatio="none">
-      <g transform="matrix(1 -.09 0 1 800 400)">
-        <ellipse id="landsat-orbit" rx="668" ry="283"/>
-        <ellipse rx="706" ry="298" stroke-dasharray="3 7"/>
-        <circle id="orbit-point" transform="translate(0 -283)" r="5"/>
-      </g>
-      <g transform="matrix(1 .08 0 1 800 400)">
-        <ellipse id="sentinel-orbit" rx="698" ry="301"/>
-        <circle id="crossing-point" transform="translate(0 301)" r="4"/>
-      </g>
-    </svg>
-    <div class="model globe"><img src="assets/orbit/globe.webp" alt=""></div>
-    <div class="model landsat"><img src="assets/orbit/landsat.webp" alt=""></div>
-    <div class="model sentinel"><img src="assets/orbit/sentinel-2.webp" alt=""></div>
-  </div>
-  <div class="mission landsat"><a href="https://science.nasa.gov/mission/landsat-8/"><span>Landsat 8</span><span class="mission-cue" data-it="Clicca · 3D" data-de="Klick · 3D">Click me · 3D</span><svg class="mission-ext" aria-hidden="true"><use href="#out"/></svg></a></div>
-  <div class="mission sentinel"><a href="https://sentiwiki.copernicus.eu/web/s2-mission"><span>Sentinel-2</span><span class="mission-cue" data-it="Clicca · 3D" data-de="Klick · 3D">Click me · 3D</span><svg class="mission-ext" aria-hidden="true"><use href="#out"/></svg></a></div>
-  <div class="intro">
-    <div class="eyebrow" data-it="Dottorando · Università di Göttingen" data-de="Doktorand · Universität Göttingen">PhD Student · University of Göttingen</div>
-    <h1>Davide Mattioli</h1>
-    <p><span data-it="Lavoro all’intersezione tra" data-de="Ich arbeite an der Schnittstelle von">I work at the intersection of</span> <em data-it="osservazione della Terra" data-de="Erdbeobachtung">Earth observation</em> <span data-it="e" data-de="und">and</span> <em data-it="deep learning." data-de="Deep Learning.">deep learning.</em></p>
-    <div class="actions">
-      <a class="button primary" href="#research"><span data-it="La mia ricerca" data-de="Zur Forschung">Explore research</span><svg aria-hidden="true"><use href="#down"/></svg></a>
-      <a class="button" href="assets/CV.pdf" download="Davide-Mattioli-CV.pdf"><svg aria-hidden="true"><use href="#download"/></svg><span data-it="Scarica CV" data-de="CV herunterladen">Download CV</span></a>
-    </div>
-  </div>
-  <div class="scene-footer">
-    <div class="social">
-      <a href="https://github.com/mak8427" aria-label="GitHub"><svg aria-hidden="true"><use href="#github"/></svg></a>
-      <a href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/" aria-label="LinkedIn"><svg aria-hidden="true"><use href="#linkedin"/></svg></a>
-      <a href="mailto:davide.mattioli.2001@gmail.com" aria-label="Email"><svg aria-hidden="true"><use href="#mail"/></svg></a>
-    </div>
-    <div class="playback">
-      <span data-it="Esplora i satelliti" data-de="Satelliten erkunden">Click a satellite to explore</span>
-      <button id="pause" aria-label="Pause animation" aria-pressed="false" hidden>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="stop" d="M9 5v14m6-14v14"/><path class="play" d="M7 4v16l12-8Z"/></svg>
-      </button>
-    </div>
-  </div>
+<div aria-hidden="true" class="scene">
+<svg class="tracks" preserveaspectratio="none" viewbox="0 0 1600 900">
+<g transform="matrix(1 -.09 0 1 800 400)">
+<ellipse id="landsat-orbit" rx="668" ry="283"></ellipse>
+<ellipse rx="706" ry="298" stroke-dasharray="3 7"></ellipse>
+<circle id="orbit-point" r="5" transform="translate(0 -283)"></circle>
+</g>
+<g transform="matrix(1 .08 0 1 800 400)">
+<ellipse id="sentinel-orbit" rx="698" ry="301"></ellipse>
+<circle id="crossing-point" r="4" transform="translate(0 301)"></circle>
+</g>
+</svg>
+<div class="model globe"><img alt="" src="/assets/orbit/globe.webp"/></div>
+<div class="model landsat"><img alt="" src="/assets/orbit/landsat.webp"/></div>
+<div class="model sentinel"><img alt="" src="/assets/orbit/sentinel-2.webp"/></div>
+</div>
+<div class="mission landsat"><a href="https://science.nasa.gov/mission/landsat-8/"><span>Landsat 8</span><span class="mission-cue" data-de="Ansehen ↗" data-it="Esplora ↗">Explore ↗</span><svg aria-hidden="true" class="mission-ext"><use href="#out"></use></svg></a></div>
+<div class="mission sentinel"><a href="https://sentiwiki.copernicus.eu/web/s2-mission"><span>Sentinel-2</span><span class="mission-cue" data-de="Ansehen ↗" data-it="Esplora ↗">Explore ↗</span><svg aria-hidden="true" class="mission-ext"><use href="#out"></use></svg></a></div>
+<div class="intro">
+<a class="eyebrow" data-de="Doktorand · Universität Göttingen" data-it="Dottorando · Università di Göttingen" href="https://www.uni-goettingen.de/en/711026.html">PhD Researcher · University of Göttingen</a>
+<h1>Davide Mattioli</h1>
+<p><span data-de="Mit Deep Learning kartiere ich Hecken und erkenne Pflanzenkrankheiten auf" data-it="Uso il deep learning per mappare le siepi e riconoscere le malattie delle colture nelle">I use deep learning to map hedgerows and detect crop disease from</span> <em data-de="Luftbildern." data-it="immagini aeree.">aerial imagery.</em></p>
+<div class="actions">
+<a class="button primary" href="#research"><span data-de="Zur Forschung" data-it="La mia ricerca">Explore research</span><svg aria-hidden="true"><use href="#down"></use></svg></a>
+<a class="button" download="Davide-Mattioli-CV.pdf" href="/assets/CV.pdf"><svg aria-hidden="true"><use href="#download"></use></svg><span data-de="CV herunterladen" data-it="Scarica CV">Download CV</span></a>
+</div>
+</div>
+<div class="scene-footer">
+<div class="social">
+<a aria-label="ORCID" href="https://orcid.org/0009-0001-4491-4520"><svg aria-hidden="true" viewbox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M8 10v7m0-10v.2M11 7h1.7a5 5 0 0 1 0 10H11Z"></path></svg></a>
+<a aria-label="GitHub" href="https://github.com/mak8427"><svg aria-hidden="true"><use href="#github"></use></svg></a>
+<a aria-label="LinkedIn" href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/"><svg aria-hidden="true"><use href="#linkedin"></use></svg></a>
+<!--email_off--><a aria-label="Email" href="mailto:davide.mattioli@uni-goettingen.de"><svg aria-hidden="true"><use href="#mail"></use></svg></a><!--/email_off-->
+</div>
+<div class="playback">
+<span data-de="Satelliten erkunden" data-it="Esplora i satelliti">Explore the satellites</span>
+<button aria-label="Pause animation" aria-pressed="false" hidden="" id="pause">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path class="stop" d="M9 5v14m6-14v14"></path><path class="play" d="M7 4v16l12-8Z"></path></svg>
+</button>
+</div>
+</div>
 </section>
-
-<section id="research" class="wrap block split">
-  <div>
-    <h2 data-it="Dove finisce una siepe?" data-de="Wo endet eine Hecke?">Where does a hedgerow end?</h2>
-    <p data-it="Sulle carte, spesso una siepe è solo una linea. Vista dall’alto, la sua larghezza varia da un albero all’altro. Uso la segmentazione semantica per classificare ogni pixel come siepe o sfondo, partendo da annotazioni approssimative." data-de="Auf Karten ist eine Hecke oft nur eine Linie. Aus der Luft sieht man, wie sich ihre Breite von Baum zu Baum verändert. Mit semantischer Segmentierung ordne ich jedes Pixel einer Hecke oder dem Hintergrund zu. Als Ausgangspunkt dienen grobe Kartendaten.">On a map, a hedgerow is often a single line. From above, its width changes from tree to tree. I use semantic segmentation to classify each pixel as hedgerow or background, starting with those rough map labels.</p>
-    <p data-it="Con DINOv3 abbiamo affinato le annotazioni prima dell’addestramento. Con lo stesso modello DINO-FusionGate, la IoU media è passata da 0,46 a 0,83 su un campione indipendente annotato a mano." data-de="Mit DINOv3 haben wir die Trainingsdaten verfeinert. Beim gleichen DINO-FusionGate-Modell stieg die mittlere IoU auf einem unabhängigen, manuell annotierten Datensatz von 0,46 auf 0,83.">We used DINOv3 to refine the labels before training. With the same DINO-FusionGate model, mean intersection over union rose from 0.46 to 0.83 on an independent, hand-labeled sample.</p>
-    <a class="text-link" href="https://doi.org/10.1109/JSTARS.2026.3754258"><span data-it="Leggi l’articolo" data-de="Zum Fachartikel">Read the paper</span><svg aria-hidden="true"><use href="#out"/></svg></a>
-  </div>
-  <figure class="annotation" aria-labelledby="caption">
-    <div class="figure-tools">
-      <div>
-        <button type="button" aria-pressed="true" data-band="rgb">RGB</button>
-        <button type="button" aria-pressed="false" data-band="cir" data-it="Infrarosso" data-de="Infrarot">Infrared</button>
-      </div>
-      <button type="button" class="expand" aria-expanded="false">
-        <span data-it="Ingrandisci" data-de="Vergrößern">Enlarge</span>
-        <span data-it="Chiudi" data-de="Schließen">Close</span>
-        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"/></svg>
-      </button>
-    </div>
-    <div class="compare">
-      <img src="assets/fields-rgb.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="">
-      <img class="infrared" src="assets/fields-cir.webp" loading="lazy" decoding="async" width="3000" height="2000" alt="" hidden>
-      <img class="mask" src="assets/hedgerows.svg" loading="lazy" decoding="async" width="3000" height="2000" alt="">
-      <div class="divider"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"/></svg></div>
-      <input type="range" min="0" max="100" value="50" aria-label="Reveal original image" aria-describedby="caption">
-    </div>
-    <figcaption id="caption">
-      <span class="legend" data-it="Siepi e filari di alberi predetti dal modello. Trascina per vedere la foto originale." data-de="Vom Modell vorhergesagte Hecken und Baumreihen. Regler für das Originalbild verschieben.">Model-predicted hedgerows and tree lines. Drag to reveal the original photo.</span>
-      <a href="assets/hedgerow-mask.png" download="hedgerows.png" data-it="Scarica maschera PNG" data-de="PNG-Maske herunterladen">Download mask (PNG)</a>
-      <a href="https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/">Geobasis NRW</a>
-    </figcaption>
-  </figure>
+<section class="wrap block split" id="research">
+<div>
+<h2 data-de="Was übersieht eine Drohne beim Blick nach unten?" data-it="Cosa sfugge a un drone che guarda in basso?">What does a drone miss when it looks straight down?</h2>
+<p data-de="Die oberen Blätter einer Zuckerrübe verdecken oft die unteren. Auch aufrechte Blätter sind von oben kaum zu sehen. Ein anderer Blickwinkel zeigt andere Teile derselben Pflanze." data-it="Le foglie più alte della barbabietola da zucchero possono nascondere quelle sottostanti. Anche le foglie verticali sono difficili da vedere dall’alto. Cambiando angolo di ripresa si vedono parti diverse della stessa pianta.">A sugar beet’s upper leaves can hide the ones below. Upright leaves are hard to see from above, too. Tilt the camera and a different part of the same plant comes into view.</p>
+<p data-de="In meiner Promotion teste ich, ob Deep-Learning-Modelle Cercospora-Blattflecken zuverlässiger erkennen, wenn sie multispektrale Bilder aus mehreren Blickwinkeln kombinieren." data-it="Nel mio dottorato verifico se combinando immagini multispettrali da diverse angolazioni i modelli di deep learning riescano a riconoscere la cercosporiosi in modo più affidabile.">My PhD investigates whether combining multispectral drone images from several angles helps deep learning models detect Cercospora leaf spot more reliably.</p>
+<p class="project-note" data-de="DFG-Projekt unter der Leitung von Dr. René H. J. Heim an der Universität Göttingen in Zusammenarbeit mit dem Institut für Zuckerrübenforschung." data-it="Progetto finanziato dalla DFG e diretto dal dott. René H. J. Heim presso l’Università di Göttingen, in collaborazione con l’Istituto di ricerca sulla barbabietola da zucchero.">Dr. René H. J. Heim leads this DFG-funded project at the University of Göttingen in collaboration with the Institute of Sugar Beet Research.</p>
+<div class="research-links">
+<a class="text-link" href="https://www.uni-goettingen.de/en/709577.html"><span data-de="Zum Promotionsprojekt" data-it="Progetto di dottorato">Doctoral project</span><svg aria-hidden="true"><use href="#out"></use></svg></a>
+<a class="text-link" href="#hedgerows"><span data-de="Heckenkartierung" data-it="Mappatura delle siepi">Hedgerow mapping</span><svg aria-hidden="true"><use href="#down"></use></svg></a>
+</div>
+</div>
+<figure class="view-angle">
+<svg aria-hidden="true" viewbox="0 0 540 338">
+<defs>
+<pattern height="18" id="dots" patternunits="userSpaceOnUse" width="18"><circle cx="1" cy="1" fill="currentColor" opacity=".22" r=".85" stroke="none"></circle></pattern>
+<lineargradient id="cone" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"></stop><stop offset="1" stop-color="currentColor" stop-opacity=".025"></stop></lineargradient>
+<g id="leaf" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25">
+<path d="M0 0Q-3-16 0-27C-16-22-21-37-18-43C-30-55-18-66-19-71C-23-86-8-91 0-99C8-91 25-88 20-70C30-58 18-51 20-43Q22-25 1-27Z" fill="#204839"></path>
+<path d="M0-23Q4-62 0-91M0-74L-12-81M1-60L14-72M1-49L-12-61M1-38L14-50"></path>
+</g>
+<g id="beet">
+<path d="M-15 0q1 14 15 34q12-25 14-34q-14-19-29 0" fill="#baa57e" stroke="none"></path>
+<use href="#leaf" transform="rotate(-69) scale(.8)"></use><use href="#leaf" transform="rotate(71) scale(.86)"></use>
+<use href="#leaf" transform="rotate(-10) scale(1.05)"></use><use href="#leaf" transform="rotate(31) scale(.94)"></use>
+<use href="#leaf" transform="rotate(-43) scale(.98)"></use><use href="#leaf" transform="rotate(58) scale(.66)"></use>
+<use href="#leaf" transform="rotate(6) scale(.61)"></use>
+</g>
+</defs>
+<rect fill="url(#dots)" height="338" stroke="none" width="540"></rect>
+<path d="M46 303H494M270 34V285M88 156A211 211 0 0 1 452 156" opacity=".5" stroke="currentColor" stroke-dasharray="3 6"></path>
+<g stroke="currentColor" transform="translate(270 261)">
+<g id="sightline" transform="rotate(35)">
+<path d="M0-211L-68 0H68Z" fill="url(#cone)" stroke-width="1"></path>
+<path d="M0-211V0" stroke-dasharray="4 5"></path>
+<g id="aircraft" stroke="var(--ink)" stroke-width="2" transform="translate(0 -211) rotate(-35)">
+<path d="M-43-13L-12-9H12L43-13M-43-21V-10M43-21V-10M-12-5L-19 2H-25M12-5L19 2H25"></path>
+<path d="M-60-21H-26M26-21H60" stroke="currentColor"></path>
+<rect fill="var(--surface)" height="13" rx="4" width="32" x="-16" y="-16"></rect>
+<circle fill="currentColor" r="5" stroke="var(--surface)"></circle>
+</g>
+</g>
+</g>
+<use href="#beet" opacity=".55" transform="translate(98 303) scale(.83)"></use>
+<use href="#beet" opacity=".55" transform="translate(442 303) scale(-.91 .91)"></use>
+<use href="#beet" transform="translate(270 303) scale(1.17)"></use>
+</svg>
+<figcaption>
+<label data-de="Winkel zur Senkrechten" data-it="Angolo rispetto alla verticale" for="view-angle">Angle from vertical</label>
+<output for="view-angle">35°</output>
+<input id="view-angle" max="55" min="0" type="range" value="35"/>
+<span data-de="Schematische Darstellung des Sichtfelds" data-it="Schema illustrativo del campo visivo">Illustration of the camera’s field of view</span>
+</figcaption>
+</figure>
 </section>
-
-<section id="publications" class="wrap block">
-  <h2 data-it="Pubblicazioni" data-de="Publikationen">Publications</h2>
-  <a class="paper" href="https://doi.org/10.1109/JSTARS.2026.3754258">
-    <div class="meta">2026 <span data-it="Articolo" data-de="Fachartikel">Journal article</span></div>
-    <div lang="en">
-      <h3>Coarse-to-Refined Label Conversion for Segmenting Linear Woody Features With Foundation Models</h3>
-      <p><strong>D. Mattioli</strong>, N. Okole, T. Lüddecke, C. Pape, A. Ecker, J. Muro &amp; R. H. J. Heim</p>
-      <p>IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing</p>
-    </div>
-    <svg aria-hidden="true"><use href="#out"/></svg>
-  </a>
-  <a class="paper" href="https://doi.org/10.1007/978-3-032-20311-3_12">
-    <div class="meta">2026 <span data-it="Capitolo" data-de="Buchkapitel">Book chapter</span></div>
-    <div lang="en">
-      <h3>The Role of Artificial Intelligence (AI) and Geographic Information Systems (GIS) in Powering Digital Twins for Digital Plant Pathology</h3>
-      <p>R. Heim, P. K. Garg, P. Kumar, <strong>D. Mattioli</strong> &amp; M. Kappas</p>
-      <p>Digital Twin Technology in Geospatial Science · Springer, pp. 219–235</p>
-    </div>
-    <svg aria-hidden="true"><use href="#out"/></svg>
-  </a>
+<section class="wrap block split" id="hedgerows">
+<div>
+<h2 data-de="Wo endet eine Hecke?" data-it="Dove finisce una siepe?">Where does a hedgerow end?</h2>
+<p data-de="Auf Karten ist eine Hecke oft nur eine Linie. Aus der Luft sieht man, wie sich ihre Breite von Baum zu Baum verändert. Mit semantischer Segmentierung ordne ich jedes Pixel einer Hecke oder dem Hintergrund zu. Als Ausgangspunkt dienen grobe Kartendaten." data-it="Sulle carte, spesso una siepe è solo una linea. Vista dall’alto, la sua larghezza varia da un albero all’altro. Uso la segmentazione semantica per classificare ogni pixel come siepe o sfondo, partendo da annotazioni approssimative.">On a map, a hedgerow is often a single line. From above, its width changes from tree to tree. I use semantic segmentation to classify each pixel as hedgerow or background, starting with those rough map labels.</p>
+<p data-de="Mit DINOv3 haben wir die Trainingsdaten verfeinert. Beim gleichen DINO-FusionGate-Modell stieg die mittlere IoU auf einem unabhängigen, manuell annotierten Datensatz von 0,46 auf 0,83." data-it="Con DINOv3 abbiamo affinato le annotazioni prima dell’addestramento. Con lo stesso modello DINO-FusionGate, la IoU media è passata da 0,46 a 0,83 su un campione indipendente annotato a mano.">We used DINOv3 to refine the labels before training. With the same DINO-FusionGate model, mean intersection over union rose from 0.46 to 0.83 on an independent, hand-labeled sample.</p>
+<a class="text-link" href="https://doi.org/10.1109/JSTARS.2026.3754258"><span data-de="Zum Fachartikel" data-it="Leggi l’articolo">Read the paper</span><svg aria-hidden="true"><use href="#out"></use></svg></a>
+</div>
+<figure aria-labelledby="caption" class="annotation">
+<div class="figure-tools">
+<div>
+<button aria-pressed="true" data-band="rgb" type="button">RGB</button>
+<button aria-pressed="false" data-band="cir" data-de="Infrarot" data-it="Infrarosso" type="button">Infrared</button>
+</div>
+<button aria-expanded="false" class="expand" type="button">
+<span data-de="Vergrößern" data-it="Ingrandisci">Enlarge</span>
+<span data-de="Schließen" data-it="Chiudi">Close</span>
+<svg aria-hidden="true" viewbox="0 0 24 24"><path d="M4 10V4h6m4 0h6v6m0 4v6h-6m-4 0H4v-6"></path></svg>
+</button>
+</div>
+<div class="compare">
+<img alt="Aerial photograph of fields separated by hedgerows and tree lines." data-alt-de="Luftbild von Feldern mit Hecken und Baumreihen." data-alt-it="Foto aerea di campi separati da siepi e filari." decoding="async" height="2000" loading="lazy" sizes="(max-width: 960px) 89vw, (max-width: 1600px) 42vw, 710px" src="/assets/fields-rgb-1200.webp" srcset="/assets/fields-rgb-600.webp 600w, /assets/fields-rgb-1200.webp 1200w, /assets/fields-rgb-1800.webp 1800w, /assets/fields-rgb.webp 3000w" width="3000"/>
+<img alt="The same fields in false-colour infrared, with vegetation in red." class="infrared" data-alt-de="Dieselben Felder im Infrarot-Falschfarbenbild mit roter Vegetation." data-alt-it="Gli stessi campi in falso colore infrarosso, con la vegetazione in rosso." decoding="async" height="2000" hidden="" loading="lazy" sizes="(max-width: 960px) 89vw, (max-width: 1600px) 42vw, 710px" src="/assets/fields-cir-1200.webp" srcset="/assets/fields-cir-600.webp 600w, /assets/fields-cir-1200.webp 1200w, /assets/fields-cir-1800.webp 1800w, /assets/fields-cir.webp 3000w" width="3000"/>
+<img alt="" class="mask" decoding="async" height="2000" loading="lazy" src="/assets/hedgerows.svg" width="3000"/>
+<div class="divider"><svg aria-hidden="true" viewbox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5"></path></svg></div>
+<input aria-describedby="caption" aria-label="Reveal original image" max="100" min="0" type="range" value="50"/>
+</div>
+<figcaption id="caption">
+<span class="legend" data-de="Beispielmaske für Hecken und Baumreihen. Zum Vergleich mit dem Original den Regler verschieben." data-it="Maschera illustrativa di siepi e filari. Trascina per confrontarla con la foto originale.">Illustrative mask of hedgerows and tree lines. Drag to compare with the original photo.</span>
+<a data-de="PNG-Maske herunterladen" data-it="Scarica maschera PNG" download="hedgerows.png" href="/assets/hedgerow-mask.png">Download mask (PNG)</a>
+<a href="https://www.opengeodata.nrw.de/produkte/geobasis/lusat/akt/dop/">Geobasis NRW</a>
+</figcaption>
+</figure>
 </section>
-
-<section id="projects" class="wrap block">
-  <h2 data-it="Progetti selezionati" data-de="Ausgewählte Projekte">Selected projects</h2>
-  <div class="project-grid" id="technologies">
-    <a href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge">
-      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 15V4h11m18 0h11v11M4 33v11h11m18 0h11V33M9 29l5-16 17-4 8 19-13 11Z"/><path d="m14 13 12 26 5-30" stroke-dasharray="2 4"/></svg>
-      <h3>SegEdge <svg aria-hidden="true"><use href="#out"/></svg></h3>
-      <p data-it="Identifico le chiome degli alberi con DINOv3 e i confini dei campi con SAM 2. Gli script SLURM permettono di elaborare intere raccolte di ortofoto." data-de="Mit DINOv3 erkenne ich Baumkronen, mit SAM 2 Feldgrenzen. SLURM-Skripte verarbeiten ganze Orthofoto-Sammlungen.">I use DINOv3 to outline tree crowns and SAM 2 to trace field boundaries. SLURM scripts run both pipelines across large orthophoto collections.</p>
-      <div class="meta">DINOv3 · SAM 2 · SLURM</div>
-    </a>
-    <a href="https://github.com/ReneHeim/proj_on_uav">
-      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="M4 39h40M8 10l16 29 16-29M24 39V5M12 19a22 22 0 0 1 24 0" stroke-dasharray="4 3"/><circle cx="8" cy="10" r="3"/><circle cx="40" cy="10" r="3"/><circle cx="24" cy="5" r="3"/></svg>
-      <h3>ONCERCO UAV <svg aria-hidden="true"><use href="#out"/></svg></h3>
-      <p data-it="Studio come varia la riflettanza delle colture con l’angolo di osservazione. Il pacchetto estrae e filtra dati multispettrali da drone per singola particella." data-de="Ich untersuche, wie sich die Reflexion von Pflanzen mit dem Blickwinkel ändert. Das Paket extrahiert und filtert multispektrale Drohnendaten für einzelne Parzellen.">I study how crop reflectance changes with viewing angle. This package extracts and filters multispectral drone observations for individual field plots.</p>
-      <div class="meta">Python · MicaSense · RPV</div>
-    </a>
-    <a href="https://github.com/ESAOpenSR/opensr-model">
-      <svg class="glyph" viewBox="0 0 48 48" aria-hidden="true"><path d="m3 14 21-10 21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10M14 9l21 10M14 19 35 9"/></svg>
-      <h3>ESA OpenSR <svg aria-hidden="true"><use href="#out"/></svg></h3>
-      <p data-it="Ho contribuito alla struttura del pacchetto e all’esecuzione su cluster di un modello di diffusione latente per la super-risoluzione di immagini Sentinel-2 nel visibile e vicino infrarosso." data-de="Ich habe an Paketstruktur und Cluster-Ausführung eines latenten Diffusionsmodells mitgearbeitet, das die Auflösung von Sentinel-2-Bildern im sichtbaren und nahen Infrarotbereich erhöht.">I contributed to packaging and cluster workflows for a latent diffusion model that increases the resolution of Sentinel-2 visible and near-infrared imagery.</p>
-      <div class="meta">Sentinel-2 · PyTorch · HPC</div>
-    </a>
-  </div>
+<section class="wrap block" id="publications">
+<h2 data-de="Publikationen" data-it="Pubblicazioni">Publications</h2>
+<a class="paper" href="https://doi.org/10.1109/JSTARS.2026.3754258">
+<div class="meta">2026 <span data-de="Fachartikel" data-it="Articolo">Journal article</span></div>
+<div lang="en">
+<h3>Coarse-to-Refined Label Conversion for Segmenting Linear Woody Features With Foundation Models</h3>
+<p><strong>D. Mattioli</strong>, N. Okole, T. Lüddecke, C. Pape, A. Ecker, J. Muro &amp; R. H. J. Heim</p>
+<p>IEEE Journal of Selected Topics in Applied Earth Observations and Remote Sensing</p>
+</div>
+<svg aria-hidden="true"><use href="#out"></use></svg>
+</a>
+<a class="paper" href="https://doi.org/10.1007/978-3-032-20311-3_12">
+<div class="meta">2026 <span data-de="Buchkapitel" data-it="Capitolo">Book chapter</span></div>
+<div lang="en">
+<h3>The Role of Artificial Intelligence (AI) and Geographic Information Systems (GIS) in Powering Digital Twins for Digital Plant Pathology</h3>
+<p>R. Heim, P. K. Garg, P. Kumar, <strong>D. Mattioli</strong> &amp; M. Kappas</p>
+<p>Digital Twin Technology in Geospatial Science · Springer, pp. 219–235</p>
+</div>
+<svg aria-hidden="true"><use href="#out"></use></svg>
+</a>
 </section>
-
-<section id="about" class="wrap block split">
-  <img class="portrait" src="assets/portrait.webp" loading="lazy" decoding="async" alt="Davide Mattioli" width="618" height="618">
-  <div>
-    <h2>Davide Mattioli</h2>
-    <p data-it="Sono dottorando in telerilevamento all’Università di Göttingen. Studio come capire quali indizi visivi usa un modello per riconoscere la vegetazione e se funzionano anche in nuovi paesaggi." data-de="Ich promoviere an der Universität Göttingen im Bereich Fernerkundung. Mich interessiert, an welchen Bildmerkmalen ein Modell Vegetation erkennt und ob diese Merkmale auch in anderen Landschaften funktionieren.">I’m a PhD student in remote sensing at the University of Göttingen. I want to understand which visual cues a model uses to identify vegetation and whether those cues still work in a different landscape.</p>
-    <p data-it="Ho studiato economia e scienza dei dati a Torino prima di trasferirmi a Göttingen per la magistrale in Applied Data Science. Ho iniziato a lavorare con immagini da drone nel laboratorio di telerilevamento dell’università." data-de="Nach meinem Studium der Wirtschaft und Data Science in Turin zog ich für den Master in Applied Data Science nach Göttingen. Im Fernerkundungslabor der Universität begann ich, mit Drohnenbildern zu arbeiten.">I studied economics and data science in Turin before moving to Göttingen for my MSc in Applied Data Science. At the university’s Remote Sensing Lab, I started working with drone imagery.</p>
-    <a class="text-link" href="#experience"><span data-it="Il mio percorso" data-de="Mein Werdegang">View timeline</span><svg aria-hidden="true"><use href="#down"/></svg></a>
-  </div>
+<section class="wrap block" id="projects">
+<h2 data-de="Forschungssoftware" data-it="Software per la ricerca">Research software</h2>
+<div class="project-grid" id="technologies">
+<a href="https://github.com/GIS-Remote-Sensing-Goettingen/SegEdge">
+<svg aria-hidden="true" class="glyph" viewbox="0 0 48 48"><path d="M4 15V4h11m18 0h11v11M4 33v11h11m18 0h11V33M9 29l5-16 17-4 8 19-13 11Z"></path><path d="m14 13 12 26 5-30" stroke-dasharray="2 4"></path></svg>
+<h3>SegEdge <svg aria-hidden="true"><use href="#out"></use></svg></h3>
+<p data-de="SegEdge erkennt Baumkronen mit DINOv3 und Feldgrenzen mit SAM 2 in großen Luftbildsammlungen." data-it="SegEdge delinea le chiome degli alberi con DINOv3 e i confini dei campi con SAM 2 su grandi raccolte di ortofoto.">SegEdge outlines tree crowns with DINOv3 and traces field boundaries with SAM 2 across large collections of aerial photographs.</p>
+<div class="meta">DINOv3 · SAM 2 · SLURM</div>
+</a>
+<a href="https://github.com/ReneHeim/proj_on_uav">
+<svg aria-hidden="true" class="glyph" viewbox="0 0 48 48"><path d="M4 39h40M8 10l16 29 16-29M24 39V5M12 19a22 22 0 0 1 24 0" stroke-dasharray="4 3"></path><circle cx="8" cy="10" r="3"></circle><circle cx="40" cy="10" r="3"></circle><circle cx="24" cy="5" r="3"></circle></svg>
+<h3>ONCERCO UAV <svg aria-hidden="true"><use href="#out"></use></svg></h3>
+<p data-de="Das Python-Paket extrahiert multispektrale Messungen pro Parzelle. So lässt sich vergleichen, wie Pflanzen das Licht aus verschiedenen Blickwinkeln reflektieren." data-it="Questo pacchetto Python estrae misure multispettrali per ogni parcella per confrontare la riflettanza delle colture da angolazioni diverse.">This Python package extracts multispectral measurements for each field plot so we can compare how crops reflect light at different viewing angles.</p>
+<div class="meta">Python · MicaSense · RPV</div>
+</a>
+<a href="https://github.com/ESAOpenSR/opensr-model">
+<svg aria-hidden="true" class="glyph" viewbox="0 0 48 48"><path d="m3 14 21-10 21 10-21 10ZM3 24l21 10 21-10M3 34l21 10 21-10M14 9l21 10M14 19 35 9"></path></svg>
+<h3>ESA OpenSR <svg aria-hidden="true"><use href="#out"></use></svg></h3>
+<p data-de="Ich habe an Paketstruktur und Cluster-Ausführung eines latenten Diffusionsmodells mitgearbeitet, das die Auflösung von Sentinel-2-Bildern im sichtbaren und nahen Infrarotbereich erhöht." data-it="Ho contribuito alla struttura del pacchetto e all’esecuzione su cluster di un modello di diffusione latente per la super-risoluzione di immagini Sentinel-2 nel visibile e vicino infrarosso.">I contributed to packaging and cluster workflows for a latent diffusion model that increases the resolution of Sentinel-2 visible and near-infrared imagery.</p>
+<div class="meta">Sentinel-2 · PyTorch · HPC</div>
+</a>
+</div>
 </section>
-
-<section id="experience" class="wrap block">
-  <div class="timeline-heading">
-    <h2 data-it="Da Torino a Göttingen" data-de="Von Turin nach Göttingen">From Turin to Göttingen</h2>
-    <a class="text-link" href="assets/CV.pdf"><span data-it="Apri il curriculum" data-de="Lebenslauf ansehen">View my CV</span><svg aria-hidden="true"><use href="#out"/></svg></a>
-  </div>
-  <div class="timeline-column">
-    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7"/></svg><span data-it="Formazione" data-de="Ausbildung">Education</span></h3>
-    <ol class="timeline">
-      <li>
-        <img class="timeline-mark" src="assets/marks/goettingen.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <span class="meta" data-it="Oggi" data-de="Heute">Current</span>
-        <h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/711026.html"><span data-it="Dottorato in telerilevamento" data-de="Promotion in Fernerkundung">PhD in remote sensing</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="All’Università di Göttingen studio come segmentare la vegetazione con modelli di deep learning." data-de="An der Universität Göttingen untersuche ich, wie sich Vegetation mit Deep Learning segmentieren lässt.">At the University of Göttingen, I study how deep learning models distinguish vegetation from its surroundings.</p>
-      </li>
-      <li>
-        <img class="timeline-mark" src="assets/marks/goettingen.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <span class="meta" data-it="Göttingen · Hackathon 2025" data-de="Göttingen · Hackathon 2025">Göttingen · 2025 hackathon</span>
-        <h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/applied+data+science+m.sc./642405.html"><span data-it="Laurea magistrale in Applied Data Science" data-de="MSc in Applied Data Science">MSc in Applied Data Science</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="Durante la magistrale il mio team di quattro persone ha vinto l’hackathon LLM di Vienna Law as Code." data-de="Während meines Masters gewann ich mit drei Teammitgliedern den LLM-Hackathon von Vienna Law as Code.">During my master’s at the University of Göttingen, my four-person team won the Vienna Law as Code LLM Hackathon.</p>
-      </li>
-      <li>
-        <img class="timeline-mark" src="assets/marks/turin.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <time class="meta" datetime="2023-10" data-it="Ottobre 2023" data-de="Oktober 2023">October 2023</time>
-        <h4><a class="timeline-title" href="https://en.unito.it/"><span data-it="Laurea in Economia e Data Science" data-de="Bachelor in Wirtschaft und Data Science">BSc in Economics and Data Science</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="All’Università di Torino ho applicato reti neurali ricorrenti alla modellazione dei prezzi dei fondi indicizzati." data-de="An der Universität Turin habe ich mit rekurrenten neuronalen Netzen die Preise von Indexfonds modelliert.">At the University of Turin, I used recurrent neural networks to model index fund prices.</p>
-      </li>
-    </ol>
-  </div>
-  <div class="timeline-column">
-    <h3><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7h20v13H2zM8 7V4h8v3M2 12q10 4 20 0m-10 1v3"/></svg><span data-it="Lavoro e ricerca" data-de="Beruf und Forschung">Work &amp; research</span></h3>
-    <ol class="timeline">
-      <li>
-        <img class="timeline-mark" src="assets/marks/gwdg.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <time class="meta" datetime="2025-06" data-it="Giugno 2025" data-de="Juni 2025">June 2025</time>
-        <h4><a class="timeline-title" href="https://gwdg.de/en/"><span data-it="Tirocinio in analisi dati · GWDG" data-de="Praktikum in Datenanalyse · GWDG">Data analysis internship · GWDG</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="Ho collegato i dati di consumo dei processi SLURM ai prezzi dell’elettricità per stimare il costo del calcolo scientifico." data-de="Ich verknüpfte den Energieverbrauch von SLURM-Jobs mit Strompreisen, um Rechenkosten zu ermitteln.">I linked energy measurements from SLURM jobs with electricity prices to estimate the cost of scientific computing.</p>
-      </li>
-      <li>
-        <img class="timeline-mark" src="assets/marks/goettingen.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <time class="meta" datetime="2025-03" data-it="Marzo 2025" data-de="März 2025">March 2025</time>
-        <h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/36647.html"><span data-it="Assistente di ricerca · Remote Sensing Lab" data-de="Forschungsassistenz · Remote Sensing Lab">Research assistant · Remote Sensing Lab</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="A Göttingen ho riprogettato gli strumenti di estrazione dei dati multispettrali da drone, rendendoli 30 volte più veloci. Nel 2026 ho pubblicato su IEEE JSTARS un articolo come primo autore sulla mappatura delle siepi." data-de="In Göttingen habe ich die Extraktion multispektraler Drohnendaten um den Faktor 30 beschleunigt. 2026 veröffentlichte ich als Erstautor einen Artikel über die Kartierung von Hecken in IEEE JSTARS.">In Göttingen, I redesigned the lab’s workflow for extracting multispectral drone data, making extraction 30 times faster. In 2026, I published my first-author paper on hedgerow mapping in IEEE JSTARS.</p>
-      </li>
-      <li>
-        <img class="timeline-mark" src="assets/marks/mljc.webp" width="72" height="72" loading="lazy" decoding="async" alt="">
-        <span class="meta" data-it="2021–2023 · Torino" data-de="2021–2023 · Turin">2021–2023 · Turin</span>
-        <h4><a class="timeline-title" href="https://www.mljc.it/"><span>Machine Learning Journal Club</span><svg aria-hidden="true"><use href="#out"/></svg></a></h4>
-        <p data-it="Nell’associazione studentesca di machine learning di Torino ho sviluppato reti neurali ricorrenti per filtrare il rumore nei segnali EEG e tenuto laboratori di Python per studenti di biologia." data-de="In der studentischen Machine-Learning-Vereinigung in Turin entwickelte ich rekurrente neuronale Netze zur Rauschunterdrückung in EEG-Signalen und leitete Python-Workshops für Biologiestudierende.">With Turin’s student-run ML association, I built recurrent neural networks to denoise EEG signals and taught Python workshops for biology students.</p>
-      </li>
-    </ol>
-  </div>
+<section class="wrap block" id="talks">
+<h2 data-de="Vorträge" data-it="Seminari">Talks</h2>
+<a class="paper" href="https://www.uni-goettingen.de/en/711982.html">
+<div class="meta">2026/27 <span data-de="Termin offen" data-it="Data da definire">Date pending</span></div>
+<div lang="en">
+<h3>Remote Sensing of Functional Plant Traits in Plant Pathology: A Multi-Angular Case Study</h3>
+<p>Plant Pathology &amp; Plant Protection Seminar · University of Göttingen</p>
+</div>
+<svg aria-hidden="true"><use href="#out"></use></svg>
+</a>
 </section>
-
-<section id="contact" class="wrap block">
-  <h2 data-it="Collaboriamo" data-de="Zusammenarbeiten">Get in touch</h2>
-  <p data-it="Mi interessa confrontarmi su nuovi dati, collaborazioni scientifiche e strumenti open source per il telerilevamento." data-de="Ich freue mich über Gespräche zu neuen Datensätzen, Forschungskooperationen und Open-Source-Werkzeugen für die Fernerkundung.">I welcome questions about my research, new datasets and collaborations on open-source remote sensing tools.</p>
-  <a class="text-link" href="mailto:davide.mattioli.2001@gmail.com">davide.mattioli.2001@gmail.com <svg aria-hidden="true"><use href="#out"/></svg></a>
-  <div class="social">
-    <a href="https://github.com/mak8427"><svg aria-hidden="true"><use href="#github"/></svg>GitHub</a>
-    <a href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/"><svg aria-hidden="true"><use href="#linkedin"/></svg>LinkedIn</a>
-  </div>
-  <div class="landing" aria-hidden="true">
-    <img src="assets/orbit/sunrise.webp" loading="lazy" decoding="async" alt="">
-  </div>
+<section class="wrap block split" id="about">
+<img alt="Davide Mattioli" class="portrait" decoding="async" height="618" loading="lazy" src="/assets/portrait.webp" width="618"/>
+<div>
+<h2 data-de="Über mich" data-it="Chi sono">About me</h2>
+<p data-de="Mein Weg in die Fernerkundung begann mit dem Studium der Wirtschaft und Data Science in Turin. In Göttingen führte mich ein Projekt mit multispektralen Drohnenbildern von Finanzzeitreihen auf den Acker." data-it="Ho iniziato a Torino studiando economia e scienza dei dati. A Göttingen, un progetto con immagini multispettrali da drone mi ha portato dalle serie storiche finanziarie ai campi coltivati.">My route into remote sensing started in Turin, where I studied economics and data science. In Göttingen, a project with multispectral drone images took me from financial time series to agricultural fields.</p>
+<p data-de="Heute promoviere ich in der Abteilung Kartographie, GIS und Fernerkundung der Universität Göttingen. Eine Frage verbindet meine Projekte. Auf welche Bildmerkmale kann sich ein Modell verlassen, wenn sich die Landschaft oder der Blickwinkel ändert?" data-it="Oggi sono dottorando nel Dipartimento di Cartografia, GIS e Telerilevamento dell’Università di Göttingen. Una domanda accomuna i miei progetti. Su quali indizi visivi può contare un modello quando cambiano il paesaggio o l’angolo di ripresa?">Today I’m a doctoral researcher in the Department of Cartography, GIS and Remote Sensing at the University of Göttingen. One question connects my projects. Which visual cues can a model still rely on when the landscape or the camera angle changes?</p>
+<a class="text-link" href="#experience"><span data-de="Mein Werdegang" data-it="Il mio percorso">View timeline</span><svg aria-hidden="true"><use href="#down"></use></svg></a>
+</div>
 </section>
-
-    <div id="title-rail">
-      <div class="rail-vignette rail-vignette-top" aria-hidden="true"></div>
-      <div class="rail-vignette rail-vignette-bottom" aria-hidden="true"></div>
-      <div class="rail-letters" aria-hidden="true"></div>
-      <div class="rail-links"></div>
-    </div>
-    <div id="scroll-ruler" role="scrollbar" tabindex="0" aria-controls="main-content" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Page position">
-      <div class="ruler-blur" aria-hidden="true"></div>
-      <div class="ruler-track" aria-hidden="true">
-        <div class="ruler-scale"></div>
-        <div class="ruler-bracket"></div>
-        <div class="ruler-sections"></div>
-        <div class="ruler-cursor">
-          <span class="ruler-needle"></span>
-          <span class="ruler-readout">
-            <span class="ruler-digits">
-              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
-              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
-              <span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
-            </span>%
+<section class="wrap block" id="experience">
+<div class="timeline-heading">
+<h2 data-de="Von Turin nach Göttingen" data-it="Da Torino a Göttingen">From Turin to Göttingen</h2>
+<a class="text-link" href="/assets/CV.pdf"><span data-de="Lebenslauf ansehen" data-it="Apri il curriculum">View my CV</span><svg aria-hidden="true"><use href="#out"></use></svg></a>
+</div>
+<div class="timeline-column">
+<h3><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M2 9l10-5 10 5-10 5L2 9Zm4 2v6q6 5 12 0v-6m4-2v7"></path></svg><span data-de="Ausbildung" data-it="Formazione">Education</span></h3>
+<ol class="timeline">
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/goettingen.webp" width="72"/>
+<span class="meta" data-de="seit 2026" data-it="2026–oggi">2026–present</span>
+<h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/711026.html"><span data-de="Promotion in Fernerkundung" data-it="Dottorato in telerilevamento">PhD in remote sensing</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="Erkennung von Cercospora-Blattflecken an Zuckerrüben mit Drohnenaufnahmen aus mehreren Blickwinkeln an der Universität Göttingen." data-it="Immagini da drone da diverse angolazioni per rilevare la cercosporiosi della barbabietola da zucchero all’Università di Göttingen.">Multi-angle drone imagery for detecting Cercospora leaf spot in sugar beet at the University of Göttingen.</p>
+</li>
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/goettingen.webp" width="72"/>
+<span class="meta">2024–2026</span>
+<h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/applied+data+science+m.sc./642405.html"><span data-de="MSc in Applied Data Science" data-it="Laurea magistrale in Applied Data Science">MSc in Applied Data Science</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="In meiner Masterarbeit an der Universität Göttingen verfeinerte ich grobe Kartendaten zu präzisen Umrissen von Hecken und Baumreihen." data-it="La mia tesi all’Università di Göttingen riguardava la conversione di annotazioni cartografiche approssimative in contorni precisi di siepi e filari.">My thesis at the University of Göttingen explored how to turn rough map labels into precise outlines of hedgerows and tree lines.</p>
+</li>
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/turin.webp" width="72"/>
+<span class="meta">2020–2023</span>
+<h4><a class="timeline-title" href="https://en.unito.it/"><span data-de="Bachelor in Wirtschaft und Data Science" data-it="Laurea in Economia e Data Science">BSc in Economics and Data Science</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="An der Universität Turin habe ich mit rekurrenten neuronalen Netzen die Preise von Indexfonds modelliert." data-it="All’Università di Torino ho applicato reti neurali ricorrenti alla modellazione dei prezzi dei fondi indicizzati.">At the University of Turin, I used recurrent neural networks to model index fund prices.</p>
+</li>
+</ol>
+</div>
+<div class="timeline-column">
+<h3><svg aria-hidden="true" viewbox="0 0 24 24"><path d="M2 7h20v13H2zM8 7V4h8v3M2 12q10 4 20 0m-10 1v3"></path></svg><span data-de="Beruf und Forschung" data-it="Lavoro e ricerca">Work &amp; research</span></h3>
+<ol class="timeline">
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/gwdg.webp" width="72"/>
+<span class="meta">2025</span>
+<h4><a class="timeline-title" href="https://gwdg.de/en/"><span data-de="Praktikum in Datenanalyse · GWDG" data-it="Tirocinio in analisi dati · GWDG">Data analysis internship · GWDG</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="Aus Strompreisen und dem gemessenen Energieverbrauch einzelner Rechenaufträge ließ sich der Preis pro Lauf ermitteln." data-it="Combinando i prezzi dell’elettricità con i consumi dei processi di calcolo ho stimato il costo di ogni esecuzione.">Combining electricity prices with energy measurements from computing jobs made it possible to estimate the cost of each run.</p>
+</li>
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/goettingen.webp" width="72"/>
+<span class="meta">2025</span>
+<h4><a class="timeline-title" href="https://www.uni-goettingen.de/en/36647.html"><span data-de="Forschungsassistenz · Remote Sensing Lab" data-it="Assistente di ricerca · Remote Sensing Lab">Research assistant · Remote Sensing Lab</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="Mit meinem überarbeiteten Verfahren konnte das Labor multispektrale Drohnendaten 30-mal schneller extrahieren." data-it="Ho riprogettato la procedura di estrazione dei dati multispettrali da drone, rendendola 30 volte più veloce.">I redesigned the lab’s workflow for extracting multispectral drone measurements, speeding up extraction by a factor of 30.</p>
+</li>
+<li>
+<img alt="" class="timeline-mark" decoding="async" height="72" loading="lazy" src="/assets/marks/mljc.webp" width="72"/>
+<span class="meta">2021–2023</span>
+<h4><a class="timeline-title" href="https://www.mljc.it/"><span>Machine Learning Journal Club</span><svg aria-hidden="true"><use href="#out"></use></svg></a></h4>
+<p data-de="In der studentischen Machine-Learning-Vereinigung in Turin entwickelte ich rekurrente neuronale Netze zur Rauschunterdrückung in EEG-Signalen und leitete Python-Workshops für Biologiestudierende." data-it="Nell’associazione studentesca di machine learning di Torino ho sviluppato reti neurali ricorrenti per filtrare il rumore nei segnali EEG e tenuto laboratori di Python per studenti di biologia.">With Turin’s student-run ML association, I built recurrent neural networks to denoise EEG signals and taught Python workshops for biology students.</p>
+</li>
+</ol>
+</div>
+<div class="award">
+<h3 data-de="Auszeichnung" data-it="Premio">Award</h3>
+<p>2025 · Vienna Law as Code LLM Hackathon · <span data-de="Siegerteam aus vier Personen" data-it="Squadra vincitrice di quattro persone">Winning team of four</span></p>
+</div>
+</section>
+<section class="wrap block" id="contact">
+<h2 data-de="Zusammenarbeiten" data-it="Collaboriamo">Get in touch</h2>
+<p data-de="Ich freue mich über Gespräche zu neuen Datensätzen, Forschungskooperationen und Open-Source-Werkzeugen für die Fernerkundung." data-it="Mi interessa confrontarmi su nuovi dati, collaborazioni scientifiche e strumenti open source per il telerilevamento.">I welcome questions about my research, new datasets and collaborations on open-source remote sensing tools.</p>
+<!--email_off--><a class="text-link" href="mailto:davide.mattioli@uni-goettingen.de">davide.mattioli@uni-goettingen.de <svg aria-hidden="true"><use href="#out"></use></svg></a><!--/email_off-->
+<div class="social">
+<a href="https://www.uni-goettingen.de/en/711026.html"><span data-de="Universitätsprofil" data-it="Profilo universitario">University profile</span></a>
+<a href="https://orcid.org/0009-0001-4491-4520">ORCID</a>
+<a href="https://github.com/mak8427"><svg aria-hidden="true"><use href="#github"></use></svg>GitHub</a>
+<a href="https://www.linkedin.com/in/davide-mattioli-605ab41b3/"><svg aria-hidden="true"><use href="#linkedin"></use></svg>LinkedIn</a>
+</div>
+<div aria-hidden="true" class="landing">
+<img alt="" decoding="async" loading="lazy" src="/assets/orbit/sunrise.webp"/>
+</div>
+</section>
+<div id="title-rail">
+<div aria-hidden="true" class="rail-vignette rail-vignette-top"></div>
+<div aria-hidden="true" class="rail-vignette rail-vignette-bottom"></div>
+<div aria-hidden="true" class="rail-letters"></div>
+<div class="rail-links"></div>
+</div>
+<div aria-controls="main-content" aria-label="Page position" aria-orientation="vertical" aria-valuemax="100" aria-valuemin="0" aria-valuenow="0" id="scroll-ruler" role="scrollbar" tabindex="0">
+<div aria-hidden="true" class="ruler-blur"></div>
+<div aria-hidden="true" class="ruler-track">
+<div class="ruler-scale"></div>
+<div class="ruler-bracket"></div>
+<div class="ruler-sections"></div>
+<div class="ruler-cursor">
+<span class="ruler-needle"></span>
+<span class="ruler-readout">
+<span class="ruler-digits">
+<span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+<span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+<span class="ruler-digit-col"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span></span>
+</span>%
           </span>
-        </div>
-      </div>
-    </div>
-  </main>
-  <footer class="wrap">
-    <span>© 2026 Davide Mattioli</span>
-    <details>
-      <summary data-it="Altri progetti" data-de="Weitere Projekte">Other projects</summary>
-      <div>
-        <a href="./Rp!/landing.html">Roleplay Wikis</a>
-        <a href="./CompNeur/Comp_landing.html">CompNeur</a>
-        <a href="./finance/finance.html">Finance</a>
-        <a href="./indovina-il-comune-il-gioco/">Indovina il comune!</a>
-      </div>
-    </details>
-    <a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a>
-    <a href="https://github.com/nasa/NASA-3D-Resources" data-it="Modello Landsat 8 della NASA adattato" data-de="Bearbeitetes NASA-Modell von Landsat 8">Adapted NASA Landsat 8 model</a>
-    <a href="https://sentiwiki.copernicus.eu/web/s2-mission" data-it="Ricostruzione di Sentinel-2" data-de="Sentinel-2-Nachbildung">Sentinel-2 reconstruction</a>
-    <span class="cloud-credit"><a href="https://www.solarsystemscope.com/textures/" data-it="Nubi da Solar System Scope" data-de="Wolken nach Solar System Scope">Clouds adapted from Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
-    <a class="top" href="#profile" aria-label="Top"><svg aria-hidden="true"><use href="#down"/></svg></a>
-  </footer>
+</div>
+</div>
+</div>
+</main>
+<footer class="wrap">
+<span>© 2026 Davide Mattioli</span>
+<a class="beyond" href="/playground/"><span data-de="Abseits der Forschung ↗" data-it="Oltre la ricerca ↗">Beyond research ↗</span></a>
+<details><summary><span data-de="Bildnachweise" data-it="Crediti">Credits</span></summary><div>
+<a href="https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/">NASA Blue Marble</a>
+<a data-de="Bearbeitetes NASA-Modell von Landsat 8" data-it="Modello Landsat 8 della NASA adattato" href="https://github.com/nasa/NASA-3D-Resources">Adapted NASA Landsat 8 model</a>
+<a data-de="Sentinel-2-Nachbildung" data-it="Ricostruzione di Sentinel-2" href="https://sentiwiki.copernicus.eu/web/s2-mission">Sentinel-2 reconstruction</a>
+<span class="cloud-credit"><a data-de="Wolken nach Solar System Scope" data-it="Nubi da Solar System Scope" href="https://www.solarsystemscope.com/textures/">Clouds adapted from Solar System Scope</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></span>
+</div></details>
+<a aria-label="Top" class="top" href="#profile"><svg aria-hidden="true"><use href="#down"></use></svg></a>
+</footer>
 </body>
 </html>

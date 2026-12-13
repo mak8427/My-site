@@ -1,4 +1,3 @@
-import { createInspector } from "./inspector.js";
 import { buildSun } from "./sun.js";
 import { region, sunlight } from "./earth-time.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -541,8 +540,21 @@ export async function start(canvas, context, pause) {
     const links = labels.map(label => label.querySelector("a"));
     // Lazy-initialize the 3D inspector on first click instead of allocating at startup.
     let inspector = null;
-    function getInspector() {
+    let pending = 0;
+    async function openInspector(index) {
+        const request = ++pending;
         if (!inspector) {
+            profile.setAttribute("aria-busy", "true");
+            let createInspector;
+            try {
+                ({ createInspector } = await import("./inspector.js"));
+            } catch {
+                if (request === pending) location.assign(links[index].href);
+                return;
+            } finally {
+                profile.removeAttribute("aria-busy");
+            }
+            if (request !== pending || reduce.matches || contextLost) return;
             inspector = createInspector({
                 links, scene, camera, renderer, models, sun, draw,
                 onOpenChange(open) {
@@ -556,8 +568,12 @@ export async function start(canvas, context, pause) {
                 }
             });
         }
-        return inspector;
+        inspector.open(index);
     }
+    document.querySelector("header").addEventListener("click", () => pending++);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") pending++;
+    });
     // Pre-compile the 3D Sun mesh during browser idle time so scrolling to #contact never drops a frame.
     const idleWarmup = window.requestIdleCallback || (fn => setTimeout(fn, 1400));
     idleWarmup(() => {
@@ -572,7 +588,7 @@ export async function start(canvas, context, pause) {
         link.addEventListener("click", event => {
             if (event.ctrlKey || event.metaKey || event.shiftKey || reduce.matches || contextLost) return;
             event.preventDefault();
-            getInspector().open(index);
+            openInspector(index);
         });
     });
     [...mounts, landing].forEach((mount, index) => {
@@ -597,7 +613,7 @@ export async function start(canvas, context, pause) {
             if (!press || !event.isPrimary) return;
             const tap = !press.moved;
             press = null;
-            if (i && tap) getInspector().open(i - 1);
+            if (i && tap) openInspector(i - 1);
         });
         mount.addEventListener("dblclick", () => {
             angles[i] = { x: 0, y: 0 };

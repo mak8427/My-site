@@ -2,21 +2,24 @@
 
 The portfolio runs on a static host. Serve the repository from its root with
 `python3 -m http.server 8080` and open [localhost](http://localhost:8080).
-The index contains the complete English content. Scripted controls provide
-Italian and German translations, a theme switch, a comparison slider and
-interactive models. Dark mode is the default until a visitor saves a theme.
+The build generates complete pages at /, /it/ and /de/. Scripted controls
+provide language switching, theme selection, a drone viewing-angle diagram,
+a comparison slider and interactive models. Dark mode is the default until a visitor saves a theme.
 Direct file access, reduced motion and devices without
 WebGL use still renders.
 
 ## Editing the portfolio
 
-- Edit the files in `sections/` and run `python3 tools/build-page.py` from the
-  root. Commit the generated index with the section changes. The layout
+- Install `beautifulsoup4`, edit the files in `sections/` and run `python3 tools/build-page.py` from the
+  root. Commit all three indexes and the sitemap with the section changes. The layout
   contains shared navigation and icons. English text has Italian and German
   equivalents on the same element.
 - The [interactive scene source](tools/satellite.js) uses Three.js. Run
   `sh tools/build-satellite.sh` after edits. It builds with temporary npm
-  dependencies and leaves the self-hosted module in `assets/orbit/`.
+  dependencies. Commit the entry point and both generated chunks in `assets/orbit/`.
+- Run `python3 tools/build-map.py` to redraw the Turin map in `playground/`
+  from the geography game's municipality boundaries. The root `.htaccess`
+  redirects former project landing pages and serves the custom 404 on Apache.
 - The Blender source for [Landsat 8](tools/spacecraft/landsat.blend)
   contains the centered NASA mesh before decimation. For web export, select
   the mesh, apply a Decimate modifier in Collapse mode (ratio 0.22) and
@@ -35,6 +38,8 @@ WebGL use still renders.
 
 ## Exploring the spacecraft
 
+Desktop browsers load the animated scene during idle time. On phones,
+tablets and data-saving connections, activate a satellite to load WebGL.
 The opening orbit takes 144 seconds. Scroll position drives a pass every
 two sections and the approach to Earth at Contact. A procedural Sun and
 corona rise behind the globe there. The spacecraft move at illustrative
@@ -113,6 +118,6 @@ rebuild the satellite module.
   black elsewhere. This example has no field validation. The paper’s scores
   come from a separate evaluation in
   [Mattioli et al. (2026)](https://doi.org/10.1109/JSTARS.2026.3754258).
-- Inter, Archivo, Instrument Serif and IBM Plex Mono use the SIL Open Font
+- JetBrains Mono, Victor Mono and Instrument Sans use the SIL Open Font
   License. Font licenses are in `assets/fonts/`. The Three.js MIT license is
   in `assets/orbit/`.

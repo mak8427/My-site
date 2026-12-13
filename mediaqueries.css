@@ -225,3 +225,28 @@
   .scan:not([hidden]) { font-size: 9px; }
   .axis-tabs button { font-size: 9px; padding: 5px 2px; gap: 3px; }
 }
+@media (max-width: 960px) {
+  #hedgerows { grid-template-columns: 1fr; gap: 36px; }
+  .intro p { max-width: min(27em, 68%); }
+  .view-angle { width: min(100%, 610px); margin-inline: auto; }
+}
+@media (max-width: 760px) {
+  .intro p { max-width: min(87%, 26em); font-size: clamp(17px, 4.1vw, 20px); }
+  #contact .social { max-width: none; }
+  .posters .mission a { font-size: 9px; }
+  #orbit-view:not(.ready) ~ main .posters .mission.landsat { --dy: 32px; --angle: 150deg; }
+  #orbit-view:not(.ready) ~ main .posters .mission.sentinel { --dy: 30px; }
+  footer details div { right: 0; }
+}
+@media (max-width: 400px) {
+  footer details div { right: auto; left: 0; }
+  footer details { flex-basis: 100%; }
+}
+@media (max-width: 760px) {
+  footer { padding-bottom: 65px; }
+  .in-flight .playback { bottom: 8px; right: 8px; }
+  #contact .social { display: grid; grid-template-columns: auto auto; justify-content: start; }
+}
+@media (min-width: 401px) and (max-width: 760px) {
+  footer details div { left: 0; right: auto; }
+}

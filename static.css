@@ -1,0 +1,7 @@
+/* Direct links remain available with scripting disabled. */
+.controls :is(.language, button), .figure-tools, #view-angle, .compare input, .divider, #scroll-ruler, #title-rail { display: none; }
+.controls noscript { display: flex; align-items: center; gap: 12px; padding: 0 16px; }
+.compare .mask { clip-path: none; }
+@media (max-width: 760px) {
+  .mission.landsat { --dy: 32px; --angle: 150deg; }
+}

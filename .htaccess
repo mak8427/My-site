@@ -1,0 +1,7 @@
+ErrorDocument 404 /404.html
+ServerSignature Off
+
+# Keep existing campaign, game and notebook links usable.
+RedirectMatch 301 "^/Rp!/landing\.html$" "/playground/worlds/"
+RedirectMatch 301 "^/finance/finance\.html$" "/playground/#notebooks"
+RedirectMatch 301 "^/(CompNeur/Comp_landing|finance/Portfolios/Portfolio3/portfolio3)\.html$" "/playground/"
