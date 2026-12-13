@@ -1,0 +1,6 @@
+# Revalidate the game shell so new asset versions take effect on the next visit.
+<IfModule mod_headers.c>
+  <Files "index.html">
+    Header set Cache-Control "no-cache"
+  </Files>
+</IfModule>
