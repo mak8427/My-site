@@ -4,6 +4,7 @@ const LEGACY_BEST_TIME_KEY = 'torino-comuni:v1:best-time';
 const LEGACY_BEST_SCORE_KEY = 'torino-comuni:v1:best-score';
 const LEGACY_BEST_KEY = 'torino-comuni:v1:best';
 const LAST_PROVINCE_KEY = `${PREFIX}:last-province`;
+const LAST_PROVINCE_INFO_KEY = `${PREFIX}:last-province-info`;
 const LANGUAGE_KEY = `${PREFIX}:language`;
 
 function readJson(key, fallback) {
@@ -72,6 +73,25 @@ export function loadLastProvince(defaultProvinceCode) {
 
 export function saveLastProvince(provinceCode) {
     try { window.localStorage.setItem(LAST_PROVINCE_KEY, provinceCode); } catch { /* Session only. */ }
+}
+
+export function loadLastProvinceInfo(expectedCode) {
+    const info = readJson(LAST_PROVINCE_INFO_KEY, null);
+    if (info && info.provinceCode === expectedCode && info.assets?.metadata && info.assets?.aliases &&
+        info.assets?.municipalities && info.assets?.outline) {
+        return info;
+    }
+    return null;
+}
+
+export function saveLastProvinceInfo(province) {
+    writeJson(LAST_PROVINCE_INFO_KEY, {
+        provinceCode: province.provinceCode,
+        label: province.label,
+        sigla: province.sigla,
+        slug: province.slug,
+        assets: province.assets
+    });
 }
 
 export function loadLanguage(defaultLanguage = 'en') {

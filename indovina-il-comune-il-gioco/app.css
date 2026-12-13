@@ -1,4 +1,4 @@
-@font-face{font-family:Jersey;src:url(fonts/jersey-10-latin-400-normal.woff2);font-display:swap}
+@font-face{font-family:Jersey;src:url(fonts/jersey-10-latin-400-normal.woff2);unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+2074,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;font-display:swap}
 @font-face{font-family:Jersey;src:url(fonts/jersey-10-latin-ext-400-normal.woff2);unicode-range:U+0100-024F,U+1E00-1EFF;font-display:swap}
 @font-face{font-family:Jet;src:url(../assets/fonts/jetbrains-mono.woff2);font-display:swap}
 :root {
@@ -14,7 +14,7 @@ body {
   background-image:radial-gradient(ellipse at 49% 43%,#383167 0%,#242047 45%,transparent 80%);
 }
 body.alt { --night:#08202a; --panel:#234553; --edge:#5f8c99; --button:#355f6a; --shadow:#122d39; background-image:radial-gradient(ellipse at center,#1d645d,#102d3a 75%) }
-#sky { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:-1; }
+#sky { position:fixed; inset:0; pointer-events:none; overflow:hidden; z-index:-1; contain:strict; }
 #sky svg { width:100%;height:100% }
 body::after { content:""; position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(transparent 0 3px,#07071a0b 3px 4px); z-index:20 }
 a { color:inherit }
@@ -76,7 +76,9 @@ nav #language { font-size:23px }
 .tools .key {width:39px;height:38px;border-width:2px;font-size:26px}
 .tools .icon { width:18px }
 #map-caption,#loading { position:absolute;inset:auto 0 4px;text-align:center; font-size:12px;color:var(--dim);pointer-events:none; }
-#loading {inset:45% 0 auto; font:28px var(--title);color:var(--paper)}
+#loading { inset:45% auto auto 50%; transform:translate(-50%,-50%); font:28px var(--title); color:var(--paper); padding:10px 20px; border:2px solid var(--edge); border-radius:10px; background:#17162ed9; box-shadow:0 4px 0 var(--ink); animation:pulse-load 1.4s ease-in-out infinite }
+#board.loading #map { opacity:.35; transition:opacity .2s }
+@keyframes pulse-load { 0%,100%{opacity:.95} 50%{opacity:.55} }
 #marker,#burst { position:absolute;left:0;top:0;pointer-events:none;width:max-content;text-align:center; }
 #marker span { display:block; padding:4px 12px; background:#17162e; border:2px solid var(--gold);border-radius:6px;max-width:210px;font:21px/1 var(--title);color:var(--gold); }
 #marker i {display:block; width:20px; height:25px; margin:auto; background:center/contain no-repeat url(pin.svg)}
@@ -255,7 +257,7 @@ summary {cursor:pointer}
   #console {gap:7px 4px}
   #console .key {font-size:13px}
 }
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media(max-width:640px) {
   #console #log,#console #restart {text-wrap:balance;line-height:.85}
   .stats {justify-content:center}

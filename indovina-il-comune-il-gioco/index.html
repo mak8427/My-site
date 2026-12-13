@@ -13,7 +13,9 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="pin.svg">
   <link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="preload" href="data/provinces-manifest.json" as="fetch" crossorigin>
+  <link rel="modulepreload" href="dist/game.js?v=3">
+  <link rel="stylesheet" href="app.css?v=3">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"VideoGame","name":"Indovina il comune!","applicationCategory":"Game","operatingSystem":"Web","inLanguage":["it","en"],"description":"Indovina i comuni delle province italiane su una mappa 3D."}
   </script>
@@ -91,6 +93,6 @@
     <div id="content"></div>
   </dialog>
   <noscript>Attiva JavaScript per giocare. Enable JavaScript to play.</noscript>
-  <script type="module" src="game.js?v=2"></script>
+  <script type="module" src="dist/game.js?v=3"></script>
 </body>
 </html>

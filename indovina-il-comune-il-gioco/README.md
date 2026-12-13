@@ -6,8 +6,8 @@ draws in progress and records are saved in the browser. The previous session
 keys and modifier IDs are retained.
 
 - Run `sh tools/build-game.sh` from the portfolio root after editing the JS.
-  Commit the resulting game.js alongside the source. Three.js is bundled
-  locally. See [Three.js license](../assets/orbit/three-LICENSE.txt).
+  Commit the resulting `dist/` bundle alongside the source. Three.js is bundled
+  locally in a lazy-loaded chunk. See [Three.js license](../assets/orbit/three-LICENSE.txt).
 - Run `node indovina-il-comune-il-gioco/tests/game.mjs` with Node 22.7+.
 - After changing the province geometry, run `python3 tools/build-relief.py`
   with Pillow and NumPy. Each grid is sampled north to south over the

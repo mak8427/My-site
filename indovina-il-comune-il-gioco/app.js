@@ -1,6 +1,4 @@
 import { beginReplay } from './js/ranked-run.js';
-import { showScores } from './js/leaderboard.js';
-import { Board } from './js/map-controller.js';
 import { normalizeGuess, formatElapsed } from './js/normalize.js';
 import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, completeIfNeeded, getElapsedMs } from './js/game-state.js';
 import { scoreGuess, getLiveMultiplier, getLiveStreak } from './js/scoring.js';
@@ -11,14 +9,45 @@ import * as store from './js/storage.js';
 const $ = id=>document.getElementById(id);
 const dialog=document.querySelector('dialog');
 const input=$('guess');
+const $board=$('board'),$loading=$('loading'),$score=$('score'),$mult=$('mult'),$streak=$('streak'),$time=$('time');
+const $found=$('found'),$bar=$('bar'),$best=$('best'),$log=$('log'),$deck=$('deck'),$draw=$('draw'),$stock=$('stock'),$until=$('until');
+const $submit=$('submit'),$ranking=$('ranking'),$feedback=$('feedback'),$hand=$('hand'),$provinceName=$('province-name'),$mapCaption=$('map-caption'),$burst=$('burst');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const coarsePointer=matchMedia('(pointer:coarse)');
 let lang=store.loadLanguage(navigator.language.startsWith('it')?'it':'en')==='it'?1:0;
 const t=(en,it)=>lang?it:en;
 const local=pair=>pair.split('|')[lang];
 const fmt=v=>v.toLocaleString(t('en-US','it-IT'));
-let current,state,entries,answers,provinces,bestScore,bestTime,busy=false;
+
+const DEFAULT_PROVINCE={
+    provinceCode:'001',label:'Torino',sigla:'TO',slug:'torino',
+    assets:{
+        metadata:'./data/provinces/001-torino/municipalities.json',
+        municipalities:'./data/provinces/001-torino/municipalities.geojson',
+        outline:'./data/provinces/001-torino/outline.geojson',
+        aliases:'./data/provinces/001-torino/aliases.json'
+    }
+};
+
+let current,state,entries,answers,provinces,bestScore,bestTime,busy=false,mapReady=false;
+let found=new Set();
 let sound=false,audio;
-const board=new Board($('map'),selectTile,caption);
+let board=null,boardPromise=null,scoresModule=null;
+let tickTimer=0;
+
+const CACHE_LIMIT=10;
+const metaCache=new Map();
+const mapCache=new Map();
+function cacheSet(cache,key,value) {
+    if(cache.has(key)) cache.delete(key);
+    cache.set(key,value);
+    if(cache.size>CACHE_LIMIT) cache.delete(cache.keys().next().value);
+}
+
+function getBoard() {
+    boardPromise??=import('./js/map-controller.js').then(({Board})=>new Board($('map'),selectTile,caption));
+    return boardPromise;
+}
 
 const icons={
     plus:'M9 2h6v7h7v6h-7v7H9v-7H2V9h7z',
@@ -41,15 +70,28 @@ icon('trophy','cup');
 function backdrop() {
     let seed=903;
     const random=()=>((seed=seed*16807%2147483647)/2147483647);
-    let shapes='';
+    let purple='',blue='';
     for(let i=0;i<34;i++){
         const d=i*19;
-        shapes+='<path d="M-50 '+(395+d)+' C330 '+(134+d)+' 205 '+(820+d)+' 638 '+(626+d)+' S1260 '+(270+d)+' 1550 '+(694+d)+'" stroke="#ad97ef" opacity=".072" fill="none"/>';
-        shapes+='<path d="M220 '+(-570+d)+' Q530 '+(-25+d)+' 930 '+(-446+d)+' T1510 '+(-250+d)+'" stroke="#95b9fc" opacity=".055" fill="none"/>';
+        purple+='M-50 '+(395+d)+' C330 '+(134+d)+' 205 '+(820+d)+' 638 '+(626+d)+' S1260 '+(270+d)+' 1550 '+(694+d);
+        blue+='M220 '+(-570+d)+' Q530 '+(-25+d)+' 930 '+(-446+d)+' T1510 '+(-250+d);
     }
+    const stars=[['','',''],['','','']];
+    const opacities=['.35','.58','.80'];
+    const fills=['#dcd5ff','#ffe99a'];
     for(let i=0;i<285;i++){
-        const x=Math.round(random()*1440), y=Math.round(random()*900);
-        shapes+='<path transform="translate('+x+' '+y+')" opacity="'+(.25+random()*.64)+'" fill="'+(i%3?'#dcd5ff':'#ffe99a')+'" d="'+(i%14?'M0 0h2v2H0z':'M-1-6h2v4h2v1h3v2H2v2H1v3h-2V2h-2V1h-3v-2h4v-2h1z')+'"/>';
+        const x=Math.round(random()*1440),y=Math.round(random()*900);
+        const op=random();
+        const bucket=op<.33?0:op<.66?1:2;
+        const c=i%3?0:1;
+        stars[c][bucket]+=i%14
+            ? 'M'+x+' '+y+'h2v2h-2z'
+            : 'M'+(x-1)+' '+(y-6)+'h2v4h2v1h3v2h-3v2h-1v3h-2v-3h-2v-1h-3v-2h4v-2h1z';
+    }
+    let shapes='<path d="'+purple+'" stroke="#ad97ef" opacity=".072" fill="none"/>'+
+        '<path d="'+blue+'" stroke="#95b9fc" opacity=".055" fill="none"/>';
+    for(let c=0;c<2;c++) for(let b=0;b<3;b++) {
+        if(stars[c][b]) shapes+='<path d="'+stars[c][b]+'" fill="'+fills[c]+'" opacity="'+opacities[b]+'"/>';
     }
     $('sky').innerHTML='<svg viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">'+shapes+'</svg>';
 }
@@ -69,11 +111,12 @@ function play(...notes) {
     });
 }
 function animate(el,frames,duration=320,delay=0) {
-    if(!reduced.matches) el.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.15,.76,.35,1)'});
+    if(el&&!reduced.matches) el.animate(frames,{duration,delay,fill:'backwards',easing:'cubic-bezier(.15,.76,.35,1)'});
 }
 function label(id,text) {
-    $(id).setAttribute('aria-label',text);
-    if(id!=='guess') $(id).title=text;
+    const el=$(id);
+    el.setAttribute('aria-label',text);
+    if(id!=='guess') el.title=text;
 }
 function copy() {
     document.documentElement.lang=t('en','it');
@@ -93,22 +136,22 @@ function copy() {
     label('minus',t('Zoom out','Riduci'));
     label('close',t('Close','Chiudi'));
     label('map',t('Map. Arrows rotate, + and − zoom. Home resets.','Mappa. Frecce per ruotare, + e − per lo zoom. Home per ripristinare.'));
-    if(current) render();
+    if(current&&state) render();
 }
 
 function feedback(message,kind='') {
-    $('feedback').textContent=message;
-    $('feedback').className=kind;
+    $feedback.textContent=message;
+    $feedback.className=kind;
 }
 function caption(code) {
     const town=entries?.get(code);
-    $('map-caption').textContent=town ?
-        (board.found.has(code)?town.officialName:'???')+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
-        (matchMedia('(pointer:coarse)').matches?t('Drag to rotate · Pinch to zoom','Trascina per ruotare · Pizzica per lo zoom'):
+    $mapCaption.textContent=town ?
+        (found.has(code)?town.officialName:'???')+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
+        (coarsePointer.matches?t('Drag to rotate · Pinch to zoom','Trascina per ruotare · Pizzica per lo zoom'):
         t('Drag to rotate · Scroll to zoom','Trascina per ruotare · Scorri per lo zoom'));
 }
 function selectTile(code) {
-    if(busy||!entries) return;
+    if(busy||!entries||!board||!mapReady) return;
     board.focus(code);
     caption(code);
     if(code) play(392);
@@ -117,30 +160,49 @@ function save() {store.saveSession(current.provinceCode,state)}
 function tick() {
     if (!state) return;
     const now=state.completedAt||Date.now();
-    const values={mult:'×'+getLiveMultiplier(state,now).toFixed(2),streak:String(getLiveStreak(state,now)),time:formatElapsed(getElapsedMs(state,now))};
-    for (const [id,value] of Object.entries(values)) if($(id).textContent!==value) $(id).textContent=value;
+    const m='×'+getLiveMultiplier(state,now).toFixed(2);
+    const s=String(getLiveStreak(state,now));
+    const el=formatElapsed(getElapsedMs(state,now));
+    if($mult.textContent!==m) $mult.textContent=m;
+    if($streak.textContent!==s) $streak.textContent=s;
+    if($time.textContent!==el) $time.textContent=el;
 }
+function scheduleTick() {
+    clearTimeout(tickTimer);
+    tickTimer=0;
+    if(document.hidden||!state||!state.startedAt||state.completedAt) return;
+    const now=Date.now();
+    const comboActive=Boolean(state.lastCorrectAt&&now-state.lastCorrectAt<=8200);
+    const delay=comboActive?200:Math.max(50,1000-(getElapsedMs(state,now)%1000));
+    tickTimer=setTimeout(()=>{tick();scheduleTick()},delay);
+}
+document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){clearTimeout(tickTimer);tickTimer=0}
+    else{tick();scheduleTick()}
+});
 function stats() {
     tick();
+    scheduleTick();
     const count=state.foundCodes.length;
-    $('score').textContent=fmt(state.score);
-    $('score').classList.toggle('big',state.score>=100000);
-    $('best').textContent=bestScore?fmt(bestScore.score):'—';
-    $('found').textContent=count+' / '+entries.size;
-    $('bar').style.width=count*100/entries.size+'%';
-    $('log').textContent=state.completedAt?t('Results','Risultati'):t('Found list','Elenco comuni');
+    $score.textContent=fmt(state.score);
+    $score.classList.toggle('big',state.score>=100000);
+    $best.textContent=bestScore?fmt(bestScore.score):'—';
+    $found.textContent=count+' / '+entries.size;
+    $bar.style.width=count*100/entries.size+'%';
+    $log.textContent=state.completedAt?t('Results','Risultati'):t('Found list','Elenco comuni');
     const pending=state.deck.pending;
     const available=pending||draws(state)>0;
-    $('deck').classList.toggle('ready',Boolean(available&&!state.completedAt));
-    $('draw').textContent=state.completedAt?t('Deck','Mazzo'):pending?t('Pick a card','Scegli carta'):available?t('Draw card','Pesca carta'):t('Draw pile','Mazzo');
-    $('stock').textContent=state.deck.stock.length;
-    $('stock').title=state.deck.stock.length+t(' cards left',' carte rimaste');
-    $('until').textContent=state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
+    $deck.classList.toggle('ready',Boolean(available&&!state.completedAt));
+    $draw.textContent=state.completedAt?t('Deck','Mazzo'):pending?t('Pick a card','Scegli carta'):available?t('Draw card','Pesca carta'):t('Draw pile','Mazzo');
+    $stock.textContent=state.deck.stock.length;
+    $stock.title=state.deck.stock.length+t(' cards left',' carte rimaste');
+    $until.textContent=state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
         (draws(state)===1?t('1 draw ready','1 pesca pronta'):draws(state)+t(' draws ready',' pescate pronte')):
         t('Next in ','Mancano ')+(interval-count%interval)+t(' finds',' comuni');
     input.disabled=busy||Boolean(state.completedAt);
-    $('submit').disabled=input.disabled;
-    $('deck').disabled=$('ranking').disabled=busy;
+    $submit.disabled=input.disabled;
+    $deck.disabled=busy;
+    $ranking.disabled=busy||!provinces;
 }
 function cardRow(id,action) {
     const data=cards[id];
@@ -155,11 +217,13 @@ function cardRow(id,action) {
     return row;
 }
 function hand(deal=false) {
-    $('hand').replaceChildren(...state.activeModifiers.map((id,i)=>{
-        const row=cardRow(id,()=>inspect(id));
-        if(deal&&!reduced.matches) requestAnimationFrame(()=>{
-            const start=$('deck').getBoundingClientRect();
-            const end=row.getBoundingClientRect();
+    const rows=state.activeModifiers.map(id=>cardRow(id,()=>inspect(id)));
+    $hand.replaceChildren(...rows);
+    if(deal&&!reduced.matches) requestAnimationFrame(()=>{
+        const start=$deck.getBoundingClientRect();
+        const ends=rows.map(row=>row.getBoundingClientRect());
+        rows.forEach((row,i)=>{
+            const end=ends[i];
             animate(row.querySelector('.card'),[
                 {opacity:0,transform:'translate('+(start.left-end.left)+'px,'+(start.top-end.top)+'px) rotate(-18deg) scale(.43)'},
                 {opacity:1,offset:.36},
@@ -167,12 +231,11 @@ function hand(deal=false) {
             ],480,100*i);
             animate(row.lastElementChild,[{opacity:0},{opacity:1}],220,190+i*100);
         });
-        return row;
-    }));
+    });
 }
 function render() {
     document.title=current.label+' · Indovina il comune!';
-    $('province-name').textContent=current.label;
+    $provinceName.textContent=current.label;
     label('province',t('Change province','Cambia provincia')+' · '+current.label);
     stats();hand(true);caption();
     feedback(state.completedAt?t('Province complete!','Provincia completata!'):state.foundCodes.length?
@@ -225,7 +288,7 @@ function showDeck() {
     const finish=i=>{
         state.replay?.events.push([i,state.deck.pending]);
         resolve(state,i);save();stats();hand();dialog.close();play(660,880);
-        if(i>=0) flash($('hand').children[i]);
+        if(i>=0) flash($hand.children[i]);
     };
     state.activeModifiers.forEach((id,i)=>options.append(cardRow(id,()=>finish(i))));
     content.append(incoming,desc,options,button(t('Discard new card','Scarta la nuova carta'),()=>finish(-1),'red'));
@@ -240,11 +303,12 @@ function records() {
     const best=document.createElement('p');
     best.textContent=t('Best time ','Tempo record ')+(bestTime?formatElapsed(bestTime.elapsedMs):'—')+' · '+t('Best score ','Record ')+(bestScore?fmt(bestScore.score):'—');
     content.append(info,statsLine,best);
-    content.append(button(t('Leaderboard','Classifica'),ranking,'yellow'));
+    if(provinces) content.append(button(t('Leaderboard','Classifica'),ranking,'yellow'));
     if(state.completedAt)content.append(button(t('New run','Nuova partita'),restart));
     const list=document.createElement('div');list.className='list';
-    for(const code of [...state.foundCodes].reverse()) {
-        list.append(button(entries.get(code).officialName,()=>{dialog.close();board.focus(code,true)}));
+    for(let i=state.foundCodes.length-1;i>=0;i--) {
+        const code=state.foundCodes[i];
+        list.append(button(entries.get(code).officialName,()=>{dialog.close();if(board&&mapReady)board.focus(code,true)}));
     }
     content.append(list);
 }
@@ -257,7 +321,8 @@ function restart() {
     content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),()=>{
         dialog.close();
         state=createEmptyState();restoreDeck(state);beginReplay(state);
-        board.found.clear();board.focus(null);board.reset();
+        found.clear();
+        if(board&&mapReady){board.clearFound();board.focus(null);board.reset()}
         input.value='';save();render();play(523,659,784);
     },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
 }
@@ -271,15 +336,17 @@ function provincesMenu() {
     const list=document.createElement('div');list.className='list';
     const update=()=>{
         const query=normalizeGuess(field.value);
-        const shown=provinces.filter(p=>normalizeGuess(p.label+' '+p.sigla+' '+p.slug).includes(query));
-        const rank=p=>p.sigla.toLowerCase()===query?0:normalizeGuess(p.label).startsWith(query)?1:2;
-        shown.sort((a,b)=>rank(a)-rank(b));
+        const shown=query?provinces.filter(p=>p._search.includes(query)):provinces.slice();
+        if(query) {
+            const rank=p=>p._sigla===query?0:p._label.startsWith(query)?1:2;
+            shown.sort((a,b)=>rank(a)-rank(b));
+        }
         list.replaceChildren(...shown.map(p=>{
             const b=button(p.label+' · '+p.sigla,()=>{
                 dialog.close();
-                if(current!==p)loadProvince(p);
+                if(current?.provinceCode!==p.provinceCode)loadProvince(p);
             });
-            if(current===p)b.classList.add('current');
+            if(current?.provinceCode===p.provinceCode)b.classList.add('current');
             return b;
         }));
         if(!shown.length)list.textContent=t('No matches','Nessun risultato');
@@ -299,19 +366,19 @@ function flash(el) {
     animate(el,[{transform:'scale(1)'},{transform:'scale(1.11) rotate(-2deg)',filter:'brightness(1.7)'},{transform:'none'}],540);
 }
 function burst(event,code) {
-    const p=board.position(code);
-    const tag=$('burst');
-    tag.style.left=Math.max(70,Math.min(board.w-70,p.x))+'px';
-    tag.style.top=Math.max(120,p.y)+'px';
-    tag.textContent='+'+fmt(event.points);
-    tag.hidden=false;
-    for(const a of tag.getAnimations())a.cancel();
+    const p=board&&mapReady&&board.scale?board.position(code):{x:$board.clientWidth/2,y:$board.clientHeight/2};
+    const w=board&&mapReady&&board.w?board.w:$board.clientWidth;
+    $burst.style.left=Math.max(70,Math.min(w-70,p.x))+'px';
+    $burst.style.top=Math.max(120,p.y)+'px';
+    $burst.textContent='+'+fmt(event.points);
+    $burst.hidden=false;
+    for(const a of $burst.getAnimations())a.cancel();
     clearTimeout(burst.timer);
-    animate(tag,[{opacity:0,transform:'translate(-50%,-90%) scale(.6)'},{opacity:1,offset:.18,transform:'translate(-50%,-170%) scale(1.2)'},{opacity:1,offset:.76,transform:'translate(-50%,-180%)'},{opacity:0,transform:'translate(-50%,-200%)'}],1200);
-    if(reduced.matches) tag.hidden=true;
-    burst.timer=setTimeout(()=>tag.hidden=true,1190);
-    flash($('score'));
-    for(const id of event.triggered) flash($('hand').querySelector('[data-card="'+id+'"]'));
+    animate($burst,[{opacity:0,transform:'translate(-50%,-90%) scale(.6)'},{opacity:1,offset:.18,transform:'translate(-50%,-170%) scale(1.2)'},{opacity:1,offset:.76,transform:'translate(-50%,-180%)'},{opacity:0,transform:'translate(-50%,-200%)'}],1200);
+    if(reduced.matches) $burst.hidden=true;
+    burst.timer=setTimeout(()=>$burst.hidden=true,1190);
+    flash($score);
+    for(const id of event.triggered) flash($hand.querySelector('[data-card="'+id+'"]'));
 }
 function submit(value) {
     if(!state||busy||state.completedAt)return;
@@ -327,9 +394,9 @@ function submit(value) {
     }
     input.value='';
     const entry=entries.get(code);
-    if(board.found.has(code)){
+    if(found.has(code)){
         feedback(entry.officialName+t(' already found',' già trovato'));
-        board.focus(code,true);
+        if(board&&mapReady) board.focus(code,true);
         return;
     }
     const timestamp=Date.now();
@@ -337,7 +404,8 @@ function submit(value) {
     state.replay?.events.push([code,timestamp-(state.startedAt??timestamp),state.lastGuessWasMiss]);
     registerCorrectGuess(state,{code,...event,timestamp});
     completeIfNeeded(state,entries.size);
-    board.found.add(code);board.focus(code,true);
+    found.add(code);
+    if(board&&mapReady){board.markFound(code);board.focus(code,true)}
     if(state.completedAt) {
         const elapsedMs=getElapsedMs(state);
         if(!bestTime||elapsedMs<bestTime.elapsedMs) {
@@ -350,72 +418,146 @@ function submit(value) {
     save();stats();caption();burst(event,code);
     feedback(entry.officialName+' · '+event.chips+' × '+event.multiplier.toFixed(2)+' = +'+fmt(event.points),'good');
     play(523,659,784,...event.triggered.map((_,i)=>988+i*120));
-    if(state.foundCodes.length%interval===0) flash($('deck'));
+    if(state.foundCodes.length%interval===0) flash($deck);
     if(state.completedAt) {play(392,523,659,784,1046);records()}
 }
 
-async function fetchFile(url,bytes=false) {
-    const response=await fetch(url);
+async function fetchFile(url,bytes=false,signal,priority) {
+    const opts={};
+    if(signal) opts.signal=signal;
+    if(priority) opts.priority=priority;
+    const response=await fetch(url,opts);
     if(!response.ok) throw Error(url);
     return bytes?new Uint8Array(await response.arrayBuffer()):response.json();
 }
-let ticket=0;
+function buildMeta(meta,aliases) {
+    const map=new Map(meta.municipalities.map(e=>[e.istatCode,e]));
+    const ans=new Map(Object.entries(aliases));
+    for(const entry of map.values()){
+        for(const alias of entry.aliases)ans.set(normalizeGuess(alias),entry.istatCode);
+    }
+    // A complete official name always beats a shorter alias.
+    for(const entry of map.values()){
+        ans.set(normalizeGuess(entry.officialName),entry.istatCode);
+    }
+    return {entries:map,answers:ans};
+}
+
+let ticket=0,controller=null;
 async function loadProvince(province) {
     const turn=++ticket;
-    busy=true;
-    $('loading').textContent=t('Building terrain…','Creo la mappa…');
-    $('loading').hidden=false;
-    input.disabled=$('submit').disabled=$('ranking').disabled=true;
+    controller?.abort();
+    controller=new AbortController();
+    const {signal}=controller;
+    const {assets,provinceCode:code}=province;
+    const cachedMeta=metaCache.get(code);
+    const cachedMap=mapCache.get(code);
+
+    busy=!cachedMeta;
+    mapReady=false;
+    if(!cachedMap||!board) {
+        $board.classList.add('loading');
+        $loading.textContent=t('Building terrain…','Creo la mappa…');
+        $loading.hidden=false;
+    }
+    if(busy) input.disabled=$submit.disabled=$ranking.disabled=$deck.disabled=true;
+
+    // Prioritize tiny gameplay metadata on cold loads so input & cards go live before the 3D chunk/geometry saturate slow links.
+    const metaPromise=cachedMeta
+        ? Promise.resolve(cachedMeta)
+        : Promise.all([
+            fetchFile(assets.metadata,false,signal,'high'),
+            fetchFile(assets.aliases,false,signal,'high')
+        ]).then(([meta,aliases])=>{
+            const parsed=buildMeta(meta,aliases);
+            cacheSet(metaCache,code,parsed);
+            return parsed;
+        });
+
+    let boardLoad,mapPromise;
+    const startMap=()=>{
+        boardLoad??=getBoard();
+        mapPromise??=cachedMap
+            ? Promise.resolve(cachedMap)
+            : Promise.all([
+                fetchFile(assets.municipalities,false,signal),
+                fetchFile(assets.outline,false,signal),
+                fetchFile('./data/relief/'+code+'.bin',true,signal)
+            ]).then(([regions,outline,relief])=>{
+                const parsed={regions,outline,relief};
+                cacheSet(mapCache,code,parsed);
+                return parsed;
+            });
+    };
+    if(cachedMeta) startMap();
+
     try {
-        const {assets,provinceCode:code}=province;
-        const [meta,aliases,regions,outline,relief]=await Promise.all([
-            fetchFile(assets.metadata),fetchFile(assets.aliases),fetchFile(assets.municipalities),
-            fetchFile(assets.outline),fetchFile('./data/relief/'+code+'.bin',true)
-        ]);
-        if(turn!==ticket)return;
+        const parsedMeta=await metaPromise;
+        if(turn!==ticket||signal.aborted)return;
+        startMap();
         current=province;
-        entries=new Map(meta.municipalities.map(e=>[e.istatCode,e]));
-        answers=new Map(Object.entries(aliases));
-        for(const entry of entries.values()){
-            for(const alias of entry.aliases)answers.set(normalizeGuess(alias),entry.istatCode);
-        }
-        // A complete official name always beats a shorter alias.
-        for(const entry of entries.values()){
-            answers.set(normalizeGuess(entry.officialName),entry.istatCode);
-        }
+        entries=parsedMeta.entries;
+        answers=parsedMeta.answers;
         const raw=store.loadSession(code);
         state=restoreState(raw,entries.keys());
         restoreDeck(state,raw);
         beginReplay(state,raw);
+        found=new Set(state.foundCodes);
         bestTime=store.loadBestTime(code);bestScore=store.loadBestScore(code);
-        board.load(regions,outline,relief,entries,state.foundCodes);
         store.saveLastProvince(code);
+        store.saveLastProvinceInfo(province);
         busy=false;input.value='';
         save();render();
-        $('loading').hidden=true;
-        animate(board.canvas,[{opacity:0,transform:'translateY(12px) scale(.96)'},{opacity:1,transform:'none'}],420);
     } catch(error) {
-        if(turn!==ticket)return;
+        if(error?.name==='AbortError'||turn!==ticket)return;
         busy=false;
-        $('loading').hidden=Boolean(state);
-        $('loading').textContent=t('Could not load map','Mappa non disponibile');
+        $board.classList.remove('loading');
+        $loading.hidden=Boolean(state);
+        $loading.textContent=t('Could not load map','Mappa non disponibile');
         feedback(t('Choose another province or retry','Riprova o cambia provincia'),'error');
         if(state)stats();
         console.error(error);
+        return;
+    }
+
+    try {
+        const [loadedBoard,parsedMap]=await Promise.all([boardLoad,mapPromise]);
+        if(turn!==ticket||signal.aborted)return;
+        board=loadedBoard;
+        board.load(parsedMap.regions,parsedMap.outline,parsedMap.relief,entries,state.foundCodes);
+        mapReady=true;
+        $board.classList.remove('loading');
+        $loading.hidden=true;
+        caption();
+        animate(board.canvas,[{opacity:0,transform:'translateY(12px) scale(.96)'},{opacity:1,transform:'none'}],420);
+    } catch(error) {
+        if(error?.name==='AbortError'||turn!==ticket)return;
+        $board.classList.remove('loading');
+        $loading.hidden=false;
+        $loading.textContent=t('Could not load map','Mappa non disponibile');
+        feedback(t('Choose another province or retry','Riprova o cambia provincia'),'error');
+        console.error(error);
     }
 }
-$('plus').onclick=()=>board.magnify(1.35);
-$('minus').onclick=()=>board.magnify(1/1.35);
-$('center').onclick=()=>{board.reset();board.focus(null);caption()};
-function ranking() {
-    if(state&&!busy) showScores({current,state,provinces,t,fmt,modal,button});
+
+$('plus').onclick=()=>{if(board&&mapReady)board.magnify(1.35)};
+$('minus').onclick=()=>{if(board&&mapReady)board.magnify(1/1.35)};
+$('center').onclick=()=>{if(board&&mapReady){board.reset();board.focus(null);caption()}};
+async function ranking() {
+    if(!state||busy||!provinces) return;
+    try {
+        scoresModule??=await import('./js/leaderboard.js');
+        if(state&&!busy) scoresModule.showScores({current,state,provinces,t,fmt,modal,button});
+    } catch(error) {
+        console.error(error);
+    }
 }
-$('ranking').onclick=ranking;
-$('log').onclick=()=>{if(state&&!busy)records()};
+$ranking.onclick=ranking;
+$log.onclick=()=>{if(state&&!busy)records()};
 $('help').onclick=help;
 $('province').onclick=provincesMenu;
 $('restart').onclick=restart;
-$('deck').onclick=showDeck;
+$deck.onclick=showDeck;
 $('close').onclick=()=>dialog.close();
 dialog.onclick=e=>{
     const r=dialog.getBoundingClientRect();
@@ -437,9 +579,26 @@ document.addEventListener('keydown',e=>{
     if(e.key.length===1&&/\p{L}/u.test(e.key))input.focus();
 });
 copy();
-setInterval(tick,200);
+
+// Start loading the manifest and the initial province in parallel to avoid a serial waterfall.
+const lastCode=store.loadLastProvince('001');
+const earlyProvince=lastCode==='001'?DEFAULT_PROVINCE:store.loadLastProvinceInfo(lastCode);
+if(earlyProvince) loadProvince(earlyProvince);
+
 fetchFile('./data/provinces-manifest.json').then(manifest=>{
     provinces=manifest.provinces;
-    const last=store.loadLastProvince(manifest.defaultProvinceCode);
-    loadProvince(provinces.find(p=>p.provinceCode===last)||provinces[0]);
-}).catch(()=>{$('loading').textContent=t('Reload to try again','Ricarica per riprovare')});
+    for(const p of provinces) {
+        p._label=normalizeGuess(p.label);
+        p._sigla=p.sigla.toLowerCase();
+        p._search=normalizeGuess(p.label+' '+p.sigla+' '+p.slug);
+    }
+    const target=provinces.find(p=>p.provinceCode===lastCode)||provinces.find(p=>p.provinceCode===manifest.defaultProvinceCode)||provinces[0];
+    if(state&&!busy) $ranking.disabled=false;
+    if(current?.provinceCode===target.provinceCode) {
+        current=target;
+    } else if(!earlyProvince) {
+        loadProvince(target);
+    }
+}).catch(()=>{
+    if(!current) $loading.textContent=t('Reload to try again','Ricarica per riprovare');
+});

@@ -7,4 +7,5 @@ if [ -z "${NODE_PATH:-}" ]; then
   npm install --prefix "$temp" --no-audit --no-fund three@0.187.0 esbuild@0.28.2
   export NODE_PATH="$temp/node_modules"
 fi
-"$NODE_PATH/.bin/esbuild" app.js --bundle --format=esm --minify --outfile=game.js
+rm -rf dist game.js
+"$NODE_PATH/.bin/esbuild" app.js --bundle --splitting --format=esm --minify --outdir=dist --entry-names=game --chunk-names='[name]-[hash]'

@@ -151,9 +151,12 @@ function art(symbol,p,q,o) {
     star(12,18,white);star(38,51,gold);
 }
 
-export function cardFace(id) {
-    const [, , , , ,symbol,suit]=cards[id];
-    const [main,dark,shine,deep,,mark]=suits[suit];
+const suitCache = new Array(suits.length);
+const faceCache = new Map();
+
+function suitBackdrop(suit) {
+    if (suitCache[suit]) return suitCache[suit];
+    const [main,dark,shine,deep]=suits[suit];
     const canvas=document.createElement('canvas');
     canvas.width=50;canvas.height=70;
     const c=canvas.getContext('2d');
@@ -168,6 +171,18 @@ export function cardFace(id) {
         const t=Math.hypot(y-35,x-25);
         rect(x,y,1,1,t<19?(a<0?main:shine):a<0?deep:dark);
     }
+    suitCache[suit]=canvas;
+    return canvas;
+}
+
+function renderCard(id) {
+    const [, , , , ,symbol,suit]=cards[id];
+    const [main,dark,shine,, ,mark]=suits[suit];
+    const canvas=document.createElement('canvas');
+    canvas.width=50;canvas.height=70;
+    const c=canvas.getContext('2d');
+    c.drawImage(suitBackdrop(suit),0,0);
+    const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)};
     art(symbol,main,dark,c);
     for(let i=0;i<2;i++){
         rect(2,2,11,12,paper);
@@ -175,6 +190,18 @@ export function cardFace(id) {
         rect(39,7,3,3,shine);rect(6,50,2,2,paper);
         c.translate(50,70);c.rotate(Math.PI);
     }
+    return canvas;
+}
+
+export function cardFace(id) {
+    let cached=faceCache.get(id);
+    if(!cached) {
+        cached=renderCard(id);
+        faceCache.set(id,cached);
+    }
+    const canvas=document.createElement('canvas');
+    canvas.width=50;canvas.height=70;
+    canvas.getContext('2d').drawImage(cached,0,0);
     const el=document.createElement('span');
     el.className='card'; el.setAttribute('aria-hidden','true');el.append(canvas);
     return el;

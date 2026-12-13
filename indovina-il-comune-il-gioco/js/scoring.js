@@ -232,11 +232,17 @@ export function getModifiersById(ids) {
 }
 
 export function scoreGuess({ state, entry, lastEntry, timestamp }) {
-    const neighbors = new Set(entry.neighbors || []);
+    const neighborList = entry.neighbors || [];
+    const neighbors = new Set(neighborList);
     const timeSinceLastCorrect = state.lastCorrectAt ? timestamp - state.lastCorrectAt : null;
     const comboAlive = timeSinceLastCorrect !== null && timeSinceLastCorrect <= COMBO_WINDOW_MS;
     const streak = comboAlive ? state.activeStreak + 1 : 1;
-    const foundNeighborCount = state.foundCodes.filter(code => neighbors.has(code)).length;
+    let foundNeighborCount = 0;
+    if (neighbors.size > 0) {
+        for (let i = 0; i < state.foundCodes.length; i++) {
+            if (neighbors.has(state.foundCodes[i])) foundNeighborCount++;
+        }
+    }
     const isAdjacentToLast = Boolean(lastEntry && neighbors.has(lastEntry.istatCode));
     const sameInitialAsLast = Boolean(
         lastEntry && entry.officialName.charAt(0).toLowerCase() === lastEntry.officialName.charAt(0).toLowerCase()
