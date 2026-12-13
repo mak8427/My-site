@@ -1441,6 +1441,9 @@ body.exploring { overflow: hidden; }
 .viewer-info:has(.experiment:not([hidden])) #part-info { font-size: 15px; }
 
 /* ArtCraft-inspired moving vernier ruler & curved section-title conveyor. */
+@media (min-width: 1200px) {
+  .scene-footer { padding-right: 150px; }
+}
 @media (min-width: 761px) {
   html { scrollbar-width: none; }
   html::-webkit-scrollbar { display: none; }
@@ -1501,6 +1504,10 @@ body:has(.annotation.expanded) #scroll-ruler {
   letter-spacing: .04em;
   white-space: pre;
   text-shadow: 0 0 6px var(--bg), 0 0 12px var(--bg);
+}
+.rail-hero-char {
+  font-weight: 800;
+  text-shadow: none;
 }
 .rail-probe {
   position: fixed;

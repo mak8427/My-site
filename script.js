@@ -170,28 +170,34 @@ function measureAdvances(text) {
     return [...text].map(ch => ch === " " ? 8 : 15);
 }
 
-// Measure each character's exact viewport center & scale inside the landing <h1>
-// (at scrollY = 0) so the hero wordmark drags seamlessly right from its real position.
+// Measure each character's exact geometry from <h1>'s bounding box directly
+// (avoids browser Range.getBoundingClientRect() quirks under CSS transforms and
+// stays accurate across language switches, zoom levels, and resizes).
+let heroMetrics = null;
+const profileEl = document.querySelector("#profile");
 function measureHeroGlyphs() {
-    if (!heroTitle || (window.scrollY > 10 && heroGlyphs.length)) return;
-    heroGlyphs = [];
-    const node = heroTitle.firstChild;
-    if (!node || node.nodeType !== Node.TEXT_NODE) return;
-    const text = node.textContent;
-    const fontSize = parseFloat(getComputedStyle(heroTitle).fontSize) || 76;
-    const scale = fontSize / BASE_TITLE_PX;
-    const scrollOffset = window.scrollY;
-    const range = document.createRange();
-    for (let i = 0; i < text.length; i++) {
-        range.setStart(node, i);
-        range.setEnd(node, i + 1);
-        const r = range.getBoundingClientRect();
-        heroGlyphs.push({
-            x: r.left + r.width / 2,
-            y: r.top + r.height / 2 + scrollOffset,
-            scale
-        });
-    }
+    if (!heroTitle) return;
+    const text = heroTitle.textContent.trim();
+    if (!text) return;
+    const hr = heroTitle.getBoundingClientRect();
+    if (!hr.width || !hr.height) return;
+    const cs = getComputedStyle(heroTitle);
+    const padL = parseFloat(cs.paddingLeft) || 0;
+    const padR = parseFloat(cs.paddingRight) || 0;
+    const textLeft = hr.left + padL;
+    const textWidth = Math.max(1, hr.width - padL - padR);
+    const fontSize = parseFloat(cs.fontSize) || 76;
+    const currentLift = parseFloat(profileEl?.style.getPropertyValue("--lift")) || 0;
+    const docCenterY = hr.top + window.scrollY + currentLift + hr.height / 2;
+    const profileH = profileEl?.clientHeight || window.innerHeight;
+    heroMetrics = {
+        len: text.length,
+        textLeft,
+        textWidth,
+        docCenterY,
+        profileH,
+        scale: fontSize / BASE_TITLE_PX
+    };
 }
 
 function rebuildTitleRail() {
@@ -207,7 +213,7 @@ function rebuildTitleRail() {
         const total = widths.reduce((sum, w) => sum + w, 0);
         const spans = [...text].map(ch => {
             const span = document.createElement("span");
-            span.className = "rail-char";
+            span.className = idx === 0 ? "rail-char rail-hero-char" : "rail-char";
             span.textContent = ch;
             railLetters.append(span);
             return span;
@@ -327,13 +333,13 @@ function updateTitleRail(scrollY) {
     const railX = vw - 42;
     const R = 64;
     const topBase = header + 18;
-    const botBase = vh - 168;
+    const botBase = vh - 196;
     const rowH = 17;
     const n = titleEntries.length;
 
     // 1. ArtCraft-style hero wordmark letter-by-letter drag from center <h1> into top-right!
     const heroEntry = titleEntries[0];
-    const heroDrag = Math.max(0, Math.min(1, (scrollY - 12) / 360));
+    const heroDrag = Math.max(0, Math.min(1, (scrollY - 2) / 340));
     const nextHeroProg = n > 1
         ? Math.max(0, Math.min(1, (scrollY - Math.max(0, (sectionTops[1] || 800) - 520)) / 520))
         : 0;
@@ -352,9 +358,10 @@ function updateTitleRail(scrollY) {
     let activeIdx = 0;
     for (let i = 1; i < n; i++) if (p[i] >= .92) activeIdx = i;
 
-    // Render hero entry (i = 0) with staggered right-to-left letter dragging!
+    // Render hero entry (i = 0) with smooth staggered right-to-left letter dragging!
     if (heroEntry) {
-        const showFloatingHero = heroDrag > 0 && heroGlyphs.length === heroEntry.spans.length;
+        if (!heroMetrics || heroMetrics.len !== heroEntry.spans.length) measureHeroGlyphs();
+        const showFloatingHero = (heroDrag > 0 || window.scrollY > 2) && heroMetrics && heroMetrics.len === heroEntry.spans.length;
         if (heroTitle) heroTitle.style.visibility = showFloatingHero ? "hidden" : "";
         const heroHovered = hoveredRail === 0;
         const targetSc = activeIdx === 0
@@ -366,6 +373,10 @@ function updateTitleRail(scrollY) {
         const heroFadeOut = activeIdx > 2 ? 0 : 1;
         let cursor = 0;
         const len = heroEntry.spans.length;
+        const hm = heroMetrics;
+        const pNorm = hm ? Math.max(0, Math.min(1, scrollY / Math.max(1, hm.profileH))) : 0;
+        const heroLift = hm ? hm.profileH * (pNorm * pNorm * (3 - 2 * pNorm)) * .24 : 0;
+        const rawStartY = hm ? hm.docCenterY - scrollY - heroLift : topBase;
         for (let c = 0; c < len; c++) {
             const span = heroEntry.spans[c];
             const w = heroEntry.widths[c];
@@ -375,23 +386,22 @@ function updateTitleRail(scrollY) {
                 span.style.opacity = "0";
                 continue;
             }
-            // Rightmost letter leads (staggered drag across the screen just like ArtCraft!).
-            const delay = ((len - 1 - c) / Math.max(1, len - 1)) * .52;
+            // Rightmost letter leads smoothly into the top-right slot without clipping the header.
+            const delay = ((len - 1 - c) / Math.max(1, len - 1)) * .34;
             const localT = Math.max(0, Math.min(1, (heroDrag - delay) / (1 - delay)));
             const ease = localT < .5
                 ? 4 * localT * localT * localT
                 : 1 - Math.pow(-2 * localT + 2, 3) / 2;
-            const g = heroGlyphs[c];
-            const startX = g.x;
-            const startY = g.y - scrollY * .55;
+            const scaleEase = Math.pow(localT, .75);
+            const sc = hm.scale + (targetSc - hm.scale) * scaleEase;
+            const minSafeY = header + 14 + (BASE_TITLE_PX * sc) * .52;
+            const startY = Math.max(minSafeY, rawStartY);
+            const startX = hm.textLeft + ((c + .5) / len) * hm.textWidth;
             const endX = rightX - (heroEntry.total - mid) * targetSc;
             const endY = heroEndY;
-            // Subtle upward-right arc while dragging across the screen.
-            const arcLift = Math.sin(ease * Math.PI) * -18;
             const x = startX + (endX - startX) * ease;
-            const y = startY + (endY - startY) * ease + arcLift;
-            const sc = g.scale + (targetSc - g.scale) * ease;
-            const rot = Math.sin(ease * Math.PI) * -6 * (1 - ease);
+            const y = Math.max(header + 10, startY + (endY - startY) * ease);
+            const rot = Math.sin(ease * Math.PI) * -4 * (1 - ease);
             const bright = heroHovered ? 100 : (activeIdx === 0 ? Math.round(100 - heroShrunk * 60) : 40);
             span.style.opacity = "1";
             span.style.color = heroHovered
@@ -510,9 +520,10 @@ function updateTitleRail(scrollY) {
 }
 
 let lastPct = -1, lastActiveIdx = -1, lastDocHeight = 0;
-function updateRuler() {
+let railScrollY = window.scrollY, railLastTime = 0;
+function updateRuler(smooth = false, now = performance.now()) {
     trackSection();
-    if (!ruler || !rulerCursor || !rulerTrack) return;
+    if (!ruler || !rulerCursor || !rulerTrack) return false;
     const total = cachedMaxScroll;
     const scrollY = window.scrollY;
     const ratio = Math.max(0, Math.min(1, scrollY / total));
@@ -576,15 +587,33 @@ function updateRuler() {
         ruler.setAttribute("aria-valuetext", pct + "%" + (name ? " · " + name : ""));
         sectionMarks.forEach(({ section, mark }) => mark.classList.toggle("active", section === active));
     }
-    updateTitleRail(scrollY);
+
+    // Smoothly damp title-rail scroll position so mouse-wheel steps glide instead of jumping.
+    const dt = railLastTime ? Math.min(.05, (now - railLastTime) / 1000) : .016;
+    railLastTime = now;
+    const diff = scrollY - railScrollY;
+    let needsMore = false;
+    if (!smooth || motionPreference.matches || Math.abs(diff) < .35) {
+        railScrollY = scrollY;
+    } else {
+        railScrollY += diff * (1 - Math.exp(-dt * 14));
+        needsMore = true;
+    }
+    updateTitleRail(railScrollY);
+    return needsMore;
 }
 
 function scheduleRuler() {
     if (rulerRaf) return;
-    rulerRaf = requestAnimationFrame(() => {
+    const step = now => {
         rulerRaf = 0;
-        updateRuler();
-    });
+        if (updateRuler(true, now)) {
+            rulerRaf = requestAnimationFrame(step);
+        } else {
+            railLastTime = 0;
+        }
+    };
+    rulerRaf = requestAnimationFrame(step);
 }
 
 if (ruler && rulerTrack) {
@@ -705,7 +734,7 @@ async function loadScene() {
     const context = canvas.getContext("webgl2", { alpha: true, antialias: false });
     if (!context) return;
     try {
-        const { start } = await import("./assets/orbit/satellite.js?v=20261213f");
+        const { start } = await import("./assets/orbit/satellite.js?v=20261213g");
         await start(canvas, context, pause);
     } catch {
         canvas.hidden = pause.hidden = true;
