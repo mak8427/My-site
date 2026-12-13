@@ -5,17 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Indovina il comune! · 3D</title>
   <meta name="theme-color" content="#14142a">
-  <meta name="description" content="A geography card game. Explore 110 Italian provinces in 3D, name the municipalities and build a hand of scoring cards.">
+  <meta name="description" content="A 3D geography card game. Explore Italy's 110 provinces, US states &amp; counties, and Germany's states &amp; districts in 3D and build a hand of scoring cards.">
   <link rel="canonical" href="https://www.davidemattioli.net/indovina-il-comune-il-gioco/">
   <meta property="og:title" content="Indovina il comune!">
-  <meta property="og:description" content="Indovina i comuni italiani su una mappa 3D e costruisci la tua mano di carte bonus.">
+  <meta property="og:description" content="Indovina comuni italiani, stati e contee USA e Länder tedeschi su una mappa 3D con carte bonus.">
   <meta property="og:image" content="https://www.davidemattioli.net/indovina-il-comune-il-gioco/share.jpg">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="pin.svg">
   <link rel="preload" href="fonts/jersey-10-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="data/provinces-manifest.json" as="fetch" crossorigin>
-  <link rel="modulepreload" href="dist/game.js?v=3">
-  <link rel="stylesheet" href="app.css?v=3">
+  <link rel="modulepreload" href="dist/game.js?v=4">
+  <link rel="stylesheet" href="app.css?v=4">
   <script type="application/ld+json">
     {"@context":"https://schema.org","@type":"VideoGame","name":"Indovina il comune!","applicationCategory":"Game","operatingSystem":"Web","inLanguage":["it","en"],"description":"Indovina i comuni delle province italiane su una mappa 3D."}
   </script>
@@ -28,7 +28,7 @@
         <img src="pin.svg" alt="">
         <h1>Indovina<br><span>il comune!</span></h1>
       </a>
-      <button id="province" class="key"><i class="flag"></i><span id="province-name">Torino</span><span class="arrow"></span></button>
+      <button id="province" class="key"><i id="province-flag" class="flag it"></i><span id="province-name">Torino</span><span class="arrow"></span></button>
       <nav>
         <button id="ranking" class="key yellow" aria-label="Leaderboard" disabled><span id="trophy"></span><span data-label="Leaderboard|Classifica"></span></button>
         <button id="help" class="key" aria-label="How to play">?</button>
@@ -93,6 +93,6 @@
     <div id="content"></div>
   </dialog>
   <noscript>Attiva JavaScript per giocare. Enable JavaScript to play.</noscript>
-  <script type="module" src="dist/game.js?v=3"></script>
+  <script type="module" src="dist/game.js?v=4"></script>
 </body>
 </html>

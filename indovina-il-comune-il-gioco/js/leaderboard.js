@@ -25,8 +25,20 @@ function el(tag, text, className) {
 export function showScores({current, state, provinces, t, fmt, modal, button}) {
     const content = modal(t('Leaderboard', 'Classifica'));
     const select = el('select');
-    select.setAttribute('aria-label', t('Province', 'Provincia'));
-    for (const p of provinces) select.add(new Option(p.label + ' · ' + p.sigla, p.provinceCode));
+    select.setAttribute('aria-label', t('Map', 'Mappa'));
+    const groups = [
+        ['it', t('Italy · Provinces', 'Italia · Province')],
+        ['us', t('United States · States & Counties', 'Stati Uniti · Stati e Contee')],
+        ['de', t('Germany · States & Districts', 'Germania · Länder e Distretti')]
+    ];
+    for (const [country, title] of groups) {
+        const list = provinces.filter(p => (p.country || 'it') === country);
+        if (!list.length) continue;
+        const group = document.createElement('optgroup');
+        group.label = title;
+        for (const p of list) group.append(new Option(p.label + ' · ' + p.sigla, p.provinceCode));
+        select.append(group);
+    }
     select.value = current.provinceCode;
     const panel = el('section', undefined, 'rank-panel');
     content.append(select, panel);

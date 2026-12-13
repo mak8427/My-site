@@ -11,7 +11,7 @@ const dialog=document.querySelector('dialog');
 const input=$('guess');
 const $board=$('board'),$loading=$('loading'),$score=$('score'),$mult=$('mult'),$streak=$('streak'),$time=$('time');
 const $found=$('found'),$bar=$('bar'),$best=$('best'),$log=$('log'),$deck=$('deck'),$draw=$('draw'),$stock=$('stock'),$until=$('until');
-const $submit=$('submit'),$ranking=$('ranking'),$feedback=$('feedback'),$hand=$('hand'),$provinceName=$('province-name'),$mapCaption=$('map-caption'),$burst=$('burst');
+const $submit=$('submit'),$ranking=$('ranking'),$feedback=$('feedback'),$hand=$('hand'),$provinceName=$('province-name'),$provinceFlag=$('province-flag'),$mapCaption=$('map-caption'),$burst=$('burst');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const coarsePointer=matchMedia('(pointer:coarse)');
 let lang=store.loadLanguage(navigator.language.startsWith('it')?'it':'en')==='it'?1:0;
@@ -20,13 +20,65 @@ const local=pair=>pair.split('|')[lang];
 const fmt=v=>v.toLocaleString(t('en-US','it-IT'));
 
 const DEFAULT_PROVINCE={
-    provinceCode:'001',label:'Torino',sigla:'TO',slug:'torino',
+    provinceCode:'001',country:'it',kind:'municipalities',label:'Torino',sigla:'TO',slug:'torino',
     assets:{
         metadata:'./data/provinces/001-torino/municipalities.json',
         municipalities:'./data/provinces/001-torino/municipalities.geojson',
         outline:'./data/provinces/001-torino/outline.geojson',
         aliases:'./data/provinces/001-torino/aliases.json'
     }
+};
+
+const KIND_COPY={
+    municipalities:{
+        placeholder:['Name a municipality…','Scrivi un comune…'],
+        prompt:['How many towns can you name?','Quanti comuni conosci?'],
+        foundTitle:['Found towns','Comuni trovati'],
+        listBtn:['Found list','Elenco comuni'],
+        complete:['Province complete!','Provincia completata!'],
+        miss:['No match in ','Nessun comune a '],
+        unit:[' finds',' comuni']
+    },
+    states:{
+        placeholder:['Name a state…','Scrivi uno stato…'],
+        prompt:['How many states can you name?','Quanti stati conosci?'],
+        foundTitle:['Found states','Stati trovati'],
+        listBtn:['Found list','Elenco stati'],
+        complete:['Country complete!','Paese completato!'],
+        miss:['No match in ','Nessuno stato in '],
+        unit:[' states',' stati']
+    },
+    counties:{
+        placeholder:['Name a county…','Scrivi una contea…'],
+        prompt:['How many counties can you name?','Quante contee conosci?'],
+        foundTitle:['Found counties','Contee trovate'],
+        listBtn:['Found list','Elenco contee'],
+        complete:['State complete!','Stato completato!'],
+        miss:['No match in ','Nessuna contea in '],
+        unit:[' counties',' contee']
+    },
+    districts:{
+        placeholder:['Name a district (Kreis)…','Scrivi un distretto (Kreis)…'],
+        prompt:['How many districts can you name?','Quanti distretti conosci?'],
+        foundTitle:['Found districts','Distretti trovati'],
+        listBtn:['Found list','Elenco distretti'],
+        complete:['State complete!','Land completato!'],
+        miss:['No match in ','Nessun distretto in '],
+        unit:[' districts',' distretti']
+    }
+};
+const kindCopy=()=>KIND_COPY[current?.kind||'municipalities']||KIND_COPY.municipalities;
+
+const DE_SEARCH_EXTRAS={
+    'de-by':'bavaria baviera',
+    'de-ni':'lower saxony bassa sassonia',
+    'de-nw':'north rhine westphalia nrw renania',
+    'de-he':'hesse assia',
+    'de-rp':'rhineland palatinate renania palatinato',
+    'de-sn':'saxony sassonia',
+    'de-st':'saxony anhalt sassonia anhalt',
+    'de-th':'thuringia turingia thueringen',
+    'de-bw':'baden wuerttemberg'
 };
 
 let current,state,entries,answers,provinces,bestScore,bestTime,busy=false,mapReady=false;
@@ -122,7 +174,8 @@ function copy() {
     document.documentElement.lang=t('en','it');
     document.querySelectorAll('[data-label]').forEach(el=>el.textContent=local(el.dataset.label));
     $('language').textContent=t('IT','EN');
-    input.placeholder=t('Name a municipality…','Scrivi un comune…');
+    const kc=kindCopy();
+    input.placeholder=kc.placeholder[lang];
     label('guess',input.placeholder);
     label('language',t('IT · Italiano','EN · English'));
     $('console').setAttribute('aria-label',t('Score','Punti'));
@@ -189,7 +242,8 @@ function stats() {
     $best.textContent=bestScore?fmt(bestScore.score):'—';
     $found.textContent=count+' / '+entries.size;
     $bar.style.width=count*100/entries.size+'%';
-    $log.textContent=state.completedAt?t('Results','Risultati'):t('Found list','Elenco comuni');
+    const kc=kindCopy();
+    $log.textContent=state.completedAt?t('Results','Risultati'):kc.listBtn[lang];
     const pending=state.deck.pending;
     const available=pending||draws(state)>0;
     $deck.classList.toggle('ready',Boolean(available&&!state.completedAt));
@@ -198,7 +252,7 @@ function stats() {
     $stock.title=state.deck.stock.length+t(' cards left',' carte rimaste');
     $until.textContent=state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
         (draws(state)===1?t('1 draw ready','1 pesca pronta'):draws(state)+t(' draws ready',' pescate pronte')):
-        t('Next in ','Mancano ')+(interval-count%interval)+t(' finds',' comuni');
+        t('Next in ','Mancano ')+(interval-count%interval)+kc.unit[lang];
     input.disabled=busy||Boolean(state.completedAt);
     $submit.disabled=input.disabled;
     $deck.disabled=busy;
@@ -234,12 +288,17 @@ function hand(deal=false) {
     });
 }
 function render() {
+    const kc=kindCopy();
+    const country=current.country||'it';
     document.title=current.label+' · Indovina il comune!';
     $provinceName.textContent=current.label;
-    label('province',t('Change province','Cambia provincia')+' · '+current.label);
+    if($provinceFlag) $provinceFlag.className='flag '+country;
+    input.placeholder=kc.placeholder[lang];
+    label('guess',input.placeholder);
+    label('province',t('Change country or map','Cambia paese o mappa')+' · '+current.label);
     stats();hand(true);caption();
-    feedback(state.completedAt?t('Province complete!','Provincia completata!'):state.foundCodes.length?
-        t('Keep going!','Continua!'):t('How many towns can you name?','Quanti comuni conosci?'));
+    feedback(state.completedAt?kc.complete[lang]:state.foundCodes.length?
+        t('Keep going!','Continua!'):kc.prompt[lang]);
 }
 
 function modal(title) {
@@ -295,7 +354,8 @@ function showDeck() {
 }
 
 function records() {
-    const content=modal(state.completedAt?t('Province complete!','Provincia completata!'):t('Found towns','Comuni trovati'));
+    const kc=kindCopy();
+    const content=modal(state.completedAt?kc.complete[lang]:kc.foundTitle[lang]);
     const info=document.createElement('p');
     info.textContent=current.label+' · '+state.foundCodes.length+' / '+entries.size+' · '+(100*state.foundCodes.length/entries.size).toFixed(1)+'%';
     const statsLine=document.createElement('p');
@@ -327,40 +387,190 @@ function restart() {
     },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
 }
 
-function provincesMenu() {
+function flagIcon(code) {
+    const i=document.createElement('i');
+    i.className='flag '+code;
+    i.setAttribute('aria-hidden','true');
+    return i;
+}
+
+function countryMenu(onReady) {
+    const content=modal(t('Choose a country','Scegli il paese'));
+    const intro=document.createElement('p');
+    intro.className='country-intro';
+    intro.textContent=t('Pick a country and mode to explore in 3D. You can switch anytime from the top bar.','Scegli un paese e una modalità in 3D. Puoi cambiare in qualsiasi momento dalla barra in alto.');
+    const grid=document.createElement('div');
+    grid.className='country-grid';
+
+    const choose=async (country,targetCode,openPickerKind)=>{
+        store.saveCountry(country);
+        dialog.close();
+        const list=await manifestPromise;
+        if(!list) return;
+        if(openPickerKind) {
+            provincesMenu(country,openPickerKind);
+            return;
+        }
+        const target=list.find(p=>p.provinceCode===targetCode)||list.find(p=>(p.country||'it')===country);
+        if(target&&current?.provinceCode!==target.provinceCode) loadProvince(target);
+    };
+
+    const specs=[
+        {
+            code:'it',
+            name:t('Italy','Italia'),
+            desc:t('110 Provinces · 7,896 Municipalities','110 Province · 7.896 Comuni'),
+            actions:[
+                [t('Play Torino','Gioca Torino'),()=>choose('it','001'),'yellow'],
+                [t('All provinces (110)','Scegli provincia (110)'),()=>choose('it',null,'municipalities'),'']
+            ]
+        },
+        {
+            code:'us',
+            name:t('United States','Stati Uniti'),
+            desc:t('50 States · 3,142 Counties by State','50 Stati · 3.142 Contee per Stato'),
+            actions:[
+                [t('50 States','50 Stati'),()=>choose('us','us-states'),'yellow'],
+                [t('Counties by State','Contee per Stato'),()=>choose('us',null,'counties'),'']
+            ]
+        },
+        {
+            code:'de',
+            name:t('Germany','Germania'),
+            desc:t('16 Bundesländer · Districts (Kreise)','16 Bundesländer · Distretti (Kreise)'),
+            actions:[
+                [t('16 States','16 Länder'),()=>choose('de','de-states'),'yellow'],
+                [t('Districts (Kreise)','Distretti (Kreise)'),()=>choose('de',null,'districts'),'']
+            ]
+        }
+    ];
+
+    for(const c of specs) {
+        const card=document.createElement('div');
+        card.className='country-card';
+        const head=document.createElement('div');
+        head.className='country-head';
+        const meta=document.createElement('div');
+        meta.innerHTML='<b>'+c.name+'</b><small>'+c.desc+'</small>';
+        head.append(flagIcon(c.code),meta);
+        const actions=document.createElement('div');
+        actions.className='country-actions';
+        for(const [labelText,cb,style] of c.actions) {
+            const b=button(labelText,cb,style);
+            b.dataset.countryChoice=c.code;
+            actions.append(b);
+        }
+        card.append(head,actions);
+        grid.append(card);
+    }
+    content.append(intro,grid);
+    if(onReady) onReady();
+}
+
+function provincesMenu(initialCountry,onlyKind=null) {
     if(!provinces)return;
-    const content=modal(t('Choose a province','Scegli la provincia'));
+    let activeCountry=initialCountry||current?.country||'it';
+    let kindFilter=onlyKind;
+    const content=modal(t('Choose country & map','Scegli paese e mappa'));
+    const tabs=document.createElement('div');
+    tabs.className='country-tabs';
+    tabs.setAttribute('role','group');
+    tabs.setAttribute('aria-label',t('Country','Paese'));
+    const tabMeta=[
+        ['it',t('Italy','Italia')],
+        ['us',t('USA','USA')],
+        ['de',t('Germany','Germania')]
+    ];
+    const tabButtons=tabMeta.map(([code,name])=>{
+        const b=document.createElement('button');
+        b.className='key';
+        b.dataset.countryTab=code;
+        b.append(flagIcon(code),document.createTextNode(name));
+        b.onclick=()=>{
+            activeCountry=code;
+            kindFilter=null;
+            field.value='';
+            syncTabs();
+            update();
+            field.focus();
+        };
+        tabs.append(b);
+        return b;
+    });
+    const syncTabs=()=>tabButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.countryTab===activeCountry)));
+
     const field=document.createElement('input');
-    field.placeholder=t('Province or abbreviation','Provincia o sigla');
-    field.setAttribute('aria-label',field.placeholder);
+    const updatePlaceholder=()=>{
+        field.placeholder=activeCountry==='us'
+            ? t('Search US states or counties (e.g. CA, Texas)…','Cerca stato USA o sigla (es. CA, Texas)…')
+            : activeCountry==='de'
+            ? t('Search German states (e.g. Bayern, Bavaria, BY)…','Cerca Land tedesco (es. Bayern, Baviera, BY)…')
+            : t('Province or abbreviation (e.g. TO, Milano)…','Provincia o sigla (es. TO, Milano)…');
+        field.setAttribute('aria-label',field.placeholder);
+    };
     const list=document.createElement('div');list.className='list';
+    const makeItem=(p,featured=false)=>{
+        const b=document.createElement('button');
+        b.className='key'+(featured?' featured':'');
+        if(current?.provinceCode===p.provinceCode)b.classList.add('current');
+        const labelSpan=document.createElement('span');
+        labelSpan.textContent=(featured?'★ ':'')+p.label+(featured?'':' · '+p.sigla);
+        const countSmall=document.createElement('small');
+        countSmall.textContent=p.count;
+        b.append(labelSpan,countSmall);
+        b.onclick=()=>{
+            store.saveCountry(p.country||'it');
+            dialog.close();
+            if(current?.provinceCode!==p.provinceCode)loadProvince(p);
+        };
+        return b;
+    };
     const update=()=>{
+        updatePlaceholder();
         const query=normalizeGuess(field.value);
-        const shown=query?provinces.filter(p=>p._search.includes(query)):provinces.slice();
+        let pool=provinces.filter(p=>(p.country||'it')===activeCountry);
+        if(kindFilter&&!query) pool=pool.filter(p=>p.kind===kindFilter);
+        const shown=query?pool.filter(p=>p._search.includes(query)):pool.slice();
         if(query) {
             const rank=p=>p._sigla===query?0:p._label.startsWith(query)?1:2;
             shown.sort((a,b)=>rank(a)-rank(b));
         }
-        list.replaceChildren(...shown.map(p=>{
-            const b=button(p.label+' · '+p.sigla,()=>{
-                dialog.close();
-                if(current?.provinceCode!==p.provinceCode)loadProvince(p);
-            });
-            if(current?.provinceCode===p.provinceCode)b.classList.add('current');
-            return b;
-        }));
+        const nodes=[];
+        const statesMap=!query&&!kindFilter?shown.find(p=>p.kind==='states'):null;
+        if(statesMap) {
+            nodes.push(makeItem(statesMap,true));
+            const sub=document.createElement('div');
+            sub.className='list-label';
+            sub.textContent=activeCountry==='us'
+                ? t('Counties by state (50)','Contee per stato (50)')
+                : t('Districts / Kreise by state (13)','Distretti / Kreise per Land (13)');
+            nodes.push(sub);
+        }
+        for(const p of shown) {
+            if(statesMap&&p.provinceCode===statesMap.provinceCode) continue;
+            nodes.push(makeItem(p,p.kind==='states'));
+        }
+        list.replaceChildren(...nodes);
         if(!shown.length)list.textContent=t('No matches','Nessun risultato');
     };
     field.oninput=update;
-    field.onkeydown=e=>{if(e.key==='Enter'||e.key==='ArrowDown'){e.preventDefault();if(e.key==='Enter') list.firstElementChild?.click();else list.firstElementChild?.focus()}};
-    content.append(field,list);update();field.focus();
+    field.onkeydown=e=>{
+        if(e.key==='Enter'||e.key==='ArrowDown'){
+            e.preventDefault();
+            const firstBtn=list.querySelector('button');
+            if(e.key==='Enter') firstBtn?.click();
+            else firstBtn?.focus();
+        }
+    };
+    syncTabs();
+    content.append(tabs,field,list);update();field.focus();
 }
 function help() {
     const content=modal(t('How to play','Come si gioca'));
     content.innerHTML=t(
-        '<p>Choose an Italian province at the top. Type any municipality in it and press Enter. Each find turns gold. Find them all to set a record.</p><p><b>Chips × Mult = Score</b>Smaller towns by area pay more. Find a neighbor of your last town for +70 chips, or touch any other find for +30. Answer within 8 seconds for +0.35× per step. A miss breaks the streak. Mult caps at ×5.</p><p><b>Your hand</b>All three cards apply automatically. Bonuses without × add chips. Start with one draw and earn another every five finds. Swap one card or discard the draw. Your hand and map save per province.</p><p><b>Map controls</b>Drag to rotate and tilt. Scroll or pinch to zoom. Drag when zoomed in to pan. Tap a town for its area and chips. The compass shows north.</p>',
-        '<p>Scegli una provincia in alto. Scrivi il nome di un suo comune e premi Invio. I comuni trovati diventano dorati. Trovali tutti per stabilire un record.</p><p><b>Fiches × Moltiplicatore = Punti</b>I comuni meno estesi valgono di più. Se confina con l’ultimo comune ottieni 70 fiches extra, con altri già trovati 30. Entro 8 secondi guadagni +0,35× per passo. Un errore interrompe la serie. Il limite è ×5.</p><p><b>La tua mano</b>Le tre carte sono sempre attive. I bonus senza × aggiungono fiches. Una pesca subito e una ogni cinque comuni. Sostituisci una carta o scarta la nuova. I progressi si salvano per provincia.</p><p><b>Comandi</b>Trascina per ruotare e inclinare. Scorri o pizzica per lo zoom. Trascina con lo zoom attivo per spostarti. Tocca un comune per area e fiches. La bussola indica il nord.</p>')+
-        '<a href="/playground/">← '+t('Beyond research','Oltre la ricerca')+'</a><details><summary>'+t('Credits','Crediti')+'</summary>Three.js · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Attribution</a>. '+t('Terrain height is exaggerated.','Le altezze sono amplificate.')+'</details>';
+        '<p>Choose a country &amp; map at the top — Italy’s 110 provinces, US states &amp; counties, or Germany’s states &amp; districts. Type a name and press Enter. Each find turns gold. Find them all to set a record.</p><p><b>Chips × Mult = Score</b>Smaller regions by area pay more. Find a neighbor of your last find for +70 chips, or touch any other find for +30. Answer within 8 seconds for +0.35× per step. A miss breaks the streak. Mult caps at ×5.</p><p><b>Your hand</b>All three cards apply automatically. Bonuses without × add chips. Start with one draw and earn another every five finds. Swap one card or discard the draw. Your hand and map save per region.</p><p><b>Map controls</b>Drag to rotate and tilt. Scroll or pinch to zoom. Drag when zoomed in to pan. Tap a region for its area and chips. The compass shows north.</p>',
+        '<p>Scegli paese e mappa in alto — le 110 province italiane, gli stati e le contee USA, oppure i Länder e i distretti tedeschi. Scrivi un nome e premi Invio. Le aree trovate diventano dorate. Trovale tutte per stabilire un record.</p><p><b>Fiches × Moltiplicatore = Punti</b>Le aree meno estese valgono di più. Se confina con l’ultima trovata ottieni 70 fiches extra, con altre già trovate 30. Entro 8 secondi guadagni +0,35× per passo. Un errore interrompe la serie. Il limite è ×5.</p><p><b>La tua mano</b>Le tre carte sono sempre attive. I bonus senza × aggiungono fiches. Una pesca subito e una ogni cinque scoperte. Sostituisci una carta o scarta la nuova. I progressi si salvano per ogni mappa.</p><p><b>Comandi</b>Trascina per ruotare e inclinare. Scorri o pizzica per lo zoom. Trascina con lo zoom attivo per spostarti. Tocca un’area per superficie e fiches. La bussola indica il nord.</p>')+
+        '<a href="/playground/">← '+t('Beyond research','Oltre la ricerca')+'</a><details><summary>'+t('Credits','Crediti')+'</summary>Three.js · ISTAT · U.S. Census Bureau (us-atlas) · Eurostat GISCO (NUTS 2024) · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Attribution</a>. '+t('Terrain height is exaggerated.','Le altezze sono amplificate.')+'</details>';
 }
 function flash(el) {
     animate(el,[{transform:'scale(1)'},{transform:'scale(1.11) rotate(-2deg)',filter:'brightness(1.7)'},{transform:'none'}],540);
@@ -387,7 +597,7 @@ function submit(value) {
     const code=answers.get(normalized);
     if(!code) {
         registerMiss(state);save();stats();input.select();
-        feedback(t('No match in ','Nessun comune a ')+current.label+t('. Try again!','. Riprova!'),'error');
+        feedback(kindCopy().miss[lang]+current.label+t('. Try again!','. Riprova!'),'error');
         animate($('controls'),[{transform:'translateX(-6px)'},{transform:'translateX(6px)'},{transform:'none'}]);
         play(196,147);
         return;
@@ -555,13 +765,18 @@ async function ranking() {
 $ranking.onclick=ranking;
 $log.onclick=()=>{if(state&&!busy)records()};
 $('help').onclick=help;
-$('province').onclick=provincesMenu;
+$('province').onclick=()=>provincesMenu();
 $('restart').onclick=restart;
 $deck.onclick=showDeck;
-$('close').onclick=()=>dialog.close();
+const closeModal=()=>{
+    if(!store.loadCountry()) store.saveCountry(current?.country||'it');
+    dialog.close();
+};
+$('close').onclick=closeModal;
+dialog.addEventListener('cancel',()=>{if(!store.loadCountry()) store.saveCountry(current?.country||'it')});
 dialog.onclick=e=>{
     const r=dialog.getBoundingClientRect();
-    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))dialog.close();
+    if(e.target===dialog&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))closeModal();
 };
 $('language').onclick=()=>{lang=1-lang;store.saveLanguage(t('en','it'));copy()};
 $('audio').onclick=()=>{
@@ -585,12 +800,14 @@ const lastCode=store.loadLastProvince('001');
 const earlyProvince=lastCode==='001'?DEFAULT_PROVINCE:store.loadLastProvinceInfo(lastCode);
 if(earlyProvince) loadProvince(earlyProvince);
 
-fetchFile('./data/provinces-manifest.json').then(manifest=>{
+const manifestPromise=fetchFile('./data/provinces-manifest.json').then(manifest=>{
     provinces=manifest.provinces;
     for(const p of provinces) {
+        p.country=p.country||'it';
+        p.kind=p.kind||'municipalities';
         p._label=normalizeGuess(p.label);
         p._sigla=p.sigla.toLowerCase();
-        p._search=normalizeGuess(p.label+' '+p.sigla+' '+p.slug);
+        p._search=normalizeGuess(p.label+' '+p.sigla+' '+p.slug+' '+(DE_SEARCH_EXTRAS[p.provinceCode]||''));
     }
     const target=provinces.find(p=>p.provinceCode===lastCode)||provinces.find(p=>p.provinceCode===manifest.defaultProvinceCode)||provinces[0];
     if(state&&!busy) $ranking.disabled=false;
@@ -599,6 +816,11 @@ fetchFile('./data/provinces-manifest.json').then(manifest=>{
     } else if(!earlyProvince) {
         loadProvince(target);
     }
+    return provinces;
 }).catch(()=>{
     if(!current) $loading.textContent=t('Reload to try again','Ricarica per riprovare');
+    return null;
 });
+
+// Show country selector at startup when the player hasn't chosen a country yet.
+if(!store.loadCountry()) countryMenu();

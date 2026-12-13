@@ -5,6 +5,7 @@ const LEGACY_BEST_SCORE_KEY = 'torino-comuni:v1:best-score';
 const LEGACY_BEST_KEY = 'torino-comuni:v1:best';
 const LAST_PROVINCE_KEY = `${PREFIX}:last-province`;
 const LAST_PROVINCE_INFO_KEY = `${PREFIX}:last-province-info`;
+const COUNTRY_KEY = `${PREFIX}:country`;
 const LANGUAGE_KEY = `${PREFIX}:language`;
 
 function readJson(key, fallback) {
@@ -75,6 +76,14 @@ export function saveLastProvince(provinceCode) {
     try { window.localStorage.setItem(LAST_PROVINCE_KEY, provinceCode); } catch { /* Session only. */ }
 }
 
+export function loadCountry() {
+    try { return window.localStorage.getItem(COUNTRY_KEY) || ''; } catch { return ''; }
+}
+
+export function saveCountry(country) {
+    try { window.localStorage.setItem(COUNTRY_KEY, country); } catch { /* Session only. */ }
+}
+
 export function loadLastProvinceInfo(expectedCode) {
     const info = readJson(LAST_PROVINCE_INFO_KEY, null);
     if (info && info.provinceCode === expectedCode && info.assets?.metadata && info.assets?.aliases &&
@@ -87,6 +96,8 @@ export function loadLastProvinceInfo(expectedCode) {
 export function saveLastProvinceInfo(province) {
     writeJson(LAST_PROVINCE_INFO_KEY, {
         provinceCode: province.provinceCode,
+        country: province.country || 'it',
+        kind: province.kind || 'municipalities',
         label: province.label,
         sigla: province.sigla,
         slug: province.slug,
