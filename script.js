@@ -42,6 +42,7 @@ const url = new URL(location.href);
 setLanguage(url.searchParams.get("lang") || root.lang);
 selector.addEventListener("change", () => {
     setLanguage(selector.value);
+    refreshAngleCopy?.();
     rebuildTitleRail();
     updateRuler();
     if (location.protocol !== "file:") {
@@ -739,14 +740,250 @@ slider.addEventListener("input", () => {
 });
 
 const angle = document.querySelector("#view-angle");
-function pointCamera() {
-    document.querySelector("#sightline").setAttribute("transform", "rotate(" + angle.value + ")");
-    document.querySelector("#aircraft").setAttribute("transform", "translate(0 -211) rotate(-" + angle.value + ")");
-    document.querySelector(".view-angle output").value = angle.value + "°";
-    angle.setAttribute("aria-valuetext", angle.value + "°");
+const angleFigure = document.querySelector(".view-angle");
+let refreshAngleCopy;
+if (angle && angleFigure) {
+    const sightline = document.querySelector("#sightline");
+    const aircraft = document.querySelector("#aircraft");
+    const angleOut = angleFigure.querySelector("output");
+    const angleArc = document.querySelector("#angle-arc");
+    const angleArcLabel = document.querySelector("#angle-arc-label");
+    const canopyCover = document.querySelector("#canopy-cover");
+    const lesionReticle = document.querySelector("#lesion-reticle");
+    const occlusionCallout = document.querySelector("#occlusion-callout");
+    const reticleTag = document.querySelector("#reticle-tag");
+    const occlusionTag = document.querySelector("#occlusion-tag");
+    const signalStatus = document.querySelector("#signal-status");
+    const redVal = document.querySelector("#red-val");
+    const nirVal = document.querySelector("#nir-val");
+    const specRef = document.querySelector("#spec-ref");
+    const specLive = document.querySelector("#spec-live");
+    const specFill = document.querySelector("#spec-fill");
+    const bandG = document.querySelector("#band-g");
+    const bandR = document.querySelector("#band-r");
+    const bandRE = document.querySelector("#band-re");
+    const bandNIR = document.querySelector("#band-nir");
+    const angleCaption = document.querySelector("#angle-caption");
+    const anglePlay = document.querySelector("#angle-play");
+
+    const angleCopy = {
+        en: {
+            reticle: "LESION", occlusion: "HIDDEN",
+            pause: "Pause angle sweep", play: "Play angle sweep",
+            status: ["Occluded at nadir", "Reflectance shifting", "Disease signal"],
+            caption: [
+                "At 0° nadir, healthy upper leaves block lower-canopy spots — the spectrum looks normal.",
+                "Tilting off-nadir peers beneath the crown. Red reflectance starts rising as lower tissue appears.",
+                "Steeper angles expose lower-leaf lesions, raising Red and lowering NIR reflectance."
+            ]
+        },
+        it: {
+            reticle: "LESIONE", occlusion: "NASCOSTA",
+            pause: "Metti in pausa la scansione", play: "Avvia la scansione",
+            status: ["Nascosta al nadir", "Riflettanza in variazione", "Malattia rilevata"],
+            caption: [
+                "A 0° (nadir) le foglie superiori sane coprono le macchie inferiori: lo spettro appare normale.",
+                "Inclinando la camera si osserva sotto la chioma e la riflettanza nel rosso inizia a salire.",
+                "Angoli più inclinati scoprono le lesioni sulle foglie basse, alzando il rosso e riducendo il NIR."
+            ]
+        },
+        de: {
+            reticle: "FLECKEN", occlusion: "VERDECKT",
+            pause: "Schwenk anhalten", play: "Schwenk starten",
+            status: ["Im Nadir verdeckt", "Reflexion verschiebt sich", "Krankheitssignal"],
+            caption: [
+                "Bei 0° (Nadir) verdecken gesunde obere Blätter die unteren Flecken — das Spektrum wirkt unauffällig.",
+                "Ein schräger Blickwinkel blickt unter die Krone: Die Rot-Reflexion beginnt zu steigen.",
+                "Steilere Winkel legen Blattflecken frei, erhöhen die Rot-Reflexion und senken das NIR-Signal."
+            ]
+        }
+    };
+
+    // Physically grounded illustrative sugar-beet reflectance (460–890 nm).
+    const SPEC_MIN = 460, SPEC_MAX = 890, SPEC_X0 = 22, SPEC_W = 324, SPEC_Y0 = 60, SPEC_H = 50;
+    const wavelengths = Array.from({ length: 36 }, (_, i) => SPEC_MIN + (SPEC_MAX - SPEC_MIN) * (i / 35));
+    const sx = nm => SPEC_X0 + ((nm - SPEC_MIN) / (SPEC_MAX - SPEC_MIN)) * SPEC_W;
+    const sy = r => SPEC_Y0 - Math.max(0, Math.min(.55, r)) / .55 * SPEC_H;
+    const gauss = (x, mu, s) => Math.exp(-0.5 * ((x - mu) / s) ** 2);
+    const sig = (x, c, k) => 1 / (1 + Math.exp(-(x - c) / k));
+
+    function healthyReflectance(nm) {
+        return .038 + .105 * gauss(nm, 554, 34) - .015 * gauss(nm, 670, 22)
+            + .445 * sig(nm, 718, 12.5) * (1 - .04 * gauss(nm, 890, 50));
+    }
+    function stressedReflectance(nm) {
+        return .048 + .082 * gauss(nm, 560, 44) + .098 * gauss(nm, 666, 38)
+            + .285 * sig(nm, 725, 19);
+    }
+    function reflectanceAt(nm, vis, brdf) {
+        const h = healthyReflectance(nm) * (1 - .07 * brdf);
+        const s = stressedReflectance(nm);
+        return h * (1 - vis) + s * vis;
+    }
+    function buildCurve(vis, brdf) {
+        return wavelengths.map((nm, i) =>
+            (i ? "L" : "M") + sx(nm).toFixed(1) + " " + sy(reflectanceAt(nm, vis, brdf)).toFixed(1)
+        ).join(" ");
+    }
+
+    const baseRed = Math.round(healthyReflectance(668) * 100);
+    const baseNir = Math.round(healthyReflectance(842) * 100);
+    specRef?.setAttribute("d", buildCurve(0, 0));
+
+    let currentAngle = Number(angle.value) || 35;
+    let lastStateIdx = -1;
+    let sweepPlaying = !motionPreference.matches;
+    let inView = false;
+    let sweepRaf = 0;
+    let sweepClock = 3.2;
+    let lastTick = 0;
+
+    function applyCopy(stateIdx) {
+        const copy = angleCopy[root.lang] || angleCopy.en;
+        if (reticleTag) reticleTag.textContent = copy.reticle;
+        if (occlusionTag) occlusionTag.textContent = copy.occlusion;
+        if (signalStatus) signalStatus.textContent = copy.status[stateIdx];
+        if (angleCaption) angleCaption.textContent = copy.caption[stateIdx];
+        if (anglePlay) {
+            anglePlay.setAttribute("aria-pressed", String(sweepPlaying));
+            anglePlay.setAttribute("aria-label", sweepPlaying ? copy.pause : copy.play);
+        }
+    }
+
+    function renderAngle(theta, syncInput = true) {
+        currentAngle = Math.max(0, Math.min(55, theta));
+        const deg = Math.round(currentAngle);
+        const rad = currentAngle * Math.PI / 180;
+        const t = Math.max(0, Math.min(1, (currentAngle - 14) / 30));
+        const vis = t * t * (3 - 2 * t);
+        const brdf = Math.pow(Math.sin(rad), 1.35);
+
+        sightline?.setAttribute("transform", `rotate(${currentAngle.toFixed(2)})`);
+        aircraft?.setAttribute("transform", `translate(0 -196) rotate(${(-currentAngle * .88).toFixed(2)})`);
+        if (syncInput) angle.value = String(deg);
+        angleOut.value = deg + "°";
+        angle.setAttribute("aria-valuetext", deg + "°");
+
+        // Dynamic protractor wedge arc (radius 92 centered at 270, 256).
+        if (angleArc && angleArcLabel) {
+            if (currentAngle < 3) {
+                angleArc.setAttribute("d", "");
+                angleArcLabel.style.opacity = "0";
+            } else {
+                const R = 92;
+                const ex = 270 + R * Math.sin(rad);
+                const ey = 256 - R * Math.cos(rad);
+                angleArc.setAttribute("d", `M270 164 A${R} ${R} 0 0 1 ${ex.toFixed(1)} ${ey.toFixed(1)}`);
+                const mid = rad * .5;
+                angleArcLabel.setAttribute("x", (270 + 109 * Math.sin(mid)).toFixed(1));
+                angleArcLabel.setAttribute("y", (256 - 109 * Math.cos(mid)).toFixed(1));
+                angleArcLabel.textContent = deg + "°";
+                angleArcLabel.style.opacity = String(Math.min(1, (currentAngle - 3) / 8));
+            }
+        }
+
+        // Reveal lower diseased leaf as oblique viewing clears upper canopy occlusion.
+        if (canopyCover) canopyCover.style.opacity = (1 - vis * .44).toFixed(3);
+        const lock = Math.max(0, Math.min(1, (currentAngle - 23) / 14));
+        if (lesionReticle) {
+            lesionReticle.setAttribute("opacity", lock.toFixed(3));
+            const s = 1.2 - lock * .2;
+            lesionReticle.setAttribute("transform", `translate(333 266) scale(${s.toFixed(3)})`);
+        }
+        if (occlusionCallout) {
+            occlusionCallout.setAttribute("opacity", Math.max(0, Math.min(1, 1 - (currentAngle - 8) / 12)).toFixed(3));
+        }
+
+        // Update live multispectral reflectance curve & MicaSense band dots.
+        const d = buildCurve(vis, brdf);
+        specLive?.setAttribute("d", d);
+        specFill?.setAttribute("d", `${d} L${SPEC_X0 + SPEC_W} ${SPEC_Y0} L${SPEC_X0} ${SPEC_Y0} Z`);
+        [[bandG, 560], [bandR, 668], [bandRE, 717], [bandNIR, 842]].forEach(([dot, nm]) => {
+            if (!dot) return;
+            dot.setAttribute("cx", sx(nm).toFixed(1));
+            dot.setAttribute("cy", sy(reflectanceAt(nm, vis, brdf)).toFixed(1));
+        });
+
+        const rPct = Math.round(reflectanceAt(668, vis, brdf) * 100);
+        const nPct = Math.round(reflectanceAt(842, vis, brdf) * 100);
+        const dR = rPct - baseRed;
+        const dN = nPct - baseNir;
+        if (redVal) redVal.textContent = dR > 0 ? `${rPct}% (+${dR}%)` : `${rPct}%`;
+        if (nirVal) nirVal.textContent = dN < 0 ? `${nPct}% (−${Math.abs(dN)}%)` : `${nPct}%`;
+
+        const stateIdx = currentAngle < 19 ? 0 : currentAngle < 34 ? 1 : 2;
+        angleFigure.dataset.state = ["occluded", "shifting", "detected"][stateIdx];
+        if (stateIdx !== lastStateIdx) {
+            lastStateIdx = stateIdx;
+            applyCopy(stateIdx);
+        }
+    }
+
+    refreshAngleCopy = () => applyCopy(Math.max(0, lastStateIdx));
+
+    // Smooth periodic sweep: hold at 0° nadir -> sweep to 48° -> hold on detection -> return.
+    const CYCLE = 9.4;
+    const ease = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+    function angleForTime(t) {
+        const u = ((t % CYCLE) + CYCLE) % CYCLE;
+        if (u < 1.5) return 0;
+        if (u < 4.3) return 48 * ease((u - 1.5) / 2.8);
+        if (u < 6.8) return 48;
+        return 48 * (1 - ease((u - 6.8) / 2.6));
+    }
+
+    function stopSweepLoop() {
+        if (sweepRaf) cancelAnimationFrame(sweepRaf);
+        sweepRaf = 0;
+        lastTick = 0;
+    }
+    function startSweepLoop() {
+        if (sweepRaf || !sweepPlaying || !inView) return;
+        const step = now => {
+            if (!sweepPlaying || !inView) {
+                stopSweepLoop();
+                return;
+            }
+            const dt = lastTick ? Math.min(.05, (now - lastTick) / 1000) : .016;
+            lastTick = now;
+            sweepClock = (sweepClock + dt) % CYCLE;
+            renderAngle(angleForTime(sweepClock), true);
+            sweepRaf = requestAnimationFrame(step);
+        };
+        sweepRaf = requestAnimationFrame(step);
+    }
+    function setSweep(active) {
+        sweepPlaying = active;
+        applyCopy(Math.max(0, lastStateIdx));
+        if (sweepPlaying) {
+            sweepClock = currentAngle > 24 ? 4.4 : 1.4;
+            startSweepLoop();
+        } else {
+            stopSweepLoop();
+        }
+    }
+
+    const pauseOnUser = () => { if (sweepPlaying) setSweep(false); };
+    angle.addEventListener("pointerdown", pauseOnUser);
+    angle.addEventListener("keydown", pauseOnUser);
+    angle.addEventListener("input", () => {
+        pauseOnUser();
+        renderAngle(Number(angle.value), false);
+    });
+    anglePlay?.addEventListener("click", () => setSweep(!sweepPlaying));
+    motionPreference.addEventListener("change", () => {
+        if (motionPreference.matches) setSweep(false);
+    });
+
+    const viewObserver = new IntersectionObserver(([entry]) => {
+        inView = entry.isIntersecting;
+        if (inView) startSweepLoop();
+        else stopSweepLoop();
+    }, { threshold: .2 });
+    viewObserver.observe(angleFigure);
+
+    renderAngle(currentAngle, true);
 }
-pointCamera();
-angle.addEventListener("input", pointCamera);
 
 // The HTML posters remain usable during loading and on devices without WebGL.
 const canvas = document.querySelector("#orbit-view");

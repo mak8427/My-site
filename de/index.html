@@ -13,10 +13,10 @@
 <meta content="https://www.davidemattioli.net/assets/orbit/share.jpg" property="og:image"/>
 <link href="/assets/marks/orbit.webp" rel="icon"/>
 <link as="font" crossorigin="" href="/assets/fonts/jetbrains-mono.woff2" rel="preload" type="font/woff2"/>
-<link href="/style.css?v=20261213i" rel="stylesheet"/>
-<link href="/mediaqueries.css?v=20261213i" rel="stylesheet"/>
+<link href="/style.css?v=20261213j" rel="stylesheet"/>
+<link href="/mediaqueries.css?v=20261213j" rel="stylesheet"/>
 <noscript><link href="/static.css" rel="stylesheet"/></noscript>
-<script defer="" src="/script.js?v=20261213h"></script>
+<script defer="" src="/script.js?v=20261213j"></script>
 <link href="https://www.davidemattioli.net/de/" rel="canonical"/><meta content="https://www.davidemattioli.net/de/" property="og:url"/><link href="https://www.davidemattioli.net/" hreflang="en" rel="alternate"/><link href="https://www.davidemattioli.net/it/" hreflang="it" rel="alternate"/><link href="https://www.davidemattioli.net/de/" hreflang="de" rel="alternate"/><link href="https://www.davidemattioli.net/" hreflang="x-default" rel="alternate"/><script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Person", "@id": "https://www.davidemattioli.net/#davide", "name": "Davide Mattioli", "url": "https://www.davidemattioli.net/", "jobTitle": "PhD Researcher", "affiliation": {"@type": "CollegeOrUniversity", "name": "University of Göttingen"}, "sameAs": ["https://www.uni-goettingen.de/en/711026.html", "https://orcid.org/0009-0001-4491-4520", "https://github.com/mak8427", "https://www.linkedin.com/in/davide-mattioli-605ab41b3/"]}, {"@type": "ScholarlyArticle", "name": "Coarse-to-Refined Label Conversion for Segmenting Linear Woody Features With Foundation Models", "url": "https://doi.org/10.1109/JSTARS.2026.3754258", "datePublished": "2026", "author": [{"@id": "https://www.davidemattioli.net/#davide"}, {"@type": "Person", "name": "N. Okole"}, {"@type": "Person", "name": "T. Lüddecke"}, {"@type": "Person", "name": "C. Pape"}, {"@type": "Person", "name": "A. Ecker"}, {"@type": "Person", "name": "J. Muro"}, {"@type": "Person", "name": "R. H. J. Heim"}]}, {"@type": "Chapter", "name": "The Role of Artificial Intelligence (AI) and Geographic Information Systems (GIS) in Powering Digital Twins for Digital Plant Pathology", "url": "https://doi.org/10.1007/978-3-032-20311-3_12", "datePublished": "2026", "author": [{"@type": "Person", "name": "R. Heim"}, {"@type": "Person", "name": "P. K. Garg"}, {"@type": "Person", "name": "P. Kumar"}, {"@id": "https://www.davidemattioli.net/#davide"}, {"@type": "Person", "name": "M. Kappas"}]}]}</script></head>
 <body>
 <canvas aria-hidden="true" hidden="" id="orbit-view"></canvas>
@@ -203,11 +203,14 @@
 <a class="text-link" href="#hedgerows"><span data-de="Heckenkartierung" data-en="Hedgerow mapping" data-it="Mappatura delle siepi">Heckenkartierung</span><svg aria-hidden="true"><use href="#down"></use></svg></a>
 </div>
 </div>
-<figure class="view-angle">
-<svg aria-hidden="true" viewbox="0 0 540 338">
+<figure class="view-angle" data-state="detected">
+<div class="angle-stage">
+<svg aria-hidden="true" class="angle-scene" viewbox="0 0 560 342">
 <defs>
-<pattern height="18" id="dots" patternunits="userSpaceOnUse" width="18"><circle cx="1" cy="1" fill="currentColor" opacity=".22" r=".85" stroke="none"></circle></pattern>
-<lineargradient id="cone" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"></stop><stop offset="1" stop-color="currentColor" stop-opacity=".025"></stop></lineargradient>
+<pattern height="18" id="dots" patternunits="userSpaceOnUse" width="18"><circle cx="1" cy="1" fill="var(--accent)" opacity=".2" r=".85" stroke="none"></circle></pattern>
+<lineargradient id="cone" x1="0" x2="0" y1="0" y2="1"><stop id="cone-stop-a" stop-color="currentColor" stop-opacity=".42"></stop><stop id="cone-stop-b" offset="1" stop-color="currentColor" stop-opacity=".03"></stop></lineargradient>
+<lineargradient id="sun-ray-grad" x1="0" x2="1" y1="0" y2="1"><stop stop-color="#ffd57a" stop-opacity=".55"></stop><stop offset="1" stop-color="#ffd57a" stop-opacity="0"></stop></lineargradient>
+<radialgradient cx="50%" cy="50%" id="sun-glow" r="50%"><stop stop-color="#ffd57a" stop-opacity=".75"></stop><stop offset="1" stop-color="#ffd57a" stop-opacity="0"></stop></radialgradient>
 <g id="leaf" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25">
 <path d="M0 0Q-3-16 0-27C-16-22-21-37-18-43C-30-55-18-66-19-71C-23-86-8-91 0-99C8-91 25-88 20-70C30-58 18-51 20-43Q22-25 1-27Z" fill="#204839"></path>
 <path d="M0-23Q4-62 0-91M0-74L-12-81M1-60L14-72M1-49L-12-61M1-38L14-50"></path>
@@ -220,29 +223,156 @@
 <use href="#leaf" transform="rotate(6) scale(.61)"></use>
 </g>
 </defs>
-<rect fill="url(#dots)" height="338" stroke="none" width="540"></rect>
-<path d="M46 303H494M270 34V285M88 156A211 211 0 0 1 452 156" opacity=".5" stroke="currentColor" stroke-dasharray="3 6"></path>
-<g stroke="currentColor" transform="translate(270 261)">
+<rect class="scene-neutral" fill="url(#dots)" height="342" stroke="none" width="560"></rect>
+<!-- Soil strata -->
+<rect class="scene-neutral" fill="currentColor" height="40" opacity=".045" stroke="none" width="560" x="0" y="302"></rect>
+<path class="scene-neutral" d="M36 302H524" opacity=".4" stroke="currentColor" stroke-dasharray="3 6"></path>
+<!-- Incoming sunlight (solar geometry for directional reflectance) -->
+<g class="sun-source">
+<circle cx="72" cy="54" fill="url(#sun-glow)" r="34" stroke="none"></circle>
+<circle cx="72" cy="54" fill="#ffd57a" r="9" stroke="none"></circle>
+<path d="M84 65L254 214M78 73L236 226M92 58L276 202" stroke="url(#sun-ray-grad)" stroke-dasharray="4 6" stroke-width="1.35"></path>
+<text class="scene-tag sun-tag" text-anchor="middle" x="72" y="30">SUN</text>
+</g>
+<!-- Viewing hemisphere & protractor (centered at 270, 256, r=196) -->
+<g class="scene-neutral">
+<path d="M270 36V282M97 164A196 196 0 0 1 443 164" opacity=".42" stroke="currentColor" stroke-dasharray="3 6"></path>
+<g class="protractor-ticks" opacity=".55" stroke="currentColor" stroke-width="1.15">
+<line x1="270" x2="270" y1="56" y2="65"></line>
+<line x1="321" x2="319" y1="63" y2="71"></line>
+<line x1="370" x2="365" y1="83" y2="90"></line>
+<line x1="411" x2="405" y1="115" y2="121"></line>
+<line x1="433" x2="427" y1="141" y2="146"></line>
+</g>
+</g>
+<text class="scene-tag" text-anchor="middle" x="270" y="24">0° NADIR</text>
+<text class="scene-tag" x="447" y="137">55°</text>
+<!-- Active angle sweep arc & readout -->
+<path d="M270 156 A100 100 0 0 1 327 174" fill="none" id="angle-arc" opacity=".78" stroke="currentColor" stroke-width="1.8"></path>
+<text class="scene-tag angle-arc-tag" id="angle-arc-label" text-anchor="middle" x="303" y="150">35°</text>
+<!-- Flanking beet plants -->
+<use href="#beet" opacity=".48" transform="translate(102 302) scale(.8)"></use>
+<use href="#beet" opacity=".48" transform="translate(458 302) scale(-.88 .88)"></use>
+<!-- Hero center sugar beet with layered lower diseased leaf & upper canopy -->
+<g id="hero-beet" transform="translate(270 302) scale(1.16)">
+<path d="M-15 0q1 14 15 34q12-25 14-34q-14-19-29 0" fill="#baa57e" stroke="none"></path>
+<use href="#leaf" transform="rotate(-69) scale(.8)"></use>
+<use href="#leaf" transform="rotate(-43) scale(.98)"></use>
+<use href="#leaf" transform="rotate(-10) scale(1.05)"></use>
+<!-- Lower-right outer leaf carrying Cercospora leaf spots (hidden at nadir, revealed at oblique angles) -->
+<g id="diseased-leaf" transform="rotate(64) scale(.9)">
+<path d="M0 0Q-3-16 0-27C-16-22-21-37-18-43C-30-55-18-66-19-71C-23-86-8-91 0-99C8-91 25-88 20-70C30-58 18-51 20-43Q22-25 1-27Z" fill="#2a523c" stroke="#94d3aa" stroke-linejoin="round" stroke-width="1.25"></path>
+<path d="M0-23Q4-62 0-91M0-74L-12-81M1-60L14-72M1-49L-12-61M1-38L14-50" stroke="#94d3aa" stroke-width="1.2"></path>
+<!-- Necrotic Cercospora lesions (brown center + reddish-amber halo) -->
+<g id="lesion-spots" stroke-width="1.15">
+<circle cx="-6" cy="-54" fill="#7a4224" r="3.6" stroke="#d97543"></circle>
+<circle cx="5" cy="-65" fill="#6e3a1f" r="4.1" stroke="#e57d47"></circle>
+<circle cx="8" cy="-47" fill="#7a4224" r="3.2" stroke="#d97543"></circle>
+<circle cx="-2" cy="-76" fill="#6e3a1f" r="2.8" stroke="#e57d47"></circle>
+<circle cx="10" cy="-78" fill="#7a4224" r="2.4" stroke="#d97543"></circle>
+</g>
+</g>
+<!-- Upper crown leaves that occlude the lower leaf from straight above (0° nadir) -->
+<g id="canopy-cover">
+<use href="#leaf" transform="rotate(26) scale(.98)"></use>
+<use href="#leaf" transform="rotate(44) scale(.72)"></use>
+<use href="#leaf" transform="rotate(4) scale(.64)"></use>
+</g>
+</g>
+<!-- Sensor viewing cone, scan pulses, reflected signal & drone -->
+<g stroke="currentColor" transform="translate(270 256)">
 <g id="sightline" transform="rotate(35)">
-<path d="M0-211L-68 0H68Z" fill="url(#cone)" stroke-width="1"></path>
-<path d="M0-211V0" stroke-dasharray="4 5"></path>
-<g id="aircraft" stroke="var(--ink)" stroke-width="2" transform="translate(0 -211) rotate(-35)">
-<path d="M-43-13L-12-9H12L43-13M-43-21V-10M43-21V-10M-12-5L-19 2H-25M12-5L19 2H25"></path>
-<path d="M-60-21H-26M26-21H60" stroke="currentColor"></path>
-<rect fill="var(--surface)" height="13" rx="4" width="32" x="-16" y="-16"></rect>
-<circle fill="currentColor" r="5" stroke="var(--surface)"></circle>
+<path d="M0-196L-58 2H58Z" fill="url(#cone)" id="scan-cone" opacity=".88" stroke-width="1"></path>
+<path d="M0-196V-4" id="scan-axis" opacity=".75" stroke-dasharray="4 5"></path>
+<!-- Downward scan wavefronts & upward reflected spectral packets -->
+<line class="scan-wave wave-1" opacity=".5" stroke-width="1.2" x1="-18" x2="18" y1="-150" y2="-150"></line>
+<line class="scan-wave wave-2" opacity=".35" stroke-width="1.2" x1="-34" x2="34" y1="-92" y2="-92"></line>
+<g class="reflect-pulses" stroke="none">
+<circle class="reflect-dot d1" cx="0" cy="-24" r="3.2"></circle>
+<circle class="reflect-dot d2" cx="-7" cy="-84" r="2.6"></circle>
+<circle class="reflect-dot d3" cx="6" cy="-140" r="2.3"></circle>
+</g>
+<!-- Quadcopter UAV -->
+<g id="aircraft" stroke="var(--ink)" stroke-width="2" transform="translate(0 -196) rotate(-35)">
+<path d="M-40-12L-12-8H12L40-12M-40-19V-10M40-19V-10M-11-4L-17 3H-23M11-4L17 3H23" fill="none"></path>
+<g class="rotors" stroke="currentColor" stroke-width="2.2">
+<path class="rotor-left" d="M-56-19H-24"></path>
+<path class="rotor-right" d="M24-19H56"></path>
+</g>
+<rect fill="var(--surface)" height="12" rx="4" width="30" x="-15" y="-15"></rect>
+<circle cx="8" cy="-9" fill="currentColor" id="drone-led" r="2" stroke="none"></circle>
+<circle fill="currentColor" id="gimbal-lens" r="5" stroke="var(--surface)" stroke-width="1.5"></circle>
 </g>
 </g>
 </g>
-<use href="#beet" opacity=".55" transform="translate(98 303) scale(.83)"></use>
-<use href="#beet" opacity=".55" transform="translate(442 303) scale(-.91 .91)"></use>
-<use href="#beet" transform="translate(270 303) scale(1.17)"></use>
+<!-- Target lock reticle over revealed lower-leaf disease spots -->
+<g id="lesion-reticle" opacity="1" transform="translate(333 266)">
+<circle class="reticle-ring" fill="none" r="19" stroke="var(--alert)" stroke-dasharray="5 4" stroke-width="1.35"></circle>
+<path d="M-23-12V-23H-12M12-23H23V-12M23 12V23H12M-12 23H-23V12" fill="none" stroke="var(--alert)" stroke-width="1.6"></path>
+<line stroke="var(--alert)" stroke-width="1.15" x1="20" x2="42" y1="-20" y2="-46"></line>
+<text class="scene-tag reticle-label" id="reticle-tag" x="46" y="-43">LESION</text>
+</g>
+<!-- Nadir occlusion callout (visible near 0°) -->
+<g id="occlusion-callout" opacity="0" transform="translate(333 266)">
+<circle fill="none" opacity=".8" r="15" stroke="var(--body)" stroke-dasharray="3 3" stroke-width="1.1"></circle>
+<line opacity=".8" stroke="var(--body)" stroke-dasharray="2 3" stroke-width="1" x1="14" x2="40" y1="-12" y2="-42"></line>
+<text class="scene-tag occlusion-label" id="occlusion-tag" x="44" y="-39">HIDDEN</text>
+</g>
 </svg>
+</div>
+<!-- Live Multispectral Reflectance & Detection HUD -->
+<div class="reflectance-hud">
+<div class="hud-head">
+<span class="signal-pill"><span aria-hidden="true" class="signal-dot"></span><span data-de="Krankheitssignal" data-en="Disease signal" data-it="Malattia rilevata" id="signal-status">Krankheitssignal</span></span>
+<div aria-label="Spectral shifts" class="band-deltas">
+<span class="delta-chip red">R <strong id="red-val">11%</strong></span>
+<span class="delta-chip nir">NIR <strong id="nir-val">37%</strong></span>
+</div>
+</div>
+<div class="spectrum-mini">
+<svg aria-hidden="true" viewbox="0 0 360 76">
+<g class="spec-grid" opacity=".18" stroke="currentColor" stroke-width=".6">
+<line x1="22" x2="346" y1="12" y2="12"></line>
+<line x1="22" x2="346" y1="36" y2="36"></line>
+<line x1="22" x2="346" y1="60" y2="60"></line>
+</g>
+<!-- Healthy nadir (0°) reference curve -->
+<path d="" fill="none" id="spec-ref" opacity=".62" stroke="var(--body)" stroke-dasharray="3 3" stroke-width="1.25"></path>
+<!-- Live angle reflectance fill + curve -->
+<path d="" id="spec-fill" stroke="none"></path>
+<path d="" fill="none" id="spec-live" stroke="currentColor" stroke-linecap="round" stroke-width="2.1"></path>
+<!-- MicaSense multispectral band markers (G, R, RE, NIR) -->
+<g id="spec-bands">
+<circle cx="98" cy="46" id="band-g" r="3.1"></circle>
+<circle cx="176" cy="54" id="band-r" r="3.4"></circle>
+<circle cx="212" cy="36" id="band-re" r="3.1"></circle>
+<circle cx="304" cy="18" id="band-nir" r="3.4"></circle>
+</g>
+<g class="spec-labels">
+<text text-anchor="middle" x="98" y="72">G 560</text>
+<text text-anchor="middle" x="167" y="72">R 668</text>
+<text text-anchor="middle" x="220" y="72">RE 717</text>
+<text text-anchor="middle" x="304" y="72">NIR 842 nm</text>
+</g>
+</svg>
+<div class="spec-legend">
+<span><i class="leg-dash"></i><span data-de="0° gesund" data-en="0° healthy" data-it="0° sana">0° gesund</span></span>
+<span><i class="leg-solid"></i><span data-de="Aktueller Winkel" data-en="Current angle" data-it="Angolo attuale">Aktueller Winkel</span></span>
+</div>
+</div>
+</div>
 <figcaption>
+<div class="angle-control-row">
 <label data-de="Winkel zur Senkrechten" data-en="Angle from vertical" data-it="Angolo rispetto alla verticale" for="view-angle">Winkel zur Senkrechten</label>
+<div class="angle-readout-group">
 <output for="view-angle">35°</output>
-<input id="view-angle" max="55" min="0" type="range" value="35"/>
-<span data-de="Ändere den Winkel, um die Blickrichtung der Drohne zu sehen." data-en="Change the angle to see how the drone views the plant." data-it="Cambia l’angolo per vedere come il drone inquadra la pianta.">Ändere den Winkel, um die Blickrichtung der Drohne zu sehen.</span>
+<button aria-label="Pause sweep" aria-pressed="true" class="angle-toggle" id="angle-play" type="button">
+<svg aria-hidden="true" viewbox="0 0 24 24"><path class="stop" d="M9 5v14m6-14v14"></path><path class="play" d="M7 4v16l12-8Z"></path></svg>
+</button>
+</div>
+</div>
+<input id="view-angle" max="55" min="0" step="1" type="range" value="35"/>
+<span data-de="Steilere Blickwinkel legen Flecken auf unteren Blättern frei und verändern die Reflexion im Rot- und NIR-Bereich." data-en="Steeper angles expose lower-leaf lesions and alter Red and NIR reflectance." data-it="Angolazioni più inclinate scoprono le lesioni sulle foglie basse e modificano la riflettanza nel rosso e nel NIR." id="angle-caption">Steilere Blickwinkel legen Flecken auf unteren Blättern frei und verändern die Reflexion im Rot- und NIR-Bereich.</span>
 </figcaption>
 </figure>
 </section>
