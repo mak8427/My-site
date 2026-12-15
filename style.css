@@ -252,6 +252,7 @@ body.exploring #profile { border-bottom-color: transparent; }
 .eyebrow, .meta { color: var(--accent); }
 .eyebrow { display: flex; gap: 12px; align-items: center; letter-spacing: .12em; }
 .eyebrow::before { content: ""; height: 7px; width: 7px; background: currentColor; flex: none; }
+#profile .eyebrow::before { display: none; }
 h1, h2, h3, h4 { font-family: JetBrainsMono, monospace; font-weight: 700; text-wrap: balance; }
 h1 {
   font-size: min(6vw, 12svh, 128px);
