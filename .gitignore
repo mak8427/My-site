@@ -3,3 +3,7 @@ Rp!/davide/KB/index.html_backup
 Rp!/Ale/MAKINA.html_backup
 Rp!/Ale/Wiki-GDS-.html_backup
 Rp\!/andrea/dragonwiki.html_backup
+block-blaster/rust/target/
+block-blaster/server/node_modules/
+tools/__pycache__/
+

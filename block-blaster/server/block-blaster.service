@@ -1,0 +1,19 @@
+[Unit]
+Description=Block Blaster Leaderboard and Blitz 1v1 WebSocket Server
+After=network.target
+
+[Service]
+Type=simple
+DynamicUser=true
+StateDirectory=block-blaster
+WorkingDirectory=/opt/block-blaster/server
+ExecStart=/usr/bin/node /opt/block-blaster/server/server.mjs
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

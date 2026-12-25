@@ -1,0 +1,21 @@
+<IfModule mod_mime.c>
+  AddType application/wasm .wasm
+</IfModule>
+
+<IfModule mod_brotli.c>
+  AddOutputFilterByType BROTLI_COMPRESS text/html text/css application/javascript text/javascript application/json application/wasm image/svg+xml
+</IfModule>
+
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css application/javascript text/javascript application/json application/wasm image/svg+xml
+</IfModule>
+
+<IfModule mod_headers.c>
+  <Files "index.html">
+    Header set Cache-Control "no-cache"
+  </Files>
+  <FilesMatch "\.(wasm|js|css)$">
+    Header set Cache-Control "public, max-age=604800"
+  </FilesMatch>
+  Header append Vary Accept-Encoding
+</IfModule>

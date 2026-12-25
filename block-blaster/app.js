@@ -1,0 +1,1370 @@
+// Block Blaster main application controller.
+// Wires Rust/WASM engine, WebGL2/Canvas2D renderer, precision input, procedural audio,
+// Classic/Daily/Blitz 1v1 modes, witness solution replay, Practice Undo, and Verified Leaderboard.
+
+import {
+    DEAL_PROVEN_IMPOSSIBLE,
+    DEAL_WITNESSED,
+    MODE_BLITZ,
+    MODE_CLASSIC,
+    MODE_DAILY,
+    dayKeyToSeed,
+    getUtcDayKey,
+    loadCoreFromUrl,
+} from './js/wasm-bridge.js';
+import { StageRenderer } from './js/renderer.js';
+import { InputController } from './js/input.js';
+import { SoundEngine } from './js/audio.js';
+import { createI18n } from './js/i18n.js';
+import {
+    fetchLeaderboard,
+    getLocalBest,
+    getNickname,
+    getSettings,
+    loadSavedClassic,
+    loadSavedDaily,
+    removeMyScores,
+    requestSession,
+    saveClassicRun,
+    saveDailyRun,
+    saveSettings,
+    setLocalBest,
+    setNickname,
+    submitVerifiedScore,
+} from './js/api.js';
+import { BlitzClient, drawMiniBoard } from './js/multiplayer.js';
+
+const $ = (id) => document.getElementById(id);
+
+function randomSeed() {
+    const arr = new Uint32Array(1);
+    crypto.getRandomValues(arr);
+    return (arr[0] || 1) >>> 0;
+}
+
+function fmtMult(multQuarter) {
+    return (multQuarter / 4).toFixed(2);
+}
+
+function fmtClock(ms) {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+
+async function boot() {
+    const params = new URLSearchParams(location.search);
+    const settings = getSettings();
+    const i18n = createI18n(settings.lang);
+    const sound = new SoundEngine();
+    sound.setOptions({ sound: settings.sound, haptics: settings.haptics });
+
+    document.documentElement.setAttribute('data-theme', settings.theme);
+    document.documentElement.lang = i18n.lang;
+
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=1';
+    const core = await loadCoreFromUrl(wasmUrl);
+
+    const renderer = new StageRenderer($('stageContainer'), core.pieces, {
+        theme: settings.theme,
+        colorblind: settings.colorblind,
+        reducedMotion: settings.reducedMotion,
+        forceCanvas2d: params.get('renderer') === '2d',
+    });
+
+    // Runtime app state
+    const app = {
+        mode: 'classic', // 'classic' | 'daily' | 'blitz'
+        runId: null,
+        dayKey: getUtcDayKey(),
+        isRanked: false,
+        isPractice: false,
+        dailyRankedDone: false,
+        moves: [], // [[slot, x, y], ...]
+        trayClearIntensity: [], // for Daily spoiler-free share card
+        state: null,
+        hoverAnchor: null,
+        hoverPreview: null,
+        submittedRunId: null,
+        lastNewBestDelta: 0,
+        // Witness replay state
+        witness: {
+            active: false,
+            isDailyFull: false,
+            steps: [],
+            stepIdx: 0,
+            savedScore: 0,
+            savedBoardLo: 0,
+            savedBoardHi: 0,
+            savedColors: null,
+            savedTray: null,
+            savedTrayColors: null,
+            savedRemaining: 0,
+            simBoardLo: 0,
+            simBoardHi: 0,
+            simColors: null,
+            simTray: null,
+            simTrayColors: null,
+            simRemaining: 0,
+            highlightSlot: -1,
+            ghost: null,
+            timer: 0,
+            dailyTrays: null,
+            dailyColors: null,
+        },
+        // Blitz Duel state
+        blitz: {
+            inMatch: false,
+            matchId: null,
+            seed: 0,
+            startsAt: 0,
+            endsAt: 0,
+            lockedUntil: 0,
+            oppScore: 0,
+            oppBoardLo: 0,
+            oppBoardHi: 0,
+            oppLines: 0,
+            oppResets: 0,
+            oppName: 'Opponent',
+            tally: null,
+            tickTimer: 0,
+            lastCountdownSec: -1,
+        },
+        lbMode: 'classic',
+        lbPeriod: 'today',
+    };
+
+    // Expose debug/test hook cleanly on window for Playwright verification
+    window.__BLOCK_BLASTER__ = {
+        get state() { return app.state; },
+        get mode() { return app.mode; },
+        get rendererKind() { return renderer.kind; },
+        get layout() { return renderer.layout; },
+        core,
+        place: (s, x, y) => commitPlacement(s, x, y),
+    };
+
+    const input = new InputController(renderer, {
+        getState: () => ({
+            ...app.state,
+            locked: isInputLocked(),
+            witnessActive: app.witness.active,
+        }),
+        preview: (slot, x, y) => core.preview(slot, x, y),
+        onPickup: () => sound.playPickup(),
+        onCancel: () => sound.playCancel(),
+        onHoverChange: (anchor, preview) => {
+            app.hoverAnchor = anchor;
+            app.hoverPreview = preview;
+            syncRenderer();
+            updatePreviewHud();
+        },
+        onCommit: (slot, x, y) => commitPlacement(slot, x, y),
+        onUndo: () => handleUndoRequest(),
+    });
+
+    const blitzClient = new BlitzClient({
+        onStatus: (status) => {
+            if (status === 'reconnecting') {
+                showStageBanner(i18n.t('reconnecting'));
+            } else if (status === 'connected') {
+                hideStageBanner();
+            }
+        },
+        onRoom: (room) => renderBlitzRoom(room),
+        onCountdown: (msg) => {
+            app.blitz.matchId = msg.matchId;
+            app.blitz.seed = msg.seed;
+            app.blitz.startsAt = msg.startsAt;
+            app.blitz.endsAt = msg.endsAt;
+            app.blitz.lockedUntil = msg.startsAt;
+            app.blitz.inMatch = true;
+            app.blitz.oppScore = 0;
+            app.blitz.oppBoardLo = 0;
+            app.blitz.oppBoardHi = 0;
+            app.blitz.oppLines = 0;
+            app.blitz.oppResets = 0;
+            app.blitz.lastCountdownSec = -1;
+            $('gameOverModal').hidden = true;
+            $('blitzLobbyView').hidden = true;
+            $('blitzRoomView').hidden = true;
+            $('blitzMatchView').hidden = false;
+            app.state = core.init(MODE_BLITZ, msg.seed);
+            input.clearInteraction();
+            syncRenderer();
+            updateHud();
+            startBlitzTick();
+        },
+        onStart: (msg) => {
+            app.blitz.startsAt = msg.startsAt;
+            app.blitz.endsAt = msg.endsAt;
+            app.blitz.lockedUntil = 0;
+            hideStageBanner();
+            sound.playCountdown(true);
+            syncRenderer();
+        },
+        onSelfState: (msg) => {
+            app.blitz.lockedUntil = msg.lockedUntil || 0;
+            app.blitz.endsAt = msg.endsAt || app.blitz.endsAt;
+            // Reconcile local prediction with authoritative server snapshot
+            app.state = core.syncBlitz({
+                seed: app.blitz.seed,
+                boardLo: msg.boardLo,
+                boardHi: msg.boardHi,
+                score: msg.score,
+                streak: msg.streak,
+                maxStreak: msg.maxStreak || msg.streak,
+                fuse: msg.fuse,
+                lines: msg.lines,
+                placements: msg.placements || 0,
+                trayIndex: msg.trayIndex,
+                remainingMask: msg.remainingMask,
+                allClears: msg.allClears || 0,
+                resets: msg.resets,
+            });
+            syncRenderer();
+            updateHud();
+        },
+        onOpponentState: (msg) => {
+            app.blitz.oppScore = msg.score || 0;
+            app.blitz.oppBoardLo = msg.boardLo || 0;
+            app.blitz.oppBoardHi = msg.boardHi || 0;
+            app.blitz.oppLines = msg.lines || 0;
+            app.blitz.oppResets = msg.resets || 0;
+            if (msg.nickname) app.blitz.oppName = msg.nickname;
+            updateBlitzOppHud();
+        },
+        onMatchEnd: (msg) => {
+            app.blitz.inMatch = false;
+            stopBlitzTick();
+            hideStageBanner();
+            input.clearInteraction();
+            showBlitzResultModal(msg);
+        },
+        onError: (err) => {
+            const el = $('blitzError');
+            el.textContent = err;
+            el.hidden = false;
+        },
+    });
+
+    function isInputLocked() {
+        if (app.mode === 'blitz') {
+            if (!app.blitz.inMatch) return true;
+            const now = blitzClient.serverNow();
+            if (now < app.blitz.startsAt) return true;
+            if (now < app.blitz.lockedUntil) return true;
+            if (app.blitz.endsAt && now >= app.blitz.endsAt) return true;
+        }
+        return false;
+    }
+
+    function applyTranslations() {
+        document.querySelectorAll('[data-i18n]').forEach((el) => {
+            const key = el.getAttribute('data-i18n');
+            const val = i18n.t(key);
+            if (typeof val === 'string') el.textContent = val;
+        });
+        $('goNickname').placeholder = i18n.t('lbNicknamePlaceholder');
+        $('joinCodeInput').placeholder = 'K7M4XP';
+        $('rendererTag').textContent = i18n.t('rendererTag', renderer.kind);
+        updateHud();
+    }
+
+    function syncRenderer() {
+        if (!app.state) return;
+        if (app.witness.active) {
+            const w = app.witness;
+            renderer.setState({
+                boardLo: w.simBoardLo,
+                boardHi: w.simBoardHi,
+                cellColors: w.simColors,
+                tray: w.simTray,
+                trayColors: w.simTrayColors,
+                remainingMask: w.simRemaining,
+                drag: null,
+                selectedSlot: -1,
+                witnessHighlightSlot: w.highlightSlot,
+                ghostAnchor: w.ghost,
+                preview: w.ghost ? { valid: true, lines: 0, clearedRows: 0, clearedCols: 0, clearedMaskLo: 0, clearedMaskHi: 0, allClear: false } : null,
+                keyboardCursor: null,
+                locked: true,
+            });
+            return;
+        }
+        renderer.setState({
+            boardLo: app.state.boardLo,
+            boardHi: app.state.boardHi,
+            cellColors: app.state.cellColors,
+            tray: app.state.tray,
+            trayColors: app.state.trayColors,
+            remainingMask: app.state.remainingMask,
+            drag: input.drag.active ? input.drag : null,
+            selectedSlot: input.selectedSlot,
+            witnessHighlightSlot: -1,
+            ghostAnchor: app.hoverAnchor,
+            preview: app.hoverPreview,
+            keyboardCursor: input.keyboardCursor,
+            locked: isInputLocked(),
+        });
+    }
+
+    function updatePreviewHud() {
+        const p = app.hoverPreview && app.hoverPreview.valid ? app.hoverPreview : null;
+        const deltaEl = $('scorePreviewDelta');
+        const mDeltaEl = $('mScoreDelta');
+        if (p) {
+            const txt = p.allClear
+                ? `+${p.pointsGained.toLocaleString()} · ALL CLEAR`
+                : p.lines > 0
+                    ? `+${p.pointsGained.toLocaleString()} (×${fmtMult(p.nextMultQuarter)})`
+                    : `+${p.pointsGained}`;
+            deltaEl.textContent = txt;
+            deltaEl.classList.toggle('is-allclear', p.allClear);
+            mDeltaEl.textContent = `+${p.pointsGained.toLocaleString()}`;
+            mDeltaEl.classList.toggle('is-allclear', p.allClear);
+        } else {
+            deltaEl.textContent = '';
+            deltaEl.classList.remove('is-allclear');
+            mDeltaEl.textContent = '';
+            mDeltaEl.classList.remove('is-allclear');
+        }
+        renderFusePips(p);
+    }
+
+    function renderFusePips(preview) {
+        if (!app.state) return;
+        const { fuse, streak, multQuarter } = app.state;
+        const willSave = preview && preview.valid && preview.lines > 0;
+        const updateSet = (container) => {
+            const pips = container.children;
+            for (let i = 0; i < 3; i++) {
+                const el = pips[i];
+                const lit = i < fuse;
+                el.classList.toggle('is-lit', lit && !(fuse === 1 && !willSave));
+                el.classList.toggle('is-danger', lit && fuse === 1 && !willSave);
+                el.classList.toggle('is-preview', !lit && willSave);
+            }
+        };
+        updateSet($('fusePips'));
+        updateSet($('mFusePips'));
+
+        const multTxt = `×${fmtMult(multQuarter)}`;
+        $('multVal').textContent = multTxt;
+        $('mMultVal').textContent = multTxt;
+        $('streakTag').textContent = streak > 0 ? `${i18n.t('streak')} ${streak}` : '';
+
+        const hintEl = $('fuseHint');
+        const mHintEl = $('mFuseHint');
+        if (fuse === 1 && streak > 0) {
+            const urgent = i18n.t('clearNextKeep', fmtMult(multQuarter));
+            hintEl.textContent = urgent;
+            hintEl.classList.add('is-urgent');
+            mHintEl.textContent = urgent;
+        } else if (streak > 0) {
+            hintEl.textContent = i18n.t('fuseReady');
+            hintEl.classList.remove('is-urgent');
+            mHintEl.textContent = '';
+        } else {
+            hintEl.textContent = '';
+            hintEl.classList.remove('is-urgent');
+            mHintEl.textContent = '';
+        }
+    }
+
+    function updateHud() {
+        if (!app.state) return;
+        const score = app.witness.active ? app.witness.savedScore : app.state.score;
+        const best = app.mode === 'daily' ? getLocalBest('daily', app.dayKey) : getLocalBest('classic');
+        $('scoreVal').textContent = score.toLocaleString();
+        $('mScoreVal').textContent = score.toLocaleString();
+        $('bestVal').textContent = Math.max(best, score).toLocaleString();
+        $('mBestVal').textContent = Math.max(best, score).toLocaleString();
+        $('linesVal').textContent = String(app.state.totalLines);
+
+        // Daily progress indicator
+        const isDaily = app.mode === 'daily';
+        $('dailyProgressCell').hidden = !isDaily;
+        if (isDaily) {
+            const trayNum = Math.min(10, app.state.trayIndex + 1);
+            $('dailyTrayLabel').textContent = i18n.t('trayProgress', trayNum, 10);
+            $('dailyPlacedVal').textContent = `${app.state.placements}/30`;
+        }
+
+        // Run status badge
+        const badges = [$('runStatusBadge'), $('mRunStatusBadge')];
+        for (const b of badges) {
+            b.classList.remove('is-practice', 'is-offline');
+            if (app.mode === 'blitz') {
+                b.textContent = 'Blitz 1v1';
+            } else if (app.isPractice) {
+                b.textContent = i18n.t('practice');
+                b.classList.add('is-practice');
+            } else if (app.isRanked) {
+                b.textContent = i18n.t('ranked');
+            } else {
+                b.textContent = i18n.t('offline');
+                b.classList.add('is-offline');
+            }
+        }
+
+        // Undo availability (Classic only!)
+        const canUndo = app.mode === 'classic' && !app.state.gameOver && app.state.undoCount > 0 && !app.witness.active;
+        $('btnUndo').disabled = !canUndo;
+        $('mBtnUndo').disabled = !canUndo;
+
+        renderFusePips(app.hoverPreview);
+        if (app.mode === 'blitz') updateBlitzOppHud();
+    }
+
+    function commitPlacement(slot, x, y) {
+        if (!app.state || app.state.gameOver || isInputLocked() || app.witness.active) return false;
+        const prevStreak = app.state.streak;
+        const prevTrayIdx = app.state.trayIndex;
+        const piece = core.pieces[app.state.tray[slot]];
+        const prevColors = new Uint8Array(app.state.cellColors);
+
+        // Build placed mask for settle animation
+        let placedMaskLo = 0;
+        let placedMaskHi = 0;
+        if (piece) {
+            for (const [dx, dy] of piece.coords) {
+                const bit = (y + dy) * 8 + (x + dx);
+                if (bit < 32) placedMaskLo |= (1 << bit);
+                else placedMaskHi |= (1 << (bit - 32));
+            }
+        }
+
+        const recordUndo = app.mode === 'classic';
+        const { outcome, state } = core.place(slot, x, y, recordUndo);
+        if (!outcome.valid) return false;
+
+        app.state = state;
+        app.hoverAnchor = null;
+        app.hoverPreview = null;
+
+        if (app.mode === 'blitz') {
+            blitzClient.sendPlace(prevTrayIdx, slot, x, y);
+        } else {
+            app.moves.push([slot, x, y]);
+            if (app.mode === 'daily') {
+                const idx = Math.min(9, prevTrayIdx);
+                app.trayClearIntensity[idx] = Math.max(app.trayClearIntensity[idx] || 0, outcome.allClear ? 4 : outcome.lines);
+            }
+        }
+
+        // Audio & GPU transient effects (non-blocking!)
+        if (outcome.lines > 0) {
+            sound.playClear(outcome.lines, state.streak, outcome.allClear);
+        } else {
+            sound.playPlace(piece ? piece.cells : 4);
+            if (prevStreak > 0 && state.streak === 0) {
+                sound.playStreakLost();
+            }
+        }
+
+        renderer.triggerPlacementEffects({
+            placedMaskLo,
+            placedMaskHi,
+            clearedMaskLo: outcome.clearedMaskLo,
+            clearedMaskHi: outcome.clearedMaskHi,
+            cellColorsBefore: prevColors,
+            lines: outcome.lines,
+            allClear: outcome.allClear,
+        });
+
+        if (outcome.blitzReset) {
+            sound.playReset();
+            app.blitz.lockedUntil = blitzClient.serverNow() + 2000;
+        }
+
+        // Persist Classic/Daily run locally
+        if (app.mode === 'classic') {
+            saveClassicRun(
+                state.gameOver
+                    ? null
+                    : {
+                          seed: state.seed,
+                          runId: app.runId,
+                          isRanked: app.isRanked,
+                          isPractice: app.isPractice,
+                          moves: app.moves,
+                      }
+            );
+        } else if (app.mode === 'daily' && !app.isPractice) {
+            saveDailyRun({
+                dayKey: app.dayKey,
+                runId: app.runId,
+                completed: state.gameOver,
+                moves: app.moves,
+                score: state.score,
+            });
+        }
+
+        syncRenderer();
+        updateHud();
+
+        if (state.gameOver && app.mode !== 'blitz') {
+            const bestRes = setLocalBest(app.mode, state.score, app.dayKey);
+            app.lastNewBestDelta = bestRes.isNew ? bestRes.delta : 0;
+            updateHud();
+            showSoloGameOverModal();
+        }
+        return true;
+    }
+
+    // --- Mode Startups ---
+    async function startClassic({ forceNew = false } = {}) {
+        stopWitness();
+        stopBlitzTick();
+        if (blitzClient.roomCode) blitzClient.leaveRoom();
+        app.mode = 'classic';
+        app.submittedRunId = null;
+        $('gameOverModal').hidden = true;
+        $('soloRightPanel').hidden = false;
+        $('blitzPanel').hidden = true;
+        $('mSoloRight').hidden = false;
+        $('mBlitzRight').hidden = true;
+        hideStageBanner();
+        setActiveModeTab('classic');
+
+        // Resume saved in-progress Classic run if available
+        const saved = !forceNew ? loadSavedClassic() : null;
+        if (saved && saved.seed && Array.isArray(saved.moves) && saved.moves.length > 0) {
+            app.state = core.init(MODE_CLASSIC, saved.seed);
+            app.moves = [];
+            let valid = true;
+            for (const m of saved.moves) {
+                const res = core.place(m[0], m[1], m[2], true);
+                if (!res.outcome.valid) { valid = false; break; }
+                app.state = res.state;
+                app.moves.push(m);
+            }
+            if (valid && !app.state.gameOver) {
+                app.runId = saved.runId || null;
+                app.isRanked = !!saved.isRanked && !saved.isPractice;
+                app.isPractice = !!saved.isPractice;
+                input.clearInteraction();
+                syncRenderer();
+                updateHud();
+                refreshMiniLeaderboard();
+                return;
+            }
+            saveClassicRun(null);
+        }
+
+        // Instant zero-latency local board live on Frame 1!
+        const localSeed = randomSeed();
+        app.runId = null;
+        app.isRanked = false;
+        app.isPractice = false;
+        app.moves = [];
+        app.state = core.init(MODE_CLASSIC, localSeed);
+        input.clearInteraction();
+        syncRenderer();
+        updateHud();
+        refreshMiniLeaderboard();
+
+        // Seamlessly upgrade to server-issued Ranked seed if player hasn't made move 1 yet.
+        const resp = await requestSession('classic');
+        if (
+            resp.ok &&
+            resp.data?.runId &&
+            typeof resp.data.seed === 'number' &&
+            app.mode === 'classic' &&
+            app.moves.length === 0 &&
+            !app.isPractice
+        ) {
+            app.runId = resp.data.runId;
+            app.isRanked = true;
+            app.state = core.init(MODE_CLASSIC, resp.data.seed >>> 0);
+            syncRenderer();
+            updateHud();
+        }
+    }
+
+    async function startDaily({ forcePractice = false } = {}) {
+        stopWitness();
+        stopBlitzTick();
+        if (blitzClient.roomCode) blitzClient.leaveRoom();
+        app.mode = 'daily';
+        app.dayKey = getUtcDayKey();
+        app.submittedRunId = null;
+        app.trayClearIntensity = new Array(10).fill(0);
+        $('gameOverModal').hidden = true;
+        $('soloRightPanel').hidden = false;
+        $('blitzPanel').hidden = true;
+        $('mSoloRight').hidden = false;
+        $('mBlitzRight').hidden = true;
+        hideStageBanner();
+        setActiveModeTab('daily');
+
+        const daySeed = dayKeyToSeed(app.dayKey);
+        const saved = loadSavedDaily(app.dayKey);
+
+        app.runId = null;
+        app.isRanked = false;
+        app.isPractice = forcePractice || !!(saved && saved.completed);
+        app.dailyRankedDone = !!(saved && saved.completed);
+        app.moves = [];
+        app.state = core.init(MODE_DAILY, daySeed);
+
+        // Resume in-progress Daily ranked run if not finished
+        if (!forcePractice && saved && !saved.completed && Array.isArray(saved.moves) && saved.moves.length > 0) {
+            for (const m of saved.moves) {
+                const res = core.place(m[0], m[1], m[2], false);
+                if (!res.outcome.valid) break;
+                app.state = res.state;
+                app.moves.push(m);
+            }
+            app.runId = saved.runId || null;
+            app.isRanked = !!app.runId;
+        }
+
+        input.clearInteraction();
+        syncRenderer();
+        updateHud();
+        refreshMiniLeaderboard();
+
+        if (!app.isPractice && !app.runId) {
+            const resp = await requestSession('daily', app.dayKey);
+            if (resp.ok && app.mode === 'daily') {
+                if (resp.data.alreadyCompleted) {
+                    app.isPractice = true;
+                    app.dailyRankedDone = true;
+                    app.isRanked = false;
+                } else if (resp.data.runId) {
+                    app.runId = resp.data.runId;
+                    app.isRanked = true;
+                }
+                updateHud();
+            }
+        }
+    }
+
+    function openBlitzMode(autoJoinCode = '') {
+        stopWitness();
+        app.mode = 'blitz';
+        app.blitz.inMatch = false;
+        $('gameOverModal').hidden = true;
+        $('soloRightPanel').hidden = true;
+        $('blitzPanel').hidden = false;
+        $('mSoloRight').hidden = true;
+        $('mBlitzRight').hidden = false;
+        $('blitzLobbyView').hidden = false;
+        $('blitzRoomView').hidden = true;
+        $('blitzMatchView').hidden = true;
+        $('blitzError').hidden = true;
+        $('blitzNickname').value = getNickname();
+        setActiveModeTab('blitz');
+
+        app.state = core.init(MODE_BLITZ, randomSeed());
+        input.clearInteraction();
+        syncRenderer();
+        updateHud();
+
+        if (autoJoinCode) {
+            $('joinCodeInput').value = autoJoinCode;
+            blitzClient.joinRoom(autoJoinCode, getNickname() || 'Player');
+        }
+    }
+
+    function setActiveModeTab(mode) {
+        document.querySelectorAll('.bb-mode-btn').forEach((btn) => {
+            btn.classList.toggle('is-active', btn.dataset.mode === mode);
+        });
+    }
+
+    // --- Undo with Practice Opt-Out (Astra R2) ---
+    function handleUndoRequest() {
+        if (app.mode !== 'classic' || !app.state || app.state.gameOver || app.state.undoCount === 0) return;
+        if (!app.isPractice) {
+            $('undoWarnModal').hidden = false;
+            return;
+        }
+        performUndo();
+    }
+
+    function performUndo() {
+        const res = core.undo();
+        if (!res.ok) return;
+        app.state = res.state;
+        if (app.moves.length > 0) app.moves.pop();
+        input.clearInteraction();
+        saveClassicRun({
+            seed: app.state.seed,
+            runId: null,
+            isRanked: false,
+            isPractice: true,
+            moves: app.moves,
+        });
+        syncRenderer();
+        updateHud();
+        sound.playCancel();
+    }
+
+    // --- Game Over & Witness Solution Replay ---
+    function showSoloGameOverModal() {
+        const st = app.state;
+        const isDaily = app.mode === 'daily';
+        $('goTitle').textContent = isDaily ? i18n.t('dailyComplete') : i18n.t('gameOver');
+        $('goScore').textContent = st.score.toLocaleString();
+
+        const nb = $('goNewBest');
+        if (app.lastNewBestDelta > 0) {
+            nb.textContent = i18n.t('newBest', app.lastNewBestDelta);
+            nb.hidden = false;
+        } else {
+            nb.hidden = true;
+        }
+
+        const reasonEl = $('goReason');
+        if (isDaily && st.placements === 30) {
+            reasonEl.textContent = '30/30 Cleared';
+        } else if (st.dealStatus === DEAL_PROVEN_IMPOSSIBLE) {
+            reasonEl.textContent = i18n.t('boardFullProven');
+        } else {
+            reasonEl.textContent = i18n.t('noMovesLeft');
+        }
+
+        const maxMult = fmtMult(Math.min(12, 4 + Math.max(0, st.maxStreak - 1)));
+        const acPart = st.allClears > 0 ? ` · ${st.allClears} ${i18n.t('allClears')}` : '';
+        $('goStats').textContent = `${st.totalLines} ${i18n.t('lines')} · Max ×${maxMult}${acPart}`;
+
+        // Witness button: "See One Solution" in Classic when current tray had a witness,
+        // or "Watch Full Solution" in Daily after finishing!
+        const solBtn = $('btnGoSolution');
+        if (app.mode === 'classic' && st.dealStatus === DEAL_WITNESSED && st.remainingMask !== 0b111) {
+            solBtn.textContent = i18n.t('seeOneSolution');
+            solBtn.hidden = false;
+        } else if (app.mode === 'daily') {
+            solBtn.textContent = i18n.t('watchFullSolution');
+            solBtn.hidden = false;
+        } else {
+            solBtn.hidden = true;
+        }
+
+        // Play again text
+        $('btnGoPlayAgain').textContent = isDaily ? i18n.t('practiceDaily') : i18n.t('playAgain');
+
+        // Verified Replay submission form (only for Ranked non-Practice runs)
+        const form = $('goSubmitForm');
+        const statusEl = $('goSubmitStatus');
+        statusEl.hidden = true;
+        if (app.isRanked && !app.isPractice && app.runId && app.submittedRunId !== app.runId) {
+            $('goNickname').value = getNickname();
+            form.hidden = false;
+        } else {
+            form.hidden = true;
+        }
+
+        $('gameOverModal').hidden = false;
+    }
+
+    function startWitnessReplay() {
+        $('gameOverModal').hidden = true;
+        const w = app.witness;
+        stopWitness();
+        w.active = true;
+        w.savedScore = app.state.score;
+        w.savedBoardLo = app.state.boardLo;
+        w.savedBoardHi = app.state.boardHi;
+        w.savedColors = new Uint8Array(app.state.cellColors);
+        w.savedTray = [...app.state.tray];
+        w.savedTrayColors = [...app.state.trayColors];
+        w.savedRemaining = app.state.remainingMask;
+
+        if (app.mode === 'daily') {
+            const info = core.dailyInfo(dayKeyToSeed(app.dayKey));
+            w.isDailyFull = true;
+            w.dailyTrays = info.trays;
+            w.dailyColors = info.colors;
+            w.steps = info.witness;
+            $('witnessTitle').textContent = i18n.t('dailySolutionLabel');
+        } else {
+            w.isDailyFull = false;
+            w.steps = app.state.witness.map((s) => ({ ...s }));
+            $('witnessTitle').textContent = i18n.t('solutionLabel');
+        }
+
+        resetWitnessPlayback();
+        $('witnessBar').hidden = false;
+        updateHud();
+    }
+
+    function resetWitnessPlayback() {
+        const w = app.witness;
+        clearTimeout(w.timer);
+        w.stepIdx = 0;
+        if (w.isDailyFull) {
+            w.simBoardLo = 0;
+            w.simBoardHi = 0;
+            w.simColors = new Uint8Array(64);
+            w.simTray = [...w.dailyTrays[0]];
+            w.simTrayColors = [...w.dailyColors[0]];
+            w.simRemaining = 0b111;
+        } else {
+            w.simBoardLo = app.state.trayStartBoardLo;
+            w.simBoardHi = app.state.trayStartBoardHi;
+            w.simColors = new Uint8Array(app.state.trayStartColors);
+            w.simTray = [...w.savedTray];
+            w.simTrayColors = [...w.savedTrayColors];
+            w.simRemaining = 0b111;
+        }
+        w.highlightSlot = -1;
+        w.ghost = null;
+        $('witnessStepText').textContent = `Step 0 / ${w.steps.length}`;
+        syncRenderer();
+        // Show first step preview automatically after a short beat
+        w.timer = setTimeout(() => stepWitness(), 420);
+    }
+
+    function stepWitness() {
+        const w = app.witness;
+        if (!w.active) return;
+        clearTimeout(w.timer);
+        if (w.stepIdx >= w.steps.length) return;
+
+        const step = w.steps[w.stepIdx];
+        // Phase 1: highlight slot + show ghost, then Phase 2: commit step cleanly
+        w.highlightSlot = step.slot;
+        const pid = w.simTray[step.slot];
+        const cIdx = w.simTrayColors[step.slot];
+        w.ghost = { slot: step.slot, pieceId: pid, colorIdx: cIdx, x: step.x, y: step.y };
+        syncRenderer();
+
+        w.timer = setTimeout(() => {
+            if (!w.active) return;
+            // Apply placement directly onto simBoard (including simultaneous row+col clears)
+            const p = core.pieces[pid];
+            let lo = w.simBoardLo;
+            let hi = w.simBoardHi;
+            for (const [dx, dy] of p.coords) {
+                const bit = (step.y + dy) * 8 + (step.x + dx);
+                if (bit < 32) lo |= (1 << bit);
+                else hi |= (1 << (bit - 32));
+                w.simColors[bit] = cIdx;
+            }
+            // Clear completed rows & cols
+            let clearLo = 0;
+            let clearHi = 0;
+            for (let r = 0; r < 8; r++) {
+                let full = true;
+                for (let c = 0; c < 8; c++) {
+                    const bit = r * 8 + c;
+                    if (!(bit < 32 ? (lo >>> bit) & 1 : (hi >>> (bit - 32)) & 1)) { full = false; break; }
+                }
+                if (full) {
+                    for (let c = 0; c < 8; c++) {
+                        const bit = r * 8 + c;
+                        if (bit < 32) clearLo |= (1 << bit); else clearHi |= (1 << (bit - 32));
+                    }
+                }
+            }
+            for (let c = 0; c < 8; c++) {
+                let full = true;
+                for (let r = 0; r < 8; r++) {
+                    const bit = r * 8 + c;
+                    if (!(bit < 32 ? (lo >>> bit) & 1 : (hi >>> (bit - 32)) & 1)) { full = false; break; }
+                }
+                if (full) {
+                    for (let r = 0; r < 8; r++) {
+                        const bit = r * 8 + c;
+                        if (bit < 32) clearLo |= (1 << bit); else clearHi |= (1 << (bit - 32));
+                    }
+                }
+            }
+            w.simBoardLo = (lo & ~clearLo) >>> 0;
+            w.simBoardHi = (hi & ~clearHi) >>> 0;
+            w.simRemaining &= ~(1 << step.slot);
+            w.stepIdx++;
+            w.ghost = null;
+            w.highlightSlot = -1;
+
+            if (w.isDailyFull && w.simRemaining === 0 && w.stepIdx < w.steps.length) {
+                const nextTray = Math.floor(w.stepIdx / 3);
+                w.simTray = [...w.dailyTrays[nextTray]];
+                w.simTrayColors = [...w.dailyColors[nextTray]];
+                w.simRemaining = 0b111;
+            }
+
+            $('witnessStepText').textContent = `Step ${w.stepIdx} / ${w.steps.length}`;
+            sound.playPlace(p.cells);
+            syncRenderer();
+
+            if (w.stepIdx < w.steps.length) {
+                w.timer = setTimeout(() => stepWitness(), w.isDailyFull ? 320 : 650);
+            }
+        }, w.isDailyFull ? 260 : 480);
+    }
+
+    function stopWitness() {
+        const w = app.witness;
+        clearTimeout(w.timer);
+        if (!w.active) return;
+        w.active = false;
+        w.highlightSlot = -1;
+        w.ghost = null;
+        $('witnessBar').hidden = true;
+        syncRenderer();
+        updateHud();
+    }
+
+    // --- Blitz Duel UI Helpers ---
+    function renderBlitzRoom(room) {
+        $('blitzError').hidden = true;
+        $('blitzLobbyView').hidden = true;
+        $('blitzRoomView').hidden = false;
+        $('blitzMatchView').hidden = false;
+        $('blitzMatchView').hidden = true;
+        $('roomCodeDisplay').textContent = room.code;
+
+        const tallyEl = $('sessionTally');
+        if (room.tally && room.players && room.players.length === 2) {
+            const [p0, p1] = room.players;
+            tallyEl.textContent = `${p0.nickname} ${room.tally[0]} – ${room.tally[1]} ${p1.nickname}`;
+            tallyEl.hidden = false;
+        } else {
+            tallyEl.hidden = true;
+        }
+
+        const list = $('roomPlayersList');
+        list.innerHTML = '';
+        let selfReady = false;
+        for (const p of room.players || []) {
+            if (p.isSelf) selfReady = !!p.ready;
+            else app.blitz.oppName = p.nickname;
+            const row = document.createElement('div');
+            row.className = 'bb-player-row';
+            const nameSpan = document.createElement('span');
+            nameSpan.textContent = p.isSelf ? `${p.nickname} (${i18n.t('you')})` : p.nickname;
+            const statusSpan = document.createElement('strong');
+            statusSpan.textContent = p.ready ? i18n.t('readyDone') : '…';
+            row.append(nameSpan, statusSpan);
+            list.appendChild(row);
+        }
+        if ((room.players || []).length < 2) {
+            const wait = document.createElement('p');
+            wait.className = 'bb-muted';
+            wait.textContent = i18n.t('waitingOpponent');
+            list.appendChild(wait);
+        }
+
+        const readyBtn = $('btnReady');
+        readyBtn.textContent = selfReady ? i18n.t('readyDone') : i18n.t('ready');
+        readyBtn.dataset.ready = selfReady ? '1' : '0';
+        readyBtn.disabled = (room.players || []).length < 2;
+    }
+
+    function updateBlitzOppHud() {
+        const myScore = app.state ? app.state.score : 0;
+        const diff = myScore - app.blitz.oppScore;
+        const diffTxt = diff > 0 ? `+${diff.toLocaleString()}` : diff.toLocaleString();
+        $('oppNameLabel').textContent = app.blitz.oppName || i18n.t('opponent');
+        $('oppScoreVal').textContent = app.blitz.oppScore.toLocaleString();
+        $('oppLinesVal').textContent = `${app.blitz.oppLines} ${i18n.t('lines')}`;
+        $('oppResetsVal').textContent = i18n.t('resetsLabel', app.blitz.oppResets);
+
+        for (const el of [$('blitzScoreDiff'), $('mBlitzDiff')]) {
+            el.textContent = diffTxt;
+            el.classList.toggle('is-ahead', diff > 0);
+            el.classList.toggle('is-behind', diff < 0);
+        }
+        drawMiniBoard($('oppMiniBoard'), app.blitz.oppBoardLo, app.blitz.oppBoardHi, settings.theme);
+    }
+
+    function showStageBanner(text) {
+        const el = $('stageBanner');
+        el.textContent = text;
+        el.hidden = false;
+    }
+
+    function hideStageBanner() {
+        $('stageBanner').hidden = true;
+    }
+
+    function startBlitzTick() {
+        stopBlitzTick();
+        const tick = () => {
+            if (!app.blitz.inMatch) return;
+            const now = blitzClient.serverNow();
+            if (now < app.blitz.startsAt) {
+                const sec = Math.ceil((app.blitz.startsAt - now) / 1000);
+                showStageBanner(sec > 0 ? String(sec) : 'GO!');
+                if (sec !== app.blitz.lastCountdownSec && sec > 0) {
+                    app.blitz.lastCountdownSec = sec;
+                    sound.playCountdown(false);
+                }
+            } else if (now < app.blitz.lockedUntil) {
+                const remSec = Math.max(0.1, (app.blitz.lockedUntil - now) / 1000);
+                showStageBanner(i18n.t('boardResetLock', remSec));
+            } else {
+                hideStageBanner();
+            }
+
+            const remMs = Math.max(0, app.blitz.endsAt - now);
+            const clockStr = fmtClock(remMs);
+            for (const el of [$('blitzClock'), $('mBlitzClock')]) {
+                el.textContent = clockStr;
+                el.classList.toggle('is-low', remMs <= 15000);
+            }
+        };
+        tick();
+        app.blitz.tickTimer = setInterval(tick, 100);
+    }
+
+    function stopBlitzTick() {
+        if (app.blitz.tickTimer) {
+            clearInterval(app.blitz.tickTimer);
+            app.blitz.tickTimer = 0;
+        }
+    }
+
+    function showBlitzResultModal(msg) {
+        const my = msg.self || { score: app.state.score, lines: app.state.totalLines, resets: app.state.resets };
+        const opp = msg.opponent || { nickname: app.blitz.oppName, score: app.blitz.oppScore, lines: app.blitz.oppLines, resets: app.blitz.oppResets };
+        let headline = i18n.t('duelDraw');
+        if (msg.reason === 'forfeit' && msg.result === 'win') headline = i18n.t('duelForfeit');
+        else if (msg.result === 'win') headline = i18n.t('duelWin');
+        else if (msg.result === 'loss') headline = i18n.t('duelLoss');
+
+        $('goTitle').textContent = headline;
+        $('goScore').textContent = `${my.score.toLocaleString()} – ${opp.score.toLocaleString()}`;
+        $('goNewBest').hidden = true;
+        $('goReason').textContent = msg.tally ? `${i18n.t('you')} ${msg.tally.self} – ${msg.tally.opponent} ${opp.nickname}` : '';
+        $('goStats').textContent = `${my.lines} ${i18n.t('lines')} (${i18n.t('resetsLabel', my.resets)}) vs ${opp.lines} ${i18n.t('lines')} (${i18n.t('resetsLabel', opp.resets)})`;
+        $('goSubmitForm').hidden = true;
+        $('goSubmitStatus').hidden = true;
+        $('btnGoSolution').hidden = true;
+        $('btnGoPlayAgain').textContent = i18n.t('rematch');
+        $('gameOverModal').hidden = false;
+    }
+
+    // --- Leaderboard UI ---
+    async function refreshMiniLeaderboard() {
+        const mode = app.mode === 'daily' ? 'daily' : 'classic';
+        $('miniLbTitle').textContent = mode === 'daily' ? `${i18n.t('modeDaily')} · ${app.dayKey}` : i18n.t('todayTop');
+        const list = $('miniLbList');
+        const resp = await fetchLeaderboard({ mode, period: 'today', dayKey: app.dayKey });
+        list.innerHTML = '';
+        if (!resp.ok || !Array.isArray(resp.data.rows) || resp.data.rows.length === 0) {
+            const li = document.createElement('li');
+            li.className = 'bb-muted';
+            li.textContent = resp.ok ? i18n.t('lbEmpty') : i18n.t('lbOfflineNote');
+            list.appendChild(li);
+            return;
+        }
+        resp.data.rows.slice(0, 5).forEach((row, idx) => {
+            const li = document.createElement('li');
+            const rSpan = document.createElement('span');
+            rSpan.className = 'bb-rank-num';
+            rSpan.textContent = `#${row.rank ?? idx + 1}`;
+            const nSpan = document.createElement('span');
+            nSpan.className = 'bb-rank-name';
+            nSpan.textContent = row.name;
+            const sSpan = document.createElement('span');
+            sSpan.className = 'bb-rank-score';
+            sSpan.textContent = Number(row.score).toLocaleString();
+            li.append(rSpan, nSpan, sSpan);
+            list.appendChild(li);
+        });
+    }
+
+    async function loadFullLeaderboard() {
+        const body = $('lbTableBody');
+        const meBox = $('lbMeBox');
+        const footer = $('lbFooterMsg');
+        body.innerHTML = '<tr><td colspan="4" class="bb-muted">…</td></tr>';
+        meBox.hidden = true;
+        footer.textContent = '';
+
+        const resp = await fetchLeaderboard({
+            mode: app.lbMode,
+            period: app.lbPeriod,
+            dayKey: app.dayKey,
+        });
+        body.innerHTML = '';
+        if (!resp.ok) {
+            body.innerHTML = `<tr><td colspan="4" class="bb-muted">${i18n.t('lbOfflineNote')}</td></tr>`;
+            return;
+        }
+        const rows = resp.data.rows || [];
+        if (rows.length === 0) {
+            body.innerHTML = `<tr><td colspan="4" class="bb-muted">${i18n.t('lbEmpty')}</td></tr>`;
+            return;
+        }
+        for (const r of rows) {
+            const tr = document.createElement('tr');
+            if (r.isMe) tr.classList.add('is-me');
+            const tdRank = document.createElement('td');
+            tdRank.textContent = `#${r.rank}`;
+            const tdName = document.createElement('td');
+            tdName.textContent = r.name;
+            const tdScore = document.createElement('td');
+            tdScore.textContent = Number(r.score).toLocaleString();
+            const tdMeta = document.createElement('td');
+            const maxM = fmtMult(Math.min(12, 4 + Math.max(0, (r.maxStreak || 1) - 1)));
+            tdMeta.textContent = app.lbMode === 'daily' ? `${r.placements || 0}/30 · ×${maxM}` : `${r.lines || 0}L · ×${maxM}`;
+            tr.append(tdRank, tdName, tdScore, tdMeta);
+            body.appendChild(tr);
+        }
+        if (resp.data.me) {
+            const me = resp.data.me;
+            meBox.textContent = `${i18n.t('lbYourRank')}: #${me.rank} / ${resp.data.totalPlayers} · ${me.name} · ${Number(me.score).toLocaleString()}`;
+            meBox.hidden = false;
+        }
+    }
+
+    function buildShareText() {
+        const st = app.state;
+        const maxM = fmtMult(Math.min(12, 4 + Math.max(0, st.maxStreak - 1)));
+        if (app.mode === 'daily') {
+            const glyphs = app.trayClearIntensity
+                .slice(0, 10)
+                .map((v) => (v >= 4 ? '🟨' : v >= 2 ? '🟦' : v >= 1 ? '🟩' : '⬜'))
+                .join('');
+            return `Block Blaster Daily ${app.dayKey} — ${st.score.toLocaleString()} pts | ${st.placements}/30 | Max ×${maxM}${st.allClears ? ` | ${st.allClears} All Clear` : ''}\n${glyphs}\nhttps://www.davidemattioli.net/block-blaster/`;
+        }
+        return `Block Blaster Classic — ${st.score.toLocaleString()} pts | ${st.totalLines} lines | Max ×${maxM}\nhttps://www.davidemattioli.net/block-blaster/`;
+    }
+
+    // --- Event Bindings ---
+    document.querySelectorAll('.bb-mode-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const m = btn.dataset.mode;
+            if (m === 'classic') startClassic();
+            else if (m === 'daily') startDaily();
+            else if (m === 'blitz') openBlitzMode();
+        });
+    });
+
+    $('btnUndo').addEventListener('click', handleUndoRequest);
+    $('mBtnUndo').addEventListener('click', handleUndoRequest);
+    $('btnUndoCancel').addEventListener('click', () => { $('undoWarnModal').hidden = true; });
+    $('btnUndoConfirm').addEventListener('click', () => {
+        $('undoWarnModal').hidden = true;
+        app.isPractice = true;
+        app.isRanked = false;
+        app.runId = null;
+        performUndo();
+    });
+
+    const restartHandler = () => {
+        if (app.mode === 'classic') startClassic({ forceNew: true });
+        else if (app.mode === 'daily') startDaily({ forcePractice: app.dailyRankedDone });
+        else openBlitzMode();
+    };
+    $('btnNewRun').addEventListener('click', restartHandler);
+    $('mBtnNewRun').addEventListener('click', restartHandler);
+
+    // Game Over modal buttons
+    $('btnGoPlayAgain').addEventListener('click', () => {
+        if (app.mode === 'blitz') {
+            blitzClient.requestRematch();
+            $('btnGoPlayAgain').textContent = i18n.t('rematchWaiting');
+            $('btnGoPlayAgain').disabled = true;
+            setTimeout(() => { $('btnGoPlayAgain').disabled = false; }, 1200);
+        } else if (app.mode === 'daily') {
+            startDaily({ forcePractice: true });
+        } else {
+            startClassic({ forceNew: true });
+        }
+    });
+
+    $('btnGoSolution').addEventListener('click', startWitnessReplay);
+    $('btnWitnessStep').addEventListener('click', stepWitness);
+    $('btnWitnessReplay').addEventListener('click', resetWitnessPlayback);
+    $('btnWitnessClose').addEventListener('click', () => {
+        stopWitness();
+        showSoloGameOverModal();
+    });
+
+    $('btnGoShare').addEventListener('click', async () => {
+        const text = buildShareText();
+        try {
+            await navigator.clipboard.writeText(text);
+            $('btnGoShare').textContent = i18n.t('copied');
+            setTimeout(() => { $('btnGoShare').textContent = i18n.t('share'); }, 1800);
+        } catch {}
+    });
+
+    $('goSubmitForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const nick = $('goNickname').value.trim();
+        if (!nick || !app.runId) return;
+        setNickname(nick);
+        $('btnSubmitScore').disabled = true;
+        const resp = await submitVerifiedScore({
+            runId: app.runId,
+            nickname: nick,
+            moves: app.moves,
+        });
+        $('btnSubmitScore').disabled = false;
+        const stEl = $('goSubmitStatus');
+        stEl.hidden = false;
+        if (resp.ok) {
+            app.submittedRunId = app.runId;
+            $('goSubmitForm').hidden = true;
+            stEl.textContent = resp.data.rank
+                ? `${i18n.t('lbSubmitted')} · #${resp.data.rank}`
+                : i18n.t('lbSubmitted');
+            refreshMiniLeaderboard();
+        } else {
+            stEl.textContent = resp.data?.error || i18n.t('lbOfflineNote');
+        }
+    });
+
+    // Leaderboard modal
+    const openLb = () => {
+        app.lbMode = app.mode === 'daily' ? 'daily' : 'classic';
+        document.querySelectorAll('#lbModeSeg button').forEach((b) => {
+            b.classList.toggle('is-active', b.dataset.lbMode === app.lbMode);
+        });
+        $('leaderboardModal').hidden = false;
+        loadFullLeaderboard();
+    };
+    $('btnLeaderboard').addEventListener('click', openLb);
+    $('btnOpenFullLb').addEventListener('click', openLb);
+    $('btnGoLeaderboard').addEventListener('click', () => {
+        $('gameOverModal').hidden = true;
+        openLb();
+    });
+    $('btnCloseLb').addEventListener('click', () => { $('leaderboardModal').hidden = true; });
+    $('lbModeSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-lb-mode]');
+        if (!b) return;
+        app.lbMode = b.dataset.lbMode;
+        document.querySelectorAll('#lbModeSeg button').forEach((x) => x.classList.toggle('is-active', x === b));
+        loadFullLeaderboard();
+    });
+    $('lbPeriodSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-lb-period]');
+        if (!b) return;
+        app.lbPeriod = b.dataset.lbPeriod;
+        document.querySelectorAll('#lbPeriodSeg button').forEach((x) => x.classList.toggle('is-active', x === b));
+        loadFullLeaderboard();
+    });
+    $('btnRemoveScores').addEventListener('click', async () => {
+        const resp = await removeMyScores();
+        $('lbFooterMsg').textContent = resp.ok ? i18n.t('lbRemoved') : i18n.t('lbOfflineNote');
+        if (resp.ok) {
+            loadFullLeaderboard();
+            refreshMiniLeaderboard();
+        }
+    });
+
+    // Blitz lobby buttons
+    $('btnCreateRoom').addEventListener('click', () => {
+        const nick = $('blitzNickname').value.trim() || 'Player';
+        setNickname(nick);
+        blitzClient.createRoom(nick);
+    });
+    $('btnJoinRoom').addEventListener('click', () => {
+        const nick = $('blitzNickname').value.trim() || 'Player';
+        setNickname(nick);
+        blitzClient.joinRoom($('joinCodeInput').value, nick);
+    });
+    $('btnCopyInvite').addEventListener('click', async () => {
+        if (!blitzClient.roomCode) return;
+        const url = `${location.origin}${location.pathname}?room=${blitzClient.roomCode}`;
+        try {
+            await navigator.clipboard.writeText(url);
+            $('btnCopyInvite').textContent = i18n.t('copied');
+            setTimeout(() => { $('btnCopyInvite').textContent = i18n.t('copyInvite'); }, 1800);
+        } catch {}
+    });
+    $('btnReady').addEventListener('click', () => {
+        const next = $('btnReady').dataset.ready !== '1';
+        blitzClient.setReady(next);
+    });
+    $('btnLeaveRoom').addEventListener('click', () => {
+        blitzClient.leaveRoom();
+        openBlitzMode();
+    });
+
+    // Settings popover
+    const syncSettingsUi = () => {
+        document.querySelectorAll('#themeSeg button').forEach((b) => {
+            b.classList.toggle('is-active', b.dataset.themeVal === settings.theme);
+        });
+        document.querySelectorAll('#langSeg button').forEach((b) => {
+            b.classList.toggle('is-active', b.dataset.langVal === settings.lang);
+        });
+        $('optColorblind').checked = !!settings.colorblind;
+        $('optSound').checked = !!settings.sound;
+        $('optHaptics').checked = !!settings.haptics;
+        $('optReducedMotion').checked = !!settings.reducedMotion;
+    };
+    syncSettingsUi();
+
+    $('btnSettings').addEventListener('click', () => {
+        const open = $('settingsPopover').hidden;
+        $('settingsPopover').hidden = !open;
+        $('btnSettings').setAttribute('aria-expanded', String(open));
+    });
+    $('btnCloseSettings').addEventListener('click', () => {
+        $('settingsPopover').hidden = true;
+        $('btnSettings').setAttribute('aria-expanded', 'false');
+    });
+    $('themeSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-theme-val]');
+        if (!b) return;
+        settings.theme = b.dataset.themeVal;
+        saveSettings(settings);
+        document.documentElement.setAttribute('data-theme', settings.theme);
+        renderer.setOptions({ theme: settings.theme });
+        syncSettingsUi();
+        if (app.mode === 'blitz') updateBlitzOppHud();
+    });
+    $('langSeg').addEventListener('click', (e) => {
+        const b = e.target.closest('button[data-lang-val]');
+        if (!b) return;
+        settings.lang = b.dataset.langVal;
+        saveSettings(settings);
+        i18n.setLang(settings.lang);
+        document.documentElement.lang = settings.lang;
+        syncSettingsUi();
+        applyTranslations();
+    });
+    $('optColorblind').addEventListener('change', (e) => {
+        settings.colorblind = e.target.checked;
+        saveSettings(settings);
+        renderer.setOptions({ colorblind: settings.colorblind });
+    });
+    $('optSound').addEventListener('change', (e) => {
+        settings.sound = e.target.checked;
+        saveSettings(settings);
+        sound.setOptions({ sound: settings.sound });
+    });
+    $('optHaptics').addEventListener('change', (e) => {
+        settings.haptics = e.target.checked;
+        saveSettings(settings);
+        sound.setOptions({ haptics: settings.haptics });
+    });
+    $('optReducedMotion').addEventListener('change', (e) => {
+        settings.reducedMotion = e.target.checked;
+        saveSettings(settings);
+        renderer.setOptions({ reducedMotion: settings.reducedMotion });
+    });
+
+    // Resize observer for crisp responsive canvas
+    const ro = new ResizeObserver(() => renderer.resize());
+    ro.observe($('stageContainer'));
+
+    applyTranslations();
+
+    // Direct invite link (?room=XXXXXX) opens Blitz 1v1 automatically; otherwise Classic live on frame 1!
+    const roomParam = params.get('room');
+    if (roomParam) {
+        openBlitzMode(roomParam);
+    } else if (params.get('mode') === 'daily') {
+        startDaily();
+    } else {
+        startClassic();
+    }
+}
+
+boot().catch((err) => {
+    console.error('Block Blaster boot failed:', err);
+});

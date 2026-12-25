@@ -63,6 +63,6 @@ for lang, path in paths.items():
     folder.mkdir(exist_ok=True)
     (folder / "index.html").write_text("<!-- Generated with python3 tools/build-page.py from sections/ -->\n" + str(page))
 
-urls = [*paths.values(), "/playground/", "/playground/worlds/", "/indovina-il-comune-il-gioco/"]
+urls = [*paths.values(), "/playground/", "/playground/worlds/", "/indovina-il-comune-il-gioco/", "/block-blaster/"]
 (root / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
     "".join(f"  <url><loc>{base}{url}</loc></url>\n" for url in urls) + "</urlset>\n")

@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en" data-theme="midnight">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Block Blaster · Davide Mattioli</title>
+  <meta name="description" content="Ultra-fast, ad-free WebGL2 + Rust WASM block puzzle game with fair solvable deals, Daily Challenge, 1v1 Blitz Duel, and verified global leaderboards.">
+  <link rel="canonical" href="https://www.davidemattioli.net/block-blaster/">
+  <link rel="icon" href="/assets/marks/orbit.webp">
+  <link rel="preload" href="dist/block_blaster_core.wasm?v=1" as="fetch" crossorigin="anonymous">
+  <link rel="stylesheet" href="app.css?v=1">
+</head>
+<body>
+  <div class="bb-shell">
+    <header class="bb-topbar">
+      <div class="bb-brand-group">
+        <a class="bb-back" href="/playground/" id="backLink">← <span data-i18n="backPlayground">Playground</span></a>
+        <div class="bb-brand">
+          <span class="bb-logo" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <h1>Block Blaster</h1>
+        </div>
+      </div>
+
+      <nav class="bb-modes" aria-label="Game modes">
+        <button type="button" class="bb-mode-btn is-active" data-mode="classic" data-i18n="modeClassic">Classic</button>
+        <button type="button" class="bb-mode-btn" data-mode="daily" data-i18n="modeDaily">Daily</button>
+        <button type="button" class="bb-mode-btn" data-mode="blitz" data-i18n="modeBlitz">Blitz 1v1</button>
+      </nav>
+
+      <div class="bb-actions">
+        <button type="button" class="bb-icon-btn" id="btnLeaderboard" aria-label="Leaderboard">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 21V11H4v10h4zm6 0V5h-4v16h4zm6 0v-8h-4v8h4z"/></svg>
+          <span class="bb-btn-label" data-i18n="leaderboard">Leaderboard</span>
+        </button>
+        <button type="button" class="bb-icon-btn" id="btnSettings" aria-label="Settings" aria-expanded="false">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span class="bb-btn-label" data-i18n="settings">Settings</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="bb-main">
+      <!-- Left Sidebar: Score, Combo Fuse, Controls -->
+      <aside class="bb-panel bb-panel-left" aria-label="Game status">
+        <div class="bb-card bb-score-card">
+          <div class="bb-row-between">
+            <span class="bb-label" data-i18n="score">Score</span>
+            <span class="bb-badge" id="runStatusBadge">Ranked</span>
+          </div>
+          <div class="bb-score-wrap">
+            <div class="bb-score-val" id="scoreVal" aria-live="polite">0</div>
+            <div class="bb-score-delta" id="scorePreviewDelta" aria-hidden="true"></div>
+          </div>
+          <div class="bb-meta-grid">
+            <div>
+              <span class="bb-sublabel" data-i18n="best">Best</span>
+              <strong id="bestVal">0</strong>
+            </div>
+            <div>
+              <span class="bb-sublabel" data-i18n="lines">Lines</span>
+              <strong id="linesVal">0</strong>
+            </div>
+            <div id="dailyProgressCell" hidden>
+              <span class="bb-sublabel" id="dailyTrayLabel">Tray 1/10</span>
+              <strong id="dailyPlacedVal">0/30</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="bb-card bb-fuse-card">
+          <div class="bb-row-between">
+            <span class="bb-label" data-i18n="comboFuse">Combo Fuse</span>
+            <span class="bb-mult" id="multVal">×1.00</span>
+          </div>
+          <div class="bb-fuse-row">
+            <div class="bb-pips" id="fusePips" role="img" aria-label="Combo fuse pips">
+              <span class="bb-pip"></span>
+              <span class="bb-pip"></span>
+              <span class="bb-pip"></span>
+            </div>
+            <span class="bb-streak-tag" id="streakTag"></span>
+          </div>
+          <p class="bb-fuse-hint" id="fuseHint"></p>
+        </div>
+
+        <div class="bb-card bb-controls-card">
+          <div class="bb-btn-row">
+            <button type="button" class="bb-btn bb-btn-secondary" id="btnUndo">
+              <span data-i18n="undo">Undo</span>
+            </button>
+            <button type="button" class="bb-btn bb-btn-secondary" id="btnNewRun">
+              <span data-i18n="newRun">New Run</span>
+            </button>
+          </div>
+          <p class="bb-hint" data-i18n="controlsHint">Drag, tap-to-place, or keys 1–3 + Arrows + Space</p>
+          <p class="bb-tech-tag" id="rendererTag">WebGL2 · Rust WASM</p>
+        </div>
+      </aside>
+
+      <!-- Mobile Compact HUD (visible only on narrow screens) -->
+      <section class="bb-mobile-hud" aria-label="Compact HUD">
+        <div class="bb-mhud-score">
+          <span class="bb-sublabel" data-i18n="score">Score</span>
+          <div class="bb-mhud-score-row">
+            <strong id="mScoreVal">0</strong>
+            <span class="bb-score-delta" id="mScoreDelta"></span>
+          </div>
+        </div>
+        <div class="bb-mhud-fuse">
+          <div class="bb-mhud-fuse-top">
+            <span class="bb-mult" id="mMultVal">×1.00</span>
+            <div class="bb-pips bb-pips-sm" id="mFusePips">
+              <span class="bb-pip"></span><span class="bb-pip"></span><span class="bb-pip"></span>
+            </div>
+          </div>
+          <span class="bb-mhud-hint" id="mFuseHint"></span>
+        </div>
+        <div class="bb-mhud-right" id="mSoloRight">
+          <span class="bb-sublabel" data-i18n="best">Best</span>
+          <strong id="mBestVal">0</strong>
+        </div>
+        <div class="bb-mhud-blitz" id="mBlitzRight" hidden>
+          <strong class="bb-blitz-clock" id="mBlitzClock">02:00</strong>
+          <span class="bb-blitz-diff" id="mBlitzDiff">0</span>
+        </div>
+      </section>
+
+      <!-- Center Stage: WebGL2 8x8 Board + Fixed 3-Slot Tray -->
+      <section class="bb-stage-wrap">
+        <div class="bb-stage" id="stageContainer"></div>
+
+        <!-- Blitz Duel Reset / Countdown Overlay -->
+        <div class="bb-stage-banner" id="stageBanner" hidden aria-live="assertive"></div>
+
+        <!-- Witness Solution Replay Bar -->
+        <div class="bb-witness-bar" id="witnessBar" hidden>
+          <div class="bb-witness-info">
+            <strong id="witnessTitle">One valid solution from tray start</strong>
+            <span id="witnessStepText">Step 0 / 3</span>
+          </div>
+          <div class="bb-witness-actions">
+            <button type="button" class="bb-btn bb-btn-primary" id="btnWitnessStep" data-i18n="stepNext">Step</button>
+            <button type="button" class="bb-btn bb-btn-secondary" id="btnWitnessReplay" data-i18n="replay">Replay</button>
+            <button type="button" class="bb-btn bb-btn-ghost" id="btnWitnessClose" data-i18n="close">Close</button>
+          </div>
+        </div>
+
+        <!-- Mobile quick controls row -->
+        <div class="bb-mobile-controls">
+          <span class="bb-badge" id="mRunStatusBadge">Ranked</span>
+          <div class="bb-mobile-btns">
+            <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="mBtnUndo" data-i18n="undo">Undo</button>
+            <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="mBtnNewRun" data-i18n="newRun">New Run</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Sidebar: Today's Top Feed (Solo/Daily) OR Live Opponent / Blitz Lobby -->
+      <aside class="bb-panel bb-panel-right" aria-label="Competition">
+        <!-- Solo / Daily Mini Leaderboard -->
+        <div class="bb-card" id="soloRightPanel">
+          <div class="bb-row-between">
+            <span class="bb-label" id="miniLbTitle" data-i18n="todayTop">Today's Top</span>
+            <span class="bb-verified-pill" data-i18n="verifiedReplay">Verified replay</span>
+          </div>
+          <ol class="bb-mini-lb" id="miniLbList"></ol>
+          <button type="button" class="bb-btn bb-btn-ghost bb-btn-full" id="btnOpenFullLb" data-i18n="viewFullBoard">Full Leaderboard</button>
+        </div>
+
+        <!-- Blitz 1v1 Panel -->
+        <div class="bb-card bb-blitz-panel" id="blitzPanel" hidden>
+          <div class="bb-row-between">
+            <span class="bb-label">Blitz 1v1</span>
+            <span class="bb-blitz-clock" id="blitzClock">02:00</span>
+          </div>
+
+          <!-- Lobby View -->
+          <div id="blitzLobbyView">
+            <p class="bb-muted" data-i18n="blitzPitch">Same pieces. Two minutes. Highest score wins.</p>
+            <label class="bb-field">
+              <span class="bb-sublabel" data-i18n="lbPlayer">Player</span>
+              <input type="text" id="blitzNickname" maxlength="16" autocomplete="nickname" placeholder="Nickname">
+            </label>
+            <button type="button" class="bb-btn bb-btn-primary bb-btn-full" id="btnCreateRoom" data-i18n="createRoom">Create Room</button>
+            <div class="bb-divider"><span>or</span></div>
+            <div class="bb-join-row">
+              <input type="text" id="joinCodeInput" maxlength="6" placeholder="K7M4XP" aria-label="Room code">
+              <button type="button" class="bb-btn bb-btn-secondary" id="btnJoinRoom" data-i18n="joinRoom">Join Room</button>
+            </div>
+            <p class="bb-error-msg" id="blitzError" hidden></p>
+          </div>
+
+          <!-- Active Room / Waiting View -->
+          <div id="blitzRoomView" hidden>
+            <div class="bb-room-code-box">
+              <span class="bb-sublabel">Room</span>
+              <strong id="roomCodeDisplay">------</strong>
+              <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="btnCopyInvite" data-i18n="copyInvite">Copy Invite Link</button>
+            </div>
+            <div class="bb-tally" id="sessionTally" hidden></div>
+            <div class="bb-players-list" id="roomPlayersList"></div>
+            <div class="bb-btn-row" id="roomReadyControls">
+              <button type="button" class="bb-btn bb-btn-primary" id="btnReady" data-i18n="ready">Ready</button>
+              <button type="button" class="bb-btn bb-btn-ghost" id="btnLeaveRoom" data-i18n="leaveRoom">Leave Room</button>
+            </div>
+          </div>
+
+          <!-- Live Opponent Mini-Board View -->
+          <div id="blitzMatchView" hidden>
+            <div class="bb-opp-header">
+              <div>
+                <span class="bb-sublabel" id="oppNameLabel">Opponent</span>
+                <strong id="oppScoreVal">0</strong>
+              </div>
+              <span class="bb-blitz-diff" id="blitzScoreDiff">0</span>
+            </div>
+            <canvas id="oppMiniBoard" width="180" height="180" class="bb-mini-board" aria-label="Opponent live board"></canvas>
+            <div class="bb-opp-meta">
+              <span id="oppLinesVal">0 lines</span>
+              <span id="oppResetsVal">0 resets</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Settings Popover -->
+  <div class="bb-popover" id="settingsPopover" role="dialog" aria-label="Settings" hidden>
+    <div class="bb-popover-head">
+      <strong data-i18n="settings">Settings</strong>
+      <button type="button" class="bb-close-x" id="btnCloseSettings" aria-label="Close">×</button>
+    </div>
+    <div class="bb-setting-group">
+      <span class="bb-sublabel" data-i18n="theme">Theme</span>
+      <div class="bb-seg" id="themeSeg">
+        <button type="button" data-theme-val="midnight" data-i18n="themeMidnight">Midnight</button>
+        <button type="button" data-theme-val="light" data-i18n="themeLight">Light</button>
+        <button type="button" data-theme-val="high-contrast" data-i18n="themeHighContrast">High Contrast</button>
+      </div>
+    </div>
+    <div class="bb-setting-group">
+      <span class="bb-sublabel" data-i18n="language">Language</span>
+      <div class="bb-seg" id="langSeg">
+        <button type="button" data-lang-val="en">English</button>
+        <button type="button" data-lang-val="it">Italiano</button>
+      </div>
+    </div>
+    <label class="bb-toggle"><input type="checkbox" id="optColorblind"><span data-i18n="colorblindPatterns">Colorblind Tile Patterns</span></label>
+    <label class="bb-toggle"><input type="checkbox" id="optSound"><span data-i18n="sound">Sound Effects</span></label>
+    <label class="bb-toggle"><input type="checkbox" id="optHaptics"><span data-i18n="haptics">Haptics</span></label>
+    <label class="bb-toggle"><input type="checkbox" id="optReducedMotion"><span data-i18n="reducedMotion">Reduced Motion</span></label>
+  </div>
+
+  <!-- Game Over / Post-Match Modal -->
+  <div class="bb-modal-backdrop" id="gameOverModal" hidden>
+    <div class="bb-modal bb-gameover-card" role="dialog" aria-modal="true" aria-labelledby="goTitle">
+      <p class="bb-go-eyebrow" id="goTitle">Run Complete</p>
+      <div class="bb-go-score" id="goScore">0</div>
+      <div class="bb-go-newbest" id="goNewBest" hidden>NEW BEST +0</div>
+      <p class="bb-go-reason" id="goReason"></p>
+      <p class="bb-go-stats" id="goStats"></p>
+
+      <!-- Ranked Score Submission Form -->
+      <form class="bb-submit-form" id="goSubmitForm" hidden>
+        <input type="text" id="goNickname" maxlength="16" autocomplete="nickname" placeholder="Your nickname (1–16 chars)" required>
+        <button type="submit" class="bb-btn bb-btn-primary" id="btnSubmitScore" data-i18n="lbSubmit">Post Verified Score</button>
+      </form>
+      <p class="bb-submit-status" id="goSubmitStatus" hidden></p>
+
+      <div class="bb-go-primary-actions">
+        <button type="button" class="bb-btn bb-btn-primary bb-btn-full" id="btnGoPlayAgain" data-i18n="playAgain">Play Again</button>
+        <button type="button" class="bb-btn bb-btn-secondary bb-btn-full" id="btnGoSolution" hidden data-i18n="seeOneSolution">See One Solution</button>
+      </div>
+
+      <div class="bb-go-tertiary">
+        <button type="button" class="bb-btn bb-btn-ghost" id="btnGoLeaderboard" data-i18n="leaderboard">Leaderboard</button>
+        <button type="button" class="bb-btn bb-btn-ghost" id="btnGoShare" data-i18n="share">Share</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Practice Undo Opt-Out Confirmation Modal -->
+  <div class="bb-modal-backdrop" id="undoWarnModal" hidden>
+    <div class="bb-modal bb-confirm-card" role="dialog" aria-modal="true" aria-labelledby="undoWarnTitle">
+      <h2 id="undoWarnTitle" data-i18n="undoWarnTitle">Switch this run to Practice?</h2>
+      <p class="bb-muted" data-i18n="undoWarnBody">You'll get unlimited Undo for this run, and it won't post to the Ranked leaderboard.</p>
+      <div class="bb-btn-row">
+        <button type="button" class="bb-btn bb-btn-ghost" id="btnUndoCancel" data-i18n="cancel">Cancel</button>
+        <button type="button" class="bb-btn bb-btn-primary" id="btnUndoConfirm" data-i18n="undoConfirm">Switch to Practice &amp; Undo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Global Leaderboard Modal -->
+  <div class="bb-modal-backdrop" id="leaderboardModal" hidden>
+    <div class="bb-modal bb-lb-modal" role="dialog" aria-modal="true" aria-labelledby="lbModalTitle">
+      <div class="bb-popover-head">
+        <div>
+          <h2 id="lbModalTitle" data-i18n="lbTitle">Global Leaderboard</h2>
+          <span class="bb-verified-pill" data-i18n="verifiedReplay">Verified replay</span>
+        </div>
+        <button type="button" class="bb-close-x" id="btnCloseLb" aria-label="Close">×</button>
+      </div>
+
+      <div class="bb-lb-controls">
+        <div class="bb-seg" id="lbModeSeg">
+          <button type="button" class="is-active" data-lb-mode="classic" data-i18n="modeClassic">Classic</button>
+          <button type="button" data-lb-mode="daily" data-i18n="modeDaily">Daily</button>
+        </div>
+        <div class="bb-seg" id="lbPeriodSeg">
+          <button type="button" class="is-active" data-lb-period="today" data-i18n="lbToday">Today</button>
+          <button type="button" data-lb-period="week" data-i18n="lbWeek">This Week</button>
+          <button type="button" data-lb-period="all" data-i18n="lbAll">All Time</button>
+        </div>
+      </div>
+
+      <div class="bb-lb-table-wrap">
+        <table class="bb-lb-table">
+          <thead>
+            <tr>
+              <th data-i18n="lbRank">#</th>
+              <th data-i18n="lbPlayer">Player</th>
+              <th data-i18n="lbScore">Score</th>
+              <th data-i18n="lbMeta">Lines / Max</th>
+            </tr>
+          </thead>
+          <tbody id="lbTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="bb-lb-me" id="lbMeBox" hidden></div>
+
+      <div class="bb-lb-footer">
+        <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="btnRemoveScores" data-i18n="lbRemoveMe">Remove my scores</button>
+        <span class="bb-muted" id="lbFooterMsg"></span>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="dist/app.js?v=1"></script>
+</body>
+</html>
