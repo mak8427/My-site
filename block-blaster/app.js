@@ -1,6 +1,6 @@
-// Block Blaster main application controller.
-// Wires Rust/WASM engine, WebGL2/Canvas2D renderer, precision input, procedural audio,
-// Classic/Daily/Blitz 1v1 modes, witness solution replay, Practice Undo, and Verified Leaderboard.
+// Block Blaster main application controller (Balatro Arcade Felt edition).
+// Wires Rust/WASM engine, WebGL2 felt backdrop + demand-driven WebGL2/Canvas2D board renderer,
+// precision input, procedural WebAudio, Classic/Daily/Blitz 1v1 modes, witness replay, Practice Undo, and Verified Leaderboard.
 
 import {
     DEAL_PROVEN_IMPOSSIBLE,
@@ -13,6 +13,7 @@ import {
     loadCoreFromUrl,
 } from './js/wasm-bridge.js';
 import { StageRenderer } from './js/renderer.js';
+import { FeltBackdrop } from './js/felt-backdrop.js';
 import { InputController } from './js/input.js';
 import { SoundEngine } from './js/audio.js';
 import { createI18n } from './js/i18n.js';
@@ -53,6 +54,13 @@ function fmtClock(ms) {
     return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
 }
 
+function triggerPlaqueAnim(el, cls) {
+    if (!el) return;
+    el.classList.remove('is-pop-soft', 'is-pop', 'is-pop-mult', 'is-pop-big', 'is-pop-allclear');
+    void el.offsetWidth;
+    el.classList.add(cls);
+}
+
 async function boot() {
     const params = new URLSearchParams(location.search);
     const settings = getSettings();
@@ -60,8 +68,31 @@ async function boot() {
     const sound = new SoundEngine();
     sound.setOptions({ sound: settings.sound, haptics: settings.haptics });
 
-    document.documentElement.setAttribute('data-theme', settings.theme);
-    document.documentElement.lang = i18n.lang;
+    const reducedMotionMq = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null;
+    const isEffectiveReducedMotion = () => !!(settings.reducedMotion || reducedMotionMq?.matches);
+
+    const applyVisualEnvironment = (felt, renderer) => {
+        const rm = isEffectiveReducedMotion();
+        const crtAvailable = settings.theme === 'balatro' && !rm;
+        const effectiveCrt = crtAvailable && settings.crt !== false;
+        document.documentElement.setAttribute('data-theme', settings.theme);
+        document.documentElement.setAttribute('data-crt', effectiveCrt ? 'true' : 'false');
+        document.documentElement.setAttribute('data-reduced-motion', rm ? 'true' : 'false');
+        document.documentElement.lang = i18n.lang;
+
+        const crtInput = $('optCrt');
+        const crtRow = $('optCrtRow');
+        if (crtInput) {
+            crtInput.checked = settings.crt !== false;
+            crtInput.disabled = !crtAvailable;
+        }
+        if (crtRow) crtRow.classList.toggle('is-disabled', !crtAvailable);
+
+        if (renderer) renderer.setOptions({ theme: settings.theme, colorblind: settings.colorblind, reducedMotion: rm });
+        if (felt) felt.setOptions({ theme: settings.theme, reducedMotion: rm });
+    };
+
+    applyVisualEnvironment(null, null);
 
     const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=1';
     const core = await loadCoreFromUrl(wasmUrl);
@@ -69,26 +100,25 @@ async function boot() {
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
         theme: settings.theme,
         colorblind: settings.colorblind,
-        reducedMotion: settings.reducedMotion,
+        reducedMotion: isEffectiveReducedMotion(),
         forceCanvas2d: params.get('renderer') === '2d',
     });
 
     // Runtime app state
     const app = {
-        mode: 'classic', // 'classic' | 'daily' | 'blitz'
+        mode: 'classic',
         runId: null,
         dayKey: getUtcDayKey(),
         isRanked: false,
         isPractice: false,
         dailyRankedDone: false,
-        moves: [], // [[slot, x, y], ...]
-        trayClearIntensity: [], // for Daily spoiler-free share card
+        moves: [],
+        trayClearIntensity: [],
         state: null,
         hoverAnchor: null,
         hoverPreview: null,
         submittedRunId: null,
         lastNewBestDelta: 0,
-        // Witness replay state
         witness: {
             active: false,
             isDailyFull: false,
@@ -113,7 +143,6 @@ async function boot() {
             dailyTrays: null,
             dailyColors: null,
         },
-        // Blitz Duel state
         blitz: {
             inMatch: false,
             matchId: null,
@@ -135,7 +164,8 @@ async function boot() {
         lbPeriod: 'today',
     };
 
-    // Expose debug/test hook cleanly on window for Playwright verification
+    let felt = null;
+
     window.__BLOCK_BLASTER__ = {
         get state() { return app.state; },
         get mode() { return app.mode; },
@@ -166,11 +196,8 @@ async function boot() {
 
     const blitzClient = new BlitzClient({
         onStatus: (status) => {
-            if (status === 'reconnecting') {
-                showStageBanner(i18n.t('reconnecting'));
-            } else if (status === 'connected') {
-                hideStageBanner();
-            }
+            if (status === 'reconnecting') showStageBanner(i18n.t('reconnecting'));
+            else if (status === 'connected') hideStageBanner();
         },
         onRoom: (room) => renderBlitzRoom(room),
         onCountdown: (msg) => {
@@ -193,6 +220,7 @@ async function boot() {
             app.state = core.init(MODE_BLITZ, msg.seed);
             input.clearInteraction();
             syncRenderer();
+            renderer.triggerDealSway();
             updateHud();
             startBlitzTick();
         },
@@ -207,7 +235,6 @@ async function boot() {
         onSelfState: (msg) => {
             app.blitz.lockedUntil = msg.lockedUntil || 0;
             app.blitz.endsAt = msg.endsAt || app.blitz.endsAt;
-            // Reconcile local prediction with authoritative server snapshot
             app.state = core.syncBlitz({
                 seed: app.blitz.seed,
                 boardLo: msg.boardLo,
@@ -312,19 +339,32 @@ async function boot() {
 
     function updatePreviewHud() {
         const p = app.hoverPreview && app.hoverPreview.valid ? app.hoverPreview : null;
+        const baseEl = $('previewBasePts');
+        const multEl = $('previewMultVal');
         const deltaEl = $('scorePreviewDelta');
         const mDeltaEl = $('mScoreDelta');
+
         if (p) {
-            const txt = p.allClear
-                ? `+${p.pointsGained.toLocaleString()} · ALL CLEAR`
-                : p.lines > 0
-                    ? `+${p.pointsGained.toLocaleString()} (×${fmtMult(p.nextMultQuarter)})`
-                    : `+${p.pointsGained}`;
-            deltaEl.textContent = txt;
+            if (p.lines > 0) {
+                const base = 100 * p.lines * p.lines;
+                baseEl.textContent = `+${base.toLocaleString()}`;
+                multEl.textContent = `×${fmtMult(p.nextMultQuarter)}`;
+                deltaEl.textContent = p.allClear
+                    ? i18n.t('projectedAllClear', p.pointsGained)
+                    : i18n.t('projected', p.pointsGained);
+            } else {
+                baseEl.textContent = `+${p.pointsGained}`;
+                multEl.textContent = '';
+                deltaEl.textContent = '';
+            }
             deltaEl.classList.toggle('is-allclear', p.allClear);
-            mDeltaEl.textContent = `+${p.pointsGained.toLocaleString()}`;
+            mDeltaEl.textContent = p.allClear
+                ? `+${p.pointsGained.toLocaleString()} ★`
+                : `+${p.pointsGained.toLocaleString()}`;
             mDeltaEl.classList.toggle('is-allclear', p.allClear);
         } else {
+            baseEl.textContent = '';
+            multEl.textContent = '';
             deltaEl.textContent = '';
             deltaEl.classList.remove('is-allclear');
             mDeltaEl.textContent = '';
@@ -337,7 +377,10 @@ async function boot() {
         if (!app.state) return;
         const { fuse, streak, multQuarter } = app.state;
         const willSave = preview && preview.valid && preview.lines > 0;
+        const ariaLabel = i18n.t('fuseAria', fuse);
+
         const updateSet = (container) => {
+            container.setAttribute('aria-label', ariaLabel);
             const pips = container.children;
             for (let i = 0; i < 3; i++) {
                 const el = pips[i];
@@ -350,22 +393,28 @@ async function boot() {
         updateSet($('fusePips'));
         updateSet($('mFusePips'));
 
-        const multTxt = `×${fmtMult(multQuarter)}`;
-        $('multVal').textContent = multTxt;
-        $('mMultVal').textContent = multTxt;
+        const multNum = fmtMult(multQuarter);
+        $('multVal').textContent = multNum;
+        $('mMultVal').textContent = multNum;
+
+        // Hot multiplier flames at multQuarter >= 9 (x2.25)
+        const isHot = multQuarter >= 9;
+        $('multPlaque').classList.toggle('is-hot', isHot);
+        $('mMultPlaque').classList.toggle('is-hot', isHot);
+
         $('streakTag').textContent = streak > 0 ? `${i18n.t('streak')} ${streak}` : '';
 
         const hintEl = $('fuseHint');
         const mHintEl = $('mFuseHint');
+        const narrow = window.innerWidth <= 350;
         if (fuse === 1 && streak > 0) {
-            const urgent = i18n.t('clearNextKeep', fmtMult(multQuarter));
-            hintEl.textContent = urgent;
+            hintEl.textContent = i18n.t('clearNextKeep', multNum);
             hintEl.classList.add('is-urgent');
-            mHintEl.textContent = urgent;
-        } else if (streak > 0) {
-            hintEl.textContent = i18n.t('fuseReady');
+            mHintEl.textContent = narrow ? i18n.t('clearNextShort', multNum) : i18n.t('clearNextKeep', multNum);
+        } else if (streak > 0 && fuse > 0) {
+            hintEl.textContent = i18n.t('clearWithin', fuse);
             hintEl.classList.remove('is-urgent');
-            mHintEl.textContent = '';
+            mHintEl.textContent = `${i18n.t('streak')} ${streak}`;
         } else {
             hintEl.textContent = '';
             hintEl.classList.remove('is-urgent');
@@ -377,13 +426,23 @@ async function boot() {
         if (!app.state) return;
         const score = app.witness.active ? app.witness.savedScore : app.state.score;
         const best = app.mode === 'daily' ? getLocalBest('daily', app.dayKey) : getLocalBest('classic');
-        $('scoreVal').textContent = score.toLocaleString();
-        $('mScoreVal').textContent = score.toLocaleString();
+        const scoreStr = score.toLocaleString();
+        const scoreEl = $('scoreVal');
+        scoreEl.textContent = scoreStr;
+        scoreEl.classList.toggle('is-compact', scoreStr.length >= 7);
+        $('mScoreVal').textContent = scoreStr;
         $('bestVal').textContent = Math.max(best, score).toLocaleString();
         $('mBestVal').textContent = Math.max(best, score).toLocaleString();
         $('linesVal').textContent = String(app.state.totalLines);
 
-        // Daily progress indicator
+        // Keep only ONE live-region announcer for the currently visible HUD
+        const isMobile = window.innerWidth <= 1020;
+        scoreEl.setAttribute('aria-live', isMobile ? 'off' : 'polite');
+        $('mScoreVal').setAttribute('aria-live', isMobile ? 'polite' : 'off');
+
+        // Drive Felt backdrop streak heat
+        if (felt) felt.setStreak(app.state.streak);
+
         const isDaily = app.mode === 'daily';
         $('dailyProgressCell').hidden = !isDaily;
         if (isDaily) {
@@ -392,7 +451,6 @@ async function boot() {
             $('dailyPlacedVal').textContent = `${app.state.placements}/30`;
         }
 
-        // Run status badge
         const badges = [$('runStatusBadge'), $('mRunStatusBadge')];
         for (const b of badges) {
             b.classList.remove('is-practice', 'is-offline');
@@ -409,7 +467,6 @@ async function boot() {
             }
         }
 
-        // Undo availability (Classic only!)
         const canUndo = app.mode === 'classic' && !app.state.gameOver && app.state.undoCount > 0 && !app.witness.active;
         $('btnUndo').disabled = !canUndo;
         $('mBtnUndo').disabled = !canUndo;
@@ -421,11 +478,11 @@ async function boot() {
     function commitPlacement(slot, x, y) {
         if (!app.state || app.state.gameOver || isInputLocked() || app.witness.active) return false;
         const prevStreak = app.state.streak;
+        const prevMult = app.state.multQuarter;
         const prevTrayIdx = app.state.trayIndex;
         const piece = core.pieces[app.state.tray[slot]];
         const prevColors = new Uint8Array(app.state.cellColors);
 
-        // Build placed mask for settle animation
         let placedMaskLo = 0;
         let placedMaskHi = 0;
         if (piece) {
@@ -454,13 +511,30 @@ async function boot() {
             }
         }
 
-        // Audio & GPU transient effects (non-blocking!)
         if (outcome.lines > 0) {
             sound.playClear(outcome.lines, state.streak, outcome.allClear);
         } else {
-            sound.playPlace(piece ? piece.cells : 4);
-            if (prevStreak > 0 && state.streak === 0) {
-                sound.playStreakLost();
+            sound.playPlace();
+            if (prevStreak > 0 && state.streak === 0) sound.playStreakLost();
+        }
+
+        // Tactile Balatro plaque pop choreography (commit only, respects reducedMotion via CSS!)
+        if (!isEffectiveReducedMotion()) {
+            const ptsEls = [$('ptsPlaque'), $('mPtsPlaque')];
+            const multEls = [$('multPlaque'), $('mMultPlaque')];
+            if (outcome.allClear) {
+                ptsEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-allclear'));
+                multEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-allclear'));
+            } else if (outcome.lines >= 2) {
+                ptsEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-big'));
+                multEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-big'));
+            } else if (outcome.lines === 1) {
+                ptsEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop'));
+                if (state.multQuarter > prevMult) {
+                    multEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-mult'));
+                }
+            } else {
+                ptsEls.forEach((e) => triggerPlaqueAnim(e, 'is-pop-soft'));
             }
         }
 
@@ -471,15 +545,19 @@ async function boot() {
             clearedMaskHi: outcome.clearedMaskHi,
             cellColorsBefore: prevColors,
             lines: outcome.lines,
+            streak: state.streak,
             allClear: outcome.allClear,
         });
+
+        if (outcome.trayCompleted && !state.gameOver) {
+            renderer.triggerDealSway();
+        }
 
         if (outcome.blitzReset) {
             sound.playReset();
             app.blitz.lockedUntil = blitzClient.serverNow() + 2000;
         }
 
-        // Persist Classic/Daily run locally
         if (app.mode === 'classic') {
             saveClassicRun(
                 state.gameOver
@@ -504,6 +582,7 @@ async function boot() {
 
         syncRenderer();
         updateHud();
+        updatePreviewHud();
 
         if (state.gameOver && app.mode !== 'blitz') {
             const bestRes = setLocalBest(app.mode, state.score, app.dayKey);
@@ -529,7 +608,6 @@ async function boot() {
         hideStageBanner();
         setActiveModeTab('classic');
 
-        // Resume saved in-progress Classic run if available
         const saved = !forceNew ? loadSavedClassic() : null;
         if (saved && saved.seed && Array.isArray(saved.moves) && saved.moves.length > 0) {
             app.state = core.init(MODE_CLASSIC, saved.seed);
@@ -554,7 +632,6 @@ async function boot() {
             saveClassicRun(null);
         }
 
-        // Instant zero-latency local board live on Frame 1!
         const localSeed = randomSeed();
         app.runId = null;
         app.isRanked = false;
@@ -563,10 +640,10 @@ async function boot() {
         app.state = core.init(MODE_CLASSIC, localSeed);
         input.clearInteraction();
         syncRenderer();
+        renderer.triggerDealSway();
         updateHud();
         refreshMiniLeaderboard();
 
-        // Seamlessly upgrade to server-issued Ranked seed if player hasn't made move 1 yet.
         const resp = await requestSession('classic');
         if (
             resp.ok &&
@@ -610,7 +687,6 @@ async function boot() {
         app.moves = [];
         app.state = core.init(MODE_DAILY, daySeed);
 
-        // Resume in-progress Daily ranked run if not finished
         if (!forcePractice && saved && !saved.completed && Array.isArray(saved.moves) && saved.moves.length > 0) {
             for (const m of saved.moves) {
                 const res = core.place(m[0], m[1], m[2], false);
@@ -624,6 +700,7 @@ async function boot() {
 
         input.clearInteraction();
         syncRenderer();
+        renderer.triggerDealSway();
         updateHud();
         refreshMiniLeaderboard();
 
@@ -672,11 +749,13 @@ async function boot() {
 
     function setActiveModeTab(mode) {
         document.querySelectorAll('.bb-mode-btn').forEach((btn) => {
-            btn.classList.toggle('is-active', btn.dataset.mode === mode);
+            const active = btn.dataset.mode === mode;
+            btn.classList.toggle('is-active', active);
+            btn.setAttribute('aria-pressed', String(active));
         });
     }
 
-    // --- Undo with Practice Opt-Out (Astra R2) ---
+    // --- Undo with Practice Opt-Out ---
     function handleUndoRequest() {
         if (app.mode !== 'classic' || !app.state || app.state.gameOver || app.state.undoCount === 0) return;
         if (!app.isPractice) {
@@ -720,20 +799,14 @@ async function boot() {
         }
 
         const reasonEl = $('goReason');
-        if (isDaily && st.placements === 30) {
-            reasonEl.textContent = '30/30 Cleared';
-        } else if (st.dealStatus === DEAL_PROVEN_IMPOSSIBLE) {
-            reasonEl.textContent = i18n.t('boardFullProven');
-        } else {
-            reasonEl.textContent = i18n.t('noMovesLeft');
-        }
+        if (isDaily && st.placements === 30) reasonEl.textContent = '30/30 Cleared';
+        else if (st.dealStatus === DEAL_PROVEN_IMPOSSIBLE) reasonEl.textContent = i18n.t('boardFullProven');
+        else reasonEl.textContent = i18n.t('noMovesLeft');
 
         const maxMult = fmtMult(Math.min(12, 4 + Math.max(0, st.maxStreak - 1)));
         const acPart = st.allClears > 0 ? ` · ${st.allClears} ${i18n.t('allClears')}` : '';
         $('goStats').textContent = `${st.totalLines} ${i18n.t('lines')} · Max ×${maxMult}${acPart}`;
 
-        // Witness button: "See One Solution" in Classic when current tray had a witness,
-        // or "Watch Full Solution" in Daily after finishing!
         const solBtn = $('btnGoSolution');
         if (app.mode === 'classic' && st.dealStatus === DEAL_WITNESSED && st.remainingMask !== 0b111) {
             solBtn.textContent = i18n.t('seeOneSolution');
@@ -745,10 +818,8 @@ async function boot() {
             solBtn.hidden = true;
         }
 
-        // Play again text
         $('btnGoPlayAgain').textContent = isDaily ? i18n.t('practiceDaily') : i18n.t('playAgain');
 
-        // Verified Replay submission form (only for Ranked non-Practice runs)
         const form = $('goSubmitForm');
         const statusEl = $('goSubmitStatus');
         statusEl.hidden = true;
@@ -816,7 +887,6 @@ async function boot() {
         w.ghost = null;
         $('witnessStepText').textContent = `Step 0 / ${w.steps.length}`;
         syncRenderer();
-        // Show first step preview automatically after a short beat
         w.timer = setTimeout(() => stepWitness(), 420);
     }
 
@@ -827,7 +897,6 @@ async function boot() {
         if (w.stepIdx >= w.steps.length) return;
 
         const step = w.steps[w.stepIdx];
-        // Phase 1: highlight slot + show ghost, then Phase 2: commit step cleanly
         w.highlightSlot = step.slot;
         const pid = w.simTray[step.slot];
         const cIdx = w.simTrayColors[step.slot];
@@ -836,7 +905,6 @@ async function boot() {
 
         w.timer = setTimeout(() => {
             if (!w.active) return;
-            // Apply placement directly onto simBoard (including simultaneous row+col clears)
             const p = core.pieces[pid];
             let lo = w.simBoardLo;
             let hi = w.simBoardHi;
@@ -846,7 +914,6 @@ async function boot() {
                 else hi |= (1 << (bit - 32));
                 w.simColors[bit] = cIdx;
             }
-            // Clear completed rows & cols
             let clearLo = 0;
             let clearHi = 0;
             for (let r = 0; r < 8; r++) {
@@ -890,7 +957,7 @@ async function boot() {
             }
 
             $('witnessStepText').textContent = `Step ${w.stepIdx} / ${w.steps.length}`;
-            sound.playPlace(p.cells);
+            sound.playPlace();
             syncRenderer();
 
             if (w.stepIdx < w.steps.length) {
@@ -916,7 +983,6 @@ async function boot() {
         $('blitzError').hidden = true;
         $('blitzLobbyView').hidden = true;
         $('blitzRoomView').hidden = false;
-        $('blitzMatchView').hidden = false;
         $('blitzMatchView').hidden = true;
         $('roomCodeDisplay').textContent = room.code;
 
@@ -1158,7 +1224,6 @@ async function boot() {
     $('btnNewRun').addEventListener('click', restartHandler);
     $('mBtnNewRun').addEventListener('click', restartHandler);
 
-    // Game Over modal buttons
     $('btnGoPlayAgain').addEventListener('click', () => {
         if (app.mode === 'blitz') {
             blitzClient.requestRematch();
@@ -1195,31 +1260,26 @@ async function boot() {
         if (!nick || !app.runId) return;
         setNickname(nick);
         $('btnSubmitScore').disabled = true;
-        const resp = await submitVerifiedScore({
-            runId: app.runId,
-            nickname: nick,
-            moves: app.moves,
-        });
+        const resp = await submitVerifiedScore({ runId: app.runId, nickname: nick, moves: app.moves });
         $('btnSubmitScore').disabled = false;
         const stEl = $('goSubmitStatus');
         stEl.hidden = false;
         if (resp.ok) {
             app.submittedRunId = app.runId;
             $('goSubmitForm').hidden = true;
-            stEl.textContent = resp.data.rank
-                ? `${i18n.t('lbSubmitted')} · #${resp.data.rank}`
-                : i18n.t('lbSubmitted');
+            stEl.textContent = resp.data.rank ? `${i18n.t('lbSubmitted')} · #${resp.data.rank}` : i18n.t('lbSubmitted');
             refreshMiniLeaderboard();
         } else {
             stEl.textContent = resp.data?.error || i18n.t('lbOfflineNote');
         }
     });
 
-    // Leaderboard modal
     const openLb = () => {
         app.lbMode = app.mode === 'daily' ? 'daily' : 'classic';
         document.querySelectorAll('#lbModeSeg button').forEach((b) => {
-            b.classList.toggle('is-active', b.dataset.lbMode === app.lbMode);
+            const act = b.dataset.lbMode === app.lbMode;
+            b.classList.toggle('is-active', act);
+            b.setAttribute('aria-pressed', String(act));
         });
         $('leaderboardModal').hidden = false;
         loadFullLeaderboard();
@@ -1235,14 +1295,22 @@ async function boot() {
         const b = e.target.closest('button[data-lb-mode]');
         if (!b) return;
         app.lbMode = b.dataset.lbMode;
-        document.querySelectorAll('#lbModeSeg button').forEach((x) => x.classList.toggle('is-active', x === b));
+        document.querySelectorAll('#lbModeSeg button').forEach((x) => {
+            const act = x === b;
+            x.classList.toggle('is-active', act);
+            x.setAttribute('aria-pressed', String(act));
+        });
         loadFullLeaderboard();
     });
     $('lbPeriodSeg').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-lb-period]');
         if (!b) return;
         app.lbPeriod = b.dataset.lbPeriod;
-        document.querySelectorAll('#lbPeriodSeg button').forEach((x) => x.classList.toggle('is-active', x === b));
+        document.querySelectorAll('#lbPeriodSeg button').forEach((x) => {
+            const act = x === b;
+            x.classList.toggle('is-active', act);
+            x.setAttribute('aria-pressed', String(act));
+        });
         loadFullLeaderboard();
     });
     $('btnRemoveScores').addEventListener('click', async () => {
@@ -1254,7 +1322,6 @@ async function boot() {
         }
     });
 
-    // Blitz lobby buttons
     $('btnCreateRoom').addEventListener('click', () => {
         const nick = $('blitzNickname').value.trim() || 'Player';
         setNickname(nick);
@@ -1286,15 +1353,20 @@ async function boot() {
     // Settings popover
     const syncSettingsUi = () => {
         document.querySelectorAll('#themeSeg button').forEach((b) => {
-            b.classList.toggle('is-active', b.dataset.themeVal === settings.theme);
+            const act = b.dataset.themeVal === settings.theme;
+            b.classList.toggle('is-active', act);
+            b.setAttribute('aria-pressed', String(act));
         });
         document.querySelectorAll('#langSeg button').forEach((b) => {
-            b.classList.toggle('is-active', b.dataset.langVal === settings.lang);
+            const act = b.dataset.langVal === settings.lang;
+            b.classList.toggle('is-active', act);
+            b.setAttribute('aria-pressed', String(act));
         });
         $('optColorblind').checked = !!settings.colorblind;
         $('optSound').checked = !!settings.sound;
         $('optHaptics').checked = !!settings.haptics;
         $('optReducedMotion').checked = !!settings.reducedMotion;
+        applyVisualEnvironment(felt, renderer);
     };
     syncSettingsUi();
 
@@ -1312,8 +1384,6 @@ async function boot() {
         if (!b) return;
         settings.theme = b.dataset.themeVal;
         saveSettings(settings);
-        document.documentElement.setAttribute('data-theme', settings.theme);
-        renderer.setOptions({ theme: settings.theme });
         syncSettingsUi();
         if (app.mode === 'blitz') updateBlitzOppHud();
     });
@@ -1323,9 +1393,13 @@ async function boot() {
         settings.lang = b.dataset.langVal;
         saveSettings(settings);
         i18n.setLang(settings.lang);
-        document.documentElement.lang = settings.lang;
         syncSettingsUi();
         applyTranslations();
+    });
+    $('optCrt').addEventListener('change', (e) => {
+        settings.crt = e.target.checked;
+        saveSettings(settings);
+        applyVisualEnvironment(felt, renderer);
     });
     $('optColorblind').addEventListener('change', (e) => {
         settings.colorblind = e.target.checked;
@@ -1345,24 +1419,34 @@ async function boot() {
     $('optReducedMotion').addEventListener('change', (e) => {
         settings.reducedMotion = e.target.checked;
         saveSettings(settings);
-        renderer.setOptions({ reducedMotion: settings.reducedMotion });
+        applyVisualEnvironment(felt, renderer);
     });
 
-    // Resize observer for crisp responsive canvas
-    const ro = new ResizeObserver(() => renderer.resize());
+    reducedMotionMq?.addEventListener?.('change', () => {
+        applyVisualEnvironment(felt, renderer);
+    });
+
+    const ro = new ResizeObserver(() => {
+        renderer.resize();
+        updateHud();
+    });
     ro.observe($('stageContainer'));
 
     applyTranslations();
 
-    // Direct invite link (?room=XXXXXX) opens Blitz 1v1 automatically; otherwise Classic live on frame 1!
     const roomParam = params.get('room');
-    if (roomParam) {
-        openBlitzMode(roomParam);
-    } else if (params.get('mode') === 'daily') {
-        startDaily();
-    } else {
-        startClassic();
-    }
+    if (roomParam) openBlitzMode(roomParam);
+    else if (params.get('mode') === 'daily') startDaily();
+    else startClassic();
+
+    // Initialize low-power fullscreen liquid-swirl felt backdrop AFTER first gameplay render (Astra spec)
+    requestAnimationFrame(() => {
+        felt = new FeltBackdrop($('feltCanvas'), {
+            theme: settings.theme,
+            reducedMotion: isEffectiveReducedMotion(),
+        });
+        if (app.state) felt.setStreak(app.state.streak);
+    });
 }
 
 boot().catch((err) => {

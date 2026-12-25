@@ -1,9 +1,10 @@
 // Local persistence + REST API client for Block Blaster.
 // Security (Astra R2): player token is NEVER sent in URL query strings; always in X-Player-Token header.
 
+import { normalizeThemeName } from './themes.js';
+
 const STORAGE_PREFIX = 'block-blaster:v1:';
 const API_BASE = (() => {
-    // Allow local test server override via ?apiBase=... or default to same-origin ./api
     const params = new URLSearchParams(location.search);
     if (params.get('apiBase')) return params.get('apiBase').replace(/\/$/, '');
     const p = location.pathname.endsWith('/') ? location.pathname : location.pathname + '/';
@@ -65,8 +66,9 @@ export function getSettings() {
         typeof window !== 'undefined' &&
         window.matchMedia &&
         window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    return {
-        theme: 'midnight',
+    const merged = {
+        theme: 'balatro',
+        crt: true,
         colorblind: false,
         sound: true,
         haptics: true,
@@ -74,6 +76,10 @@ export function getSettings() {
         lang: browserIt ? 'it' : 'en',
         ...readJson('settings', {}),
     };
+    // Normalize legacy 'midnight' -> 'balatro' after spreading saved settings
+    merged.theme = normalizeThemeName(merged.theme);
+    if (typeof merged.crt !== 'boolean') merged.crt = true;
+    return merged;
 }
 
 export function saveSettings(s) {

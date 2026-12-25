@@ -1,6 +1,6 @@
-// High-craft 4-stage Instanced WebGL2 Renderer + full-parity Canvas2D fallback.
-// Implements Tactile Arcade Minimalism machined keycap bevels, colorblind micro-patterns,
-// pre-drop anticipation seams, protected clear particles, All Clear harmonic ring, and 0-idle RAF.
+// High-craft 4-stage Instanced WebGL2 Renderer + full-parity Canvas2D fallback (Balatro Arcade Felt spec).
+// Features: enameled counter bevels, streak foil sweep, 6 SDF colorblind emblems, 3D velocity-tilt drag projection,
+// finite 2.2s deal sway, protected clear particles, All Clear harmonic ring, and 0-idle RAF.
 
 import { getTheme } from './themes.js';
 import { isBitSet } from './wasm-bridge.js';
@@ -19,6 +19,9 @@ layout(location = 3) in vec4 aStyle;    // radius, kind, patternId, extra
 
 uniform vec2 uResolution;
 uniform vec2 uShake;
+uniform ivec2 uTiltRange;
+uniform vec2 uTiltPivot;
+uniform mat3 uTiltMat;
 
 out vec2 vUv;
 out vec2 vSize;
@@ -27,6 +30,10 @@ out vec4 vStyle;
 
 void main() {
     vec2 pos = aRect.xy + aQuad * aRect.zw + uShake;
+    if (gl_InstanceID >= uTiltRange.x && gl_InstanceID < uTiltRange.y) {
+        vec3 a = uTiltMat * vec3(pos - uShake - uTiltPivot, 0.0);
+        pos = uTiltPivot + a.xy * (900.0 / (900.0 - a.z)) + uShake;
+    }
     vec2 clip = (pos / uResolution) * 2.0 - 1.0;
     clip.y = -clip.y;
     gl_Position = vec4(clip, 0.0, 1.0);
@@ -45,9 +52,10 @@ in vec2 vSize;
 in vec4 vColor;
 in vec4 vStyle;
 
-uniform float uBevelLight;
-uniform float uBevelDark;
-uniform float uPatternAlpha;
+uniform float uFoil;
+uniform float uSweep;
+uniform vec4 uSocketRim;
+uniform vec3 uEmblemInks[6];
 
 out vec4 outColor;
 
@@ -56,36 +64,30 @@ float sdRoundBox(vec2 p, vec2 b, float r) {
     return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
+// 6 high-contrast geometric SDF emblems (Diamond, Trefoil, Chevron, Cross, Ring, Double Slash)
 float patternMask(vec2 uv, float pid) {
     vec2 p = uv - 0.5;
-    int id = int(pid + 0.5);
-    if (id == 0) {
-        // Center dot
-        return 1.0 - smoothstep(0.11, 0.145, length(p));
-    } else if (id == 1) {
-        // Diagonal stripes
-        float d = abs(fract((p.x + p.y) * 2.6 + 0.5) - 0.5);
-        return (1.0 - smoothstep(0.10, 0.16, d)) * step(max(abs(p.x), abs(p.y)), 0.34);
-    } else if (id == 2) {
-        // Hollow ring
-        float r = abs(length(p) - 0.20);
-        return 1.0 - smoothstep(0.035, 0.06, r);
-    } else if (id == 3) {
-        // Upward chevron
-        float y = p.y + 0.04;
-        float line = abs(y + abs(p.x) * 0.9 - 0.08);
-        return (1.0 - smoothstep(0.04, 0.065, line)) * step(abs(p.x), 0.24);
-    } else if (id == 4) {
-        // Plus cross
-        float h = (1.0 - smoothstep(0.04, 0.065, abs(p.y))) * step(abs(p.x), 0.22);
-        float v = (1.0 - smoothstep(0.04, 0.065, abs(p.x))) * step(abs(p.y), 0.22);
-        return max(h, v);
-    } else if (id == 5) {
-        // Diamond
-        float d = abs(p.x) + abs(p.y);
-        return (1.0 - smoothstep(0.20, 0.24, d)) * smoothstep(0.09, 0.12, d);
+    float x = abs(p.x);
+    float y = abs(p.y);
+    float d;
+    int i = int(pid + 0.5);
+
+    if (i == 0) {
+        d = (x + y - 0.26) * 0.7071;
+    } else if (i == 1) {
+        d = min(length(p + vec2(0.0, 0.118)), length(vec2(x - 0.113, p.y - 0.075))) - 0.104;
+    } else if (i == 2) {
+        d = max(x - 0.235, abs(p.y + 0.105 - 0.88 * x) * 0.75 - 0.056);
+    } else if (i == 3) {
+        d = max(max(x, y) - 0.223, min(x, y) - 0.062);
+    } else if (i == 4) {
+        d = abs(length(p) - 0.177) - 0.053;
+    } else {
+        d = max(max(x, y) - 0.222, abs(abs(p.x + p.y) * 0.7071 - 0.102) - 0.052);
     }
-    return 0.0;
+
+    float aa = max(0.5 * fwidth(d), 0.001);
+    return 1.0 - smoothstep(-aa, aa, d);
 }
 
 void main() {
@@ -108,6 +110,16 @@ void main() {
         return;
     }
 
+    // Kind 5: Small rotated diamond pip (e.g. selected tray brass indicator)
+    if (kind == 5) {
+        float dd = (abs(p.x) + abs(p.y)) * 0.7071 - min(halfSize.x, halfSize.y) * 0.7071;
+        float aa = max(fwidth(dd), 0.75);
+        float a = (1.0 - smoothstep(-aa * 0.5, aa * 0.5, dd)) * vColor.a;
+        if (a <= 0.002) discard;
+        outColor = vec4(vColor.rgb, a);
+        return;
+    }
+
     float d = sdRoundBox(p, halfSize, min(radius, min(halfSize.x, halfSize.y)));
     float aa = max(fwidth(d), 0.75);
     float shapeAlpha = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
@@ -117,37 +129,45 @@ void main() {
     float alpha = vColor.a * shapeAlpha;
 
     if (kind == 0) {
-        // Flat rounded box or crisp outline border when extra > 0
+        // Flat rounded box or crisp outline border when extra > 0.5
         if (extra > 0.5) {
             float inner = smoothstep(-extra - aa, -extra + aa * 0.5, d);
             alpha *= inner;
         }
     } else if (kind == 1) {
-        // Recessed socket: subtle inner top shadow + faint bottom rim catchlight
-        float topShadow = smoothstep(0.32, 0.0, vUv.y) * 0.16;
+        // Recessed felt socket: crisp 1px inside rim, darkened upper edge, restrained lower reflection
+        float topShadow = (1.0 - smoothstep(0.0, 0.34, vUv.y)) * 0.18;
         float botRim = smoothstep(0.78, 1.0, vUv.y) * 0.08;
-        col = col * (1.0 - topShadow) + vec3(botRim) + vec3(0.06, 0.10, 0.16) * extra;
+        float innerRim = smoothstep(-1.6 - aa, -1.0, d) * (1.0 - smoothstep(-0.2, 0.4, d));
+        col = col * (1.0 - topShadow) + vec3(botRim);
+        col = mix(col, uSocketRim.rgb, innerRim * uSocketRim.a);
+        col += vec3(0.05, 0.11, 0.12) * extra;
     } else if (kind == 2) {
-        // Machined keycap tile: matte dish, crisp upper highlight, darker lower bevel
-        float topEdge = smoothstep(0.24, 0.0, vUv.y);
-        float botEdge = smoothstep(0.72, 1.0, vUv.y);
-        float sideEdge = smoothstep(0.16, 0.0, min(vUv.x, 1.0 - vUv.x));
-        // Subtle inner keycap dish
-        float dish = 1.0 - smoothstep(0.15, 0.44, length((vUv - vec2(0.5, 0.47)) * vec2(1.0, 1.15)));
-        col += vec3(uBevelLight) * (topEdge * 0.65 + dish * 0.12);
-        col -= vec3(uBevelDark) * (botEdge * 0.75 + sideEdge * 0.16);
-        // Fine specular hairline near top lip
-        float rim = smoothstep(-3.0, -1.0, d) * (1.0 - smoothstep(-1.0, 0.5, d)) * (1.0 - vUv.y);
-        col += vec3(0.30) * rim;
-        // Anticipation glow boost
-        col = mix(col, vec3(1.0), extra * 0.34);
-        // Colorblind micro-pattern
+        // Polished enamel counter with card-thickness bottom lip & streak foil sheen
+        float h = clamp(0.10 * vSize.y, 1.0, 4.0);
+        float f = sdRoundBox(
+            p + vec2(0.0, 0.5 * h),
+            halfSize - vec2(0.0, 0.5 * h),
+            min(radius, 0.34 * vSize.y)
+        );
+        float face = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, f);
+        float edge = smoothstep(-0.085 * vSize.x, -0.012 * vSize.x, f);
+        float top = 1.0 - smoothstep(0.0, 0.32, vUv.y);
+        float glint = 1.0 - smoothstep(
+            0.012, 0.065,
+            abs(vUv.y + 0.31 * vUv.x - 0.31 - 1.10 * uSweep)
+        );
+
+        vec3 enamel = mix(col, vec3(1.0), 0.06 + 0.18 * top + 0.19 * edge * (1.0 - vUv.y));
+        enamel = mix(enamel, vec3(1.0), min(0.45, 0.32 * extra + 0.22 * uFoil * glint));
+        col = mix(0.56 * col, enamel, face);
+
         if (patternId >= 0.0) {
-            float pm = patternMask(vUv, patternId);
-            col = mix(col, vec3(0.98, 0.99, 1.0), pm * uPatternAlpha);
+            int pIdx = clamp(int(patternId + 0.5), 0, 5);
+            col = mix(col, uEmblemInks[pIdx], patternMask(vUv, patternId));
         }
     } else if (kind == 3) {
-        // Soft luminous seam / glow / shadow
+        // Soft luminous seam / glow / drop shadow
         float soft = 1.0 - smoothstep(-max(radius, 4.0), 0.5, d);
         alpha *= mix(0.45, 1.0, soft);
     }
@@ -156,13 +176,30 @@ void main() {
 }
 `;
 
+function clamp(x, a, b) {
+    return Math.max(a, Math.min(b, x));
+}
+
+function buildTiltMatrix(pitch, yaw, roll) {
+    const cx = Math.cos(pitch), sx = Math.sin(pitch);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const cz = Math.cos(roll), sz = Math.sin(roll);
+    // R = Rz * Ry * Rx (column-major for GLSL mat3)
+    return new Float32Array([
+        cy * cz,                    cy * sz,                   -sy,
+        sx * sy * cz - cx * sz,     sx * sy * sz + cx * cz,     sx * cy,
+        cx * sy * cz + sx * sz,     cx * sy * sz - sx * cz,     cx * cy,
+    ]);
+}
+
+const IDENTITY_MAT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+
 export function computeStageLayout(width, height) {
     const padX = Math.max(8, Math.min(18, width * 0.025));
     const padTop = 8;
     const padBottom = 10;
     const trayGap = Math.max(12, Math.min(20, height * 0.024));
 
-    // Reserve ~24% of height for the fixed 3-slot tray below the 8x8 board.
     const maxBoardByW = width - padX * 2;
     const maxBoardByH = (height - padTop - padBottom - trayGap) * 0.76;
     const boardSize = Math.max(220, Math.floor(Math.min(maxBoardByW, maxBoardByH)));
@@ -210,7 +247,7 @@ export class StageRenderer {
     constructor(containerEl, pieces, opts = {}) {
         this.container = containerEl;
         this.pieces = pieces;
-        this.theme = getTheme(opts.theme || 'midnight');
+        this.theme = getTheme(opts.theme || 'balatro');
         this.colorblind = !!opts.colorblind;
         this.reducedMotion = !!opts.reducedMotion;
         this.forceCanvas2d = !!opts.forceCanvas2d;
@@ -230,16 +267,35 @@ export class StageRenderer {
         this.height = 640;
         this.layout = computeStageLayout(480, 640);
 
-        // Transient visual effect state (never blocks gameplay!)
+        // Transient non-blocking effects
         this.particles = [];
-        this.settleCells = []; // { bit, startMs }
-        this.allClearRings = []; // { cx, cy, startMs }
+        this.settleCells = [];
+        this.allClearRings = [];
         this.shakeEndMs = 0;
         this.shakeMag = 0;
+        this.dealSwayStartMs = 0;
+        this.foilStartMs = 0;
+        this.foilStrength = 0;
 
-        // Live render snapshot provided by app controller
+        // Drag 3D velocity-tilt state (angles only — pointer position stays 1:1!)
+        this._tilt = {
+            wasActive: false,
+            prevX: 0,
+            prevY: 0,
+            lastMoveMs: 0,
+            lastFrameMs: 0,
+            vx: 0,
+            vy: 0,
+            pitch: 0,
+            yaw: 0,
+            roll: 0,
+            rangeStart: 0,
+            rangeEnd: 0,
+            pivotX: 0,
+            pivotY: 0,
+        };
+
         this.renderState = null;
-
         this._rafId = 0;
         this._dirty = true;
         this._boundFrame = (ts) => this._onFrame(ts);
@@ -291,7 +347,6 @@ export class StageRenderer {
     }
 
     _fallbackToCanvas2D() {
-        // Astra R2 / MDN requirement: replace <canvas> element before requesting a 2D context.
         this.gl = null;
         this.program = null;
         const canvas = this._createFreshCanvas();
@@ -329,21 +384,23 @@ export class StageRenderer {
         this.program = prog;
         this.uResolution = gl.getUniformLocation(prog, 'uResolution');
         this.uShake = gl.getUniformLocation(prog, 'uShake');
-        this.uBevelLight = gl.getUniformLocation(prog, 'uBevelLight');
-        this.uBevelDark = gl.getUniformLocation(prog, 'uBevelDark');
-        this.uPatternAlpha = gl.getUniformLocation(prog, 'uPatternAlpha');
+        this.uTiltRange = gl.getUniformLocation(prog, 'uTiltRange');
+        this.uTiltPivot = gl.getUniformLocation(prog, 'uTiltPivot');
+        this.uTiltMat = gl.getUniformLocation(prog, 'uTiltMat');
+        this.uFoil = gl.getUniformLocation(prog, 'uFoil');
+        this.uSweep = gl.getUniformLocation(prog, 'uSweep');
+        this.uSocketRim = gl.getUniformLocation(prog, 'uSocketRim');
+        this.uEmblemInks = gl.getUniformLocation(prog, 'uEmblemInks');
 
         const vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
 
-        // Unit quad (triangle strip)
         const quadBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
         gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
         gl.enableVertexAttribArray(0);
         gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
 
-        // Instanced attribute buffer
         const instBuf = gl.createBuffer();
         gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
         gl.bufferData(gl.ARRAY_BUFFER, this.instanceData.byteLength, gl.DYNAMIC_DRAW);
@@ -365,7 +422,37 @@ export class StageRenderer {
     setOptions({ theme, colorblind, reducedMotion }) {
         if (theme) this.theme = getTheme(theme);
         if (typeof colorblind === 'boolean') this.colorblind = colorblind;
-        if (typeof reducedMotion === 'boolean') this.reducedMotion = reducedMotion;
+        if (typeof reducedMotion === 'boolean') {
+            this.reducedMotion = reducedMotion;
+            if (this.reducedMotion) {
+                // Immediately clear all active transient animations under Reduced Motion
+                this.particles.length = 0;
+                this.settleCells.length = 0;
+                this.allClearRings.length = 0;
+                this.shakeEndMs = 0;
+                this.dealSwayStartMs = 0;
+                this.foilStartMs = 0;
+                this.foilStrength = 0;
+                this._resetTilt();
+            }
+        }
+        this.requestRender();
+    }
+
+    _resetTilt() {
+        this._tilt.wasActive = false;
+        this._tilt.vx = 0;
+        this._tilt.vy = 0;
+        this._tilt.pitch = 0;
+        this._tilt.yaw = 0;
+        this._tilt.roll = 0;
+        this._tilt.rangeStart = 0;
+        this._tilt.rangeEnd = 0;
+    }
+
+    triggerDealSway() {
+        if (this.reducedMotion) return;
+        this.dealSwayStartMs = performance.now();
         this.requestRender();
     }
 
@@ -389,18 +476,26 @@ export class StageRenderer {
         this.requestRender();
     }
 
-    triggerPlacementEffects({ placedMaskLo, placedMaskHi, clearedMaskLo, clearedMaskHi, cellColorsBefore, lines, allClear }) {
+    triggerPlacementEffects({ placedMaskLo, placedMaskHi, clearedMaskLo, clearedMaskHi, cellColorsBefore, lines, streak = 0, allClear }) {
+        if (this.reducedMotion) {
+            this.requestRender();
+            return;
+        }
         const now = performance.now();
-        // Settle animation on newly placed cells (excluding cells immediately cleared).
-        if (!this.reducedMotion) {
-            for (let bit = 0; bit < 64; bit++) {
-                if (isBitSet(placedMaskLo, placedMaskHi, bit) && !isBitSet(clearedMaskLo, clearedMaskHi, bit)) {
-                    this.settleCells.push({ bit, startMs: now });
-                }
+
+        for (let bit = 0; bit < 64; bit++) {
+            if (isBitSet(placedMaskLo, placedMaskHi, bit) && !isBitSet(clearedMaskLo, clearedMaskHi, bit)) {
+                this.settleCells.push({ bit, startMs: now });
             }
         }
-        // Shatter particles for cleared cells (strictly capped at MAX_PARTICLES).
-        if (lines > 0 && !this.reducedMotion) {
+
+        if (lines > 0) {
+            // Finite 360ms diagonal foil sweep on streak 4+ clears (0.6 at streak 4 -> 1.0 at streak 8+)
+            if (streak >= 4) {
+                this.foilStartMs = now;
+                this.foilStrength = Math.min(1.0, 0.6 + ((streak - 4) / 4) * 0.4);
+            }
+
             const { gridX, gridY, cellSize, gap } = this.layout;
             let sumX = 0;
             let sumY = 0;
@@ -433,13 +528,8 @@ export class StageRenderer {
                 }
             }
             if (allClear && clearedCount > 0) {
-                this.allClearRings.push({
-                    cx: sumX / clearedCount,
-                    cy: sumY / clearedCount,
-                    startMs: now,
-                });
+                this.allClearRings.push({ cx: sumX / clearedCount, cy: sumY / clearedCount, startMs: now });
             }
-            // Restrained micro-shake <= 2px only for big clears (2+ lines or All Clear).
             if (lines >= 2 || allClear) {
                 this.shakeMag = allClear ? 2.0 : 1.4;
                 this.shakeEndMs = now + 110;
@@ -449,10 +539,13 @@ export class StageRenderer {
     }
 
     _hasActiveAnimations(now) {
+        if (this.reducedMotion) return false;
         if (this.particles.length > 0) return true;
         if (this.settleCells.length > 0) return true;
         if (this.allClearRings.length > 0) return true;
         if (now < this.shakeEndMs) return true;
+        if (this.dealSwayStartMs > 0 && now - this.dealSwayStartMs < 2200) return true;
+        if (this.foilStartMs > 0 && now - this.foilStartMs < 360) return true;
         const st = this.renderState;
         if (!st) return false;
         if (st.preview && st.preview.valid && (st.preview.allClear || st.preview.lines >= 3)) return true;
@@ -485,15 +578,58 @@ export class StageRenderer {
     }
 
     _pruneEffects(now) {
-        if (this.particles.length) {
-            this.particles = this.particles.filter((p) => now - p.startMs < p.lifeMs);
+        if (this.particles.length) this.particles = this.particles.filter((p) => now - p.startMs < p.lifeMs);
+        if (this.settleCells.length) this.settleCells = this.settleCells.filter((c) => now - c.startMs < 95);
+        if (this.allClearRings.length) this.allClearRings = this.allClearRings.filter((r) => now - r.startMs < 440);
+        if (this.dealSwayStartMs > 0 && now - this.dealSwayStartMs >= 2200) this.dealSwayStartMs = 0;
+        if (this.foilStartMs > 0 && now - this.foilStartMs >= 360) {
+            this.foilStartMs = 0;
+            this.foilStrength = 0;
         }
-        if (this.settleCells.length) {
-            this.settleCells = this.settleCells.filter((c) => now - c.startMs < 95);
+    }
+
+    _updateDragTilt(drag, now) {
+        const T = this._tilt;
+        if (!drag || !drag.active || this.reducedMotion) {
+            this._resetTilt();
+            return;
         }
-        if (this.allClearRings.length) {
-            this.allClearRings = this.allClearRings.filter((r) => now - r.startMs < 440);
+        if (!T.wasActive) {
+            T.wasActive = true;
+            T.prevX = drag.x;
+            T.prevY = drag.y;
+            T.lastMoveMs = now;
+            T.lastFrameMs = now;
+            T.vx = 0;
+            T.vy = 0;
+            T.pitch = 0;
+            T.yaw = 0;
+            T.roll = 0;
+            return;
         }
+        const dt = clamp((now - T.lastFrameMs) / 1000, 0.004, 0.05);
+        T.lastFrameMs = now;
+        const dx = drag.x - T.prevX;
+        const dy = drag.y - T.prevY;
+        if (Math.abs(dx) > 0.25 || Math.abs(dy) > 0.25) {
+            T.vx = dx / dt;
+            T.vy = dy / dt;
+            T.prevX = drag.x;
+            T.prevY = drag.y;
+            T.lastMoveMs = now;
+        } else if (now - T.lastMoveMs > 40) {
+            const decay = Math.exp(-dt / 0.075);
+            T.vx *= decay;
+            T.vy *= decay;
+        }
+
+        const targetPitch = clamp(-T.vy / 9000, -0.105, 0.105);
+        const targetYaw = clamp(T.vx / 8500, -0.14, 0.14);
+        const targetRoll = clamp(T.vx / 22000, -0.052, 0.052);
+        const k = 1 - Math.exp(-dt / 0.045);
+        T.pitch += (targetPitch - T.pitch) * k;
+        T.yaw += (targetYaw - T.yaw) * k;
+        T.roll += (targetRoll - T.roll) * k;
     }
 
     _push(x, y, w, h, color, radius, kind, patternId = -1, extra = 0) {
@@ -517,6 +653,8 @@ export class StageRenderer {
 
     _buildInstances(now) {
         this.instanceCount = 0;
+        this._tilt.rangeStart = 0;
+        this._tilt.rangeEnd = 0;
         const st = this.renderState;
         if (!st) return;
 
@@ -527,24 +665,26 @@ export class StageRenderer {
         const step = cellSize + gap;
         const preview = st.preview && st.preview.valid ? st.preview : null;
         const drag = st.drag;
-        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+        const pulse = this.reducedMotion ? 0.65 : (0.5 + 0.5 * Math.sin(now * 0.008));
 
-        // --- PASS 1: Board frame, perimeter anticipation glow, 64 sockets, 3 tray wells ---
+        this._updateDragTilt(drag, now);
+
+        // --- PASS 1: Layered board table (3px dark lower lip -> frame -> 1px inner shadow -> 2px brass perimeter), 64 sockets, 3 tray wells ---
+        this._push(L.boardX, L.boardY + 3, L.boardSize, L.boardSize, T.boardOuterLip, 14, 0, -1, 0);
         this._push(L.boardX, L.boardY, L.boardSize, L.boardSize, T.boardFrame, 14, 0, -1, 0);
+        this._push(L.boardX + 2, L.boardY + 2, L.boardSize - 4, L.boardSize - 4, T.boardInnerShadow, 12, 0, -1, 1.2);
 
-        // Board hairline border (warm gold pulsing on All Clear anticipation, electric mint on 3+ lines)
         let borderColor = T.boardBorder;
-        let borderWidth = 1.5;
+        let borderWidth = 2.0;
         if (preview && preview.allClear) {
-            borderColor = [T.accentGold[0], T.accentGold[1], T.accentGold[2], 0.72 + 0.28 * pulse];
+            borderColor = [T.accentGold[0], T.accentGold[1], T.accentGold[2], 0.78 + 0.22 * pulse];
             borderWidth = 3.2;
         } else if (preview && preview.lines >= 3) {
-            borderColor = [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.65 + 0.25 * pulse];
+            borderColor = [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.72 + 0.25 * pulse];
             borderWidth = 2.6;
         }
         this._push(L.boardX, L.boardY, L.boardSize, L.boardSize, borderColor, 14, 0, -1, borderWidth);
 
-        // Build ghost mask for socket brightening
         let ghostLo = 0;
         let ghostHi = 0;
         if (preview && st.ghostAnchor) {
@@ -577,45 +717,27 @@ export class StageRenderer {
             }
         }
 
-        // 3 fixed tray wells
+        // 3 fixed tray wells (selected well gets 2px mint outline + centered brass diamond on top edge)
         for (let s = 0; s < 3; s++) {
             const slot = L.slots[s];
-            const isSelected = st.selectedSlot === s || (st.witnessHighlightSlot === s);
-            this._push(
-                slot.x,
-                slot.y,
-                slot.w,
-                slot.h,
-                isSelected ? T.trayWellActive : T.trayWell,
-                12,
-                0,
-                -1,
-                0
-            );
+            const isSelected = st.selectedSlot === s || st.witnessHighlightSlot === s;
+            this._push(slot.x, slot.y + 2, slot.w, slot.h, T.boardOuterLip, 12, 0, -1, 0);
+            this._push(slot.x, slot.y, slot.w, slot.h, isSelected ? T.trayWellActive : T.trayWell, 12, 0, -1, 0);
             if (isSelected) {
-                this._push(
-                    slot.x,
-                    slot.y,
-                    slot.w,
-                    slot.h,
-                    [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.78],
-                    12,
-                    0,
-                    -1,
-                    2.0
-                );
+                this._push(slot.x, slot.y, slot.w, slot.h, [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.92], 12, 0, -1, 2.0);
+                this._push(slot.cx - 4.5, slot.y - 4.5, 9, 9, T.boardBorder, 0, 5, -1, 0);
+            } else {
+                this._push(slot.x, slot.y, slot.w, slot.h, [T.socketRim[0], T.socketRim[1], T.socketRim[2], 0.35], 12, 0, -1, 1.0);
             }
         }
 
-        // --- PASS 2 (Astra R2 Protection Rule): Transient clear particles rendered BEHIND occupied tiles ---
-        // Suppress particles directly overlapping currently occupied cells so fast players never see new tiles explode.
+        // --- PASS 2 (Protection Rule): Transient clear particles rendered BEHIND occupied tiles ---
         for (const pt of this.particles) {
             const age = (now - pt.startMs) / pt.lifeMs;
             if (age < 0 || age >= 1) continue;
             const dt = (now - pt.startMs) * 0.001;
             const px = pt.x + pt.vx * dt;
             const py = pt.y + pt.vy * dt + 140 * dt * dt;
-            // Check if overlapping an occupied cell
             const gx = Math.floor((px - gridX) / step);
             const gy = Math.floor((py - gridY) / step);
             if (gx >= 0 && gx < 8 && gy >= 0 && gy < 8) {
@@ -628,14 +750,13 @@ export class StageRenderer {
             this._push(px - sz * 0.5, py - sz * 0.5, sz, sz, [col[0], col[1], col[2], (1 - age) * 0.85], sz * 0.25, 2, -1, 0.2);
         }
 
-        // --- PASS 3: Occupied board tiles, ghost shadow, anticipation seams, tray pieces ---
+        // --- PASS 3: Occupied board tiles, ghost shadow + crisp outline, anticipation seams, tray pieces ---
         const settleMap = new Map();
         for (const sc of this.settleCells) {
             const t = Math.min(1, (now - sc.startMs) / 95);
             settleMap.set(sc.bit, 1.0 + 0.055 * (1 - t) * (1 - t));
         }
 
-        // Occupied tiles on 8x8 board
         for (let bit = 0; bit < 64; bit++) {
             if (!isBitSet(st.boardLo, st.boardHi, bit)) continue;
             const gx = bit & 7;
@@ -659,7 +780,7 @@ export class StageRenderer {
             );
         }
 
-        // Ghost shadow preview on board
+        // Ghost shadow preview (44% translucency + crisp 1.5px outline)
         if (preview && st.ghostAnchor) {
             const p = this.pieces[st.ghostAnchor.pieceId];
             const cIdx = st.ghostAnchor.colorIdx % 6;
@@ -668,44 +789,41 @@ export class StageRenderer {
                 for (const [dx, dy] of p.coords) {
                     const gx = st.ghostAnchor.x + dx;
                     const gy = st.ghostAnchor.y + dy;
-                    this._push(
-                        gridX + gx * step,
-                        gridY + gy * step,
-                        cellSize,
-                        cellSize,
-                        [col[0], col[1], col[2], 0.44],
-                        tileRadius,
-                        2,
-                        this.colorblind ? cIdx : -1,
-                        preview.lines > 0 ? 0.35 : 0.0
-                    );
+                    const rx = gridX + gx * step;
+                    const ry = gridY + gy * step;
+                    this._push(rx, ry, cellSize, cellSize, [col[0], col[1], col[2], 0.44], tileRadius, 2, this.colorblind ? cIdx : -1, preview.lines > 0 ? 0.35 : 0.0);
+                    this._push(rx, ry, cellSize, cellSize, [col[0], col[1], col[2], 0.92], tileRadius, 0, -1, 1.5);
                 }
             }
         }
 
-        // Keyboard cursor reticle when navigating with keyboard
-        if (st.keyboardCursor && st.selectedSlot >= 0 && !preview) {
+        // Keyboard selection corner brackets (distinct from hover ghost)
+        if (st.keyboardCursor && st.selectedSlot >= 0) {
             const { x, y } = st.keyboardCursor;
-            this._push(
-                gridX + x * step - 1,
-                gridY + y * step - 1,
-                cellSize + 2,
-                cellSize + 2,
-                [T.accentAmber[0], T.accentAmber[1], T.accentAmber[2], 0.85],
-                tileRadius,
-                0,
-                -1,
-                2.0
-            );
+            const bx = gridX + x * step - 2;
+            const by = gridY + y * step - 2;
+            const bs = cellSize + 4;
+            const arm = Math.max(7, cellSize * 0.24);
+            const thick = 2.5;
+            const kCol = [T.accentAmber[0], T.accentAmber[1], T.accentAmber[2], 0.95];
+            // 4 crisp corner brackets
+            this._push(bx, by, arm, thick, kCol, 1, 0);
+            this._push(bx, by, thick, arm, kCol, 1, 0);
+            this._push(bx + bs - arm, by, arm, thick, kCol, 1, 0);
+            this._push(bx + bs - thick, by, thick, arm, kCol, 1, 0);
+            this._push(bx, by + bs - thick, arm, thick, kCol, 1, 0);
+            this._push(bx, by + bs - arm, thick, arm, kCol, 1, 0);
+            this._push(bx + bs - arm, by + bs - thick, arm, thick, kCol, 1, 0);
+            this._push(bx + bs - thick, by + bs - arm, thick, arm, kCol, 1, 0);
         }
 
         // Pre-drop line-clear anticipation seams + luminous intersections
         if (preview && preview.lines > 0) {
             const seamCol = preview.allClear
-                ? [T.accentGold[0], T.accentGold[1], T.accentGold[2], 0.55]
+                ? [T.accentGold[0], T.accentGold[1], T.accentGold[2], 0.58]
                 : preview.lines >= 2
-                    ? [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.44]
-                    : [T.seamGlow[0], T.seamGlow[1], T.seamGlow[2], 0.30];
+                    ? [T.accentMint[0], T.accentMint[1], T.accentMint[2], 0.46]
+                    : [T.seamGlow[0], T.seamGlow[1], T.seamGlow[2], 0.32];
             const boardInner = cellSize * 8 + gap * 7;
 
             for (let r = 0; r < 8; r++) {
@@ -718,7 +836,6 @@ export class StageRenderer {
                     this._push(gridX + c * step + cellSize * 0.36, gridY - 2, cellSize * 0.28, boardInner + 4, seamCol, 6, 3, -1, 0);
                 }
             }
-            // Luminous intersections where completing row & col cross
             for (let r = 0; r < 8; r++) {
                 if ((preview.clearedRows & (1 << r)) === 0) continue;
                 for (let c = 0; c < 8; c++) {
@@ -728,7 +845,7 @@ export class StageRenderer {
                         gridY + r * step + cellSize * 0.14,
                         cellSize * 0.72,
                         cellSize * 0.72,
-                        [T.intersectGlow[0], T.intersectGlow[1], T.intersectGlow[2], 0.65],
+                        [T.intersectGlow[0], T.intersectGlow[1], T.intersectGlow[2], 0.72],
                         cellSize * 0.36,
                         3,
                         -1,
@@ -738,10 +855,13 @@ export class StageRenderer {
             }
         }
 
-        // 3 fixed-slot tray pieces
+        // 3 fixed-slot tray pieces (with finite 2.2s deal sway unless reducedMotion/selected/dragged/locked)
+        const swayElapsed = this.dealSwayStartMs > 0 ? now - this.dealSwayStartMs : 9999;
+        const swayActive = !this.reducedMotion && !st.locked && swayElapsed >= 0 && swayElapsed < 2200;
+
         for (let s = 0; s < 3; s++) {
             if ((st.remainingMask & (1 << s)) === 0) continue;
-            if (drag && drag.active && drag.slot === s) continue; // drawn lifted under pointer
+            if (drag && drag.active && drag.slot === s) continue;
             const pid = st.tray[s];
             const p = this.pieces[pid];
             if (!p) continue;
@@ -758,10 +878,31 @@ export class StageRenderer {
             const r = Math.max(3, trayCell * 0.17);
             const alpha = st.locked ? 0.45 : 1.0;
 
+            let swayDy = 0;
+            let cosR = 1;
+            let sinR = 0;
+            if (swayActive && st.selectedSlot !== s) {
+                const u = clamp(swayElapsed / 2200, 0, 1);
+                const env = Math.sin(Math.PI * u) ** 2;
+                const phase = 2 * Math.PI * u + s * 1.8;
+                swayDy = 1.8 * env * Math.sin(phase);
+                const rot = 0.018 * env * Math.cos(phase);
+                cosR = Math.cos(rot);
+                sinR = Math.sin(rot);
+            }
+
             for (const [dx, dy] of p.coords) {
+                let cx = ox + dx * (trayCell + trayGap) + trayCell * 0.5 - slot.cx;
+                let cy = oy + dy * (trayCell + trayGap) + trayCell * 0.5 - slot.cy;
+                if (sinR !== 0) {
+                    const rx = cx * cosR - cy * sinR;
+                    const ry = cx * sinR + cy * cosR;
+                    cx = rx;
+                    cy = ry;
+                }
                 this._push(
-                    ox + dx * (trayCell + trayGap),
-                    oy + dy * (trayCell + trayGap),
+                    slot.cx + cx - trayCell * 0.5,
+                    slot.cy + cy - trayCell * 0.5 + swayDy,
                     trayCell,
                     trayCell,
                     [col[0], col[1], col[2], alpha],
@@ -773,13 +914,13 @@ export class StageRenderer {
             }
         }
 
-        // --- PASS 4: Dragged piece on top (smooth scale up from tray size, soft drop shadow) + All Clear rings ---
+        // --- PASS 4: Dragged piece on top (3D velocity-tilted in WebGL2!) + All Clear rings ---
         if (drag && drag.active) {
             const p = this.pieces[st.tray[drag.slot]];
             if (p) {
                 const cIdx = (st.trayColors[drag.slot] || 0) % 6;
                 const col = T.pieceColors[cIdx];
-                const tScale = Math.min(1, (now - drag.startMs) / 75);
+                const tScale = this.reducedMotion ? 1 : Math.min(1, (now - drag.startMs) / 75);
                 const ease = 1 - (1 - tScale) * (1 - tScale);
                 const drawCell = cellSize * (0.64 + 0.36 * ease);
                 const drawGap = gap * (0.64 + 0.36 * ease);
@@ -788,21 +929,26 @@ export class StageRenderer {
                 const ox = drag.x - totalW * 0.5;
                 const oy = drag.y - totalH * 0.5;
                 const r = Math.max(4, drawCell * 0.16);
-                // Soft ambient drop shadow
+
+                // Soft ambient drop shadow underneath (stays flat)
                 for (const [dx, dy] of p.coords) {
                     this._push(
                         ox + dx * (drawCell + drawGap) + 2,
-                        oy + dy * (drawCell + drawGap) + 7,
+                        oy + dy * (drawCell + drawGap) + 8,
                         drawCell,
                         drawCell,
-                        [0, 0, 0, 0.28],
+                        [0, 0, 0, 0.30],
                         r,
                         3,
                         -1,
                         0
                     );
                 }
-                // Lifted keycap piece
+
+                // Mark vertex-shader tilt instance range for lifted piece tiles
+                this._tilt.rangeStart = this.instanceCount;
+                this._tilt.pivotX = drag.x;
+                this._tilt.pivotY = drag.y;
                 for (const [dx, dy] of p.coords) {
                     this._push(
                         ox + dx * (drawCell + drawGap),
@@ -816,10 +962,10 @@ export class StageRenderer {
                         0.1
                     );
                 }
+                this._tilt.rangeEnd = this.instanceCount;
             }
         }
 
-        // All Clear expanding harmonic rings
         for (const ring of this.allClearRings) {
             const prog = Math.min(1, (now - ring.startMs) / 440);
             const rSize = L.boardSize * 1.45;
@@ -843,6 +989,14 @@ export class StageRenderer {
             sy = Math.cos(now * 0.23) * this.shakeMag * rem;
         }
 
+        let foil = 0;
+        let sweep = -0.4;
+        if (!this.reducedMotion && this.foilStartMs > 0) {
+            const prog = clamp((now - this.foilStartMs) / 360, 0, 1);
+            foil = this.foilStrength * (1 - prog * 0.2);
+            sweep = -0.4 + 1.5 * prog;
+        }
+
         if (this.kind === 'webgl2' && this.gl && !this.gl.isContextLost()) {
             const gl = this.gl;
             const bg = this.theme.canvasBg;
@@ -854,9 +1008,23 @@ export class StageRenderer {
                 gl.useProgram(this.program);
                 gl.uniform2f(this.uResolution, this.width, this.height);
                 gl.uniform2f(this.uShake, sx, sy);
-                gl.uniform1f(this.uBevelLight, this.theme.bevelLight);
-                gl.uniform1f(this.uBevelDark, this.theme.bevelDark);
-                gl.uniform1f(this.uPatternAlpha, this.theme.patternAlpha);
+                gl.uniform2i(this.uTiltRange, this._tilt.rangeStart, this._tilt.rangeEnd);
+                gl.uniform2f(this.uTiltPivot, this._tilt.pivotX, this._tilt.pivotY);
+                const mat = this._tilt.rangeEnd > this._tilt.rangeStart && !this.reducedMotion
+                    ? buildTiltMatrix(this._tilt.pitch, this._tilt.yaw, this._tilt.roll)
+                    : IDENTITY_MAT3;
+                gl.uniformMatrix3fv(this.uTiltMat, false, mat);
+                gl.uniform1f(this.uFoil, foil);
+                gl.uniform1f(this.uSweep, sweep);
+                gl.uniform4fv(this.uSocketRim, this.theme.socketRim);
+
+                const inks = new Float32Array(18);
+                for (let i = 0; i < 6; i++) {
+                    inks[i * 3] = this.theme.emblemInks[i][0];
+                    inks[i * 3 + 1] = this.theme.emblemInks[i][1];
+                    inks[i * 3 + 2] = this.theme.emblemInks[i][2];
+                }
+                gl.uniform3fv(this.uEmblemInks, inks);
 
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
@@ -897,12 +1065,20 @@ export class StageRenderer {
                 const extra = d[o + 11];
 
                 if (kind === 4) {
-                    // Harmonic All Clear ring
                     ctx.beginPath();
                     ctx.arc(x + w * 0.5, y + h * 0.5, w * 0.5 * extra, 0, Math.PI * 2);
                     ctx.strokeStyle = `rgba(${r},${g},${b},${(1 - extra) * a})`;
                     ctx.lineWidth = 6;
                     ctx.stroke();
+                    continue;
+                }
+                if (kind === 5) {
+                    ctx.save();
+                    ctx.translate(x + w * 0.5, y + h * 0.5);
+                    ctx.rotate(Math.PI / 4);
+                    ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+                    ctx.fillRect(-w * 0.35, -h * 0.35, w * 0.7, h * 0.7);
+                    ctx.restore();
                     continue;
                 }
 
@@ -916,11 +1092,11 @@ export class StageRenderer {
                     ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
                     ctx.fill();
                     if (kind === 2) {
-                        // Subtle top bevel & bottom shadow for machined keycap feel in 2D
-                        ctx.fillStyle = `rgba(255,255,255,${0.22 * a})`;
-                        ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), Math.max(2, h * 0.14));
-                        ctx.fillStyle = `rgba(0,0,0,${0.22 * a})`;
-                        ctx.fillRect(x + 2, y + h - Math.max(2, h * 0.14), Math.max(0, w - 4), Math.max(2, h * 0.14));
+                        const lip = Math.max(1, Math.min(4, h * 0.1));
+                        ctx.fillStyle = `rgba(0,0,0,${0.32 * a})`;
+                        ctx.fillRect(x + 2, y + h - lip, Math.max(0, w - 4), lip);
+                        ctx.fillStyle = `rgba(255,255,255,${0.24 * a})`;
+                        ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), Math.max(2, h * 0.16));
                         if (pid >= 0) {
                             this._draw2DPattern(ctx, x, y, w, h, pid, a);
                         }
@@ -934,39 +1110,60 @@ export class StageRenderer {
     _draw2DPattern(ctx, x, y, w, h, pid, a) {
         const cx = x + w * 0.5;
         const cy = y + h * 0.5;
-        const s = Math.min(w, h) * 0.22;
+        const s = Math.min(w, h);
+        const ink = this.theme.emblemInkHex[pid % 6] || '#091921';
         ctx.save();
-        ctx.strokeStyle = `rgba(255,255,255,${0.42 * a})`;
-        ctx.fillStyle = `rgba(255,255,255,${0.42 * a})`;
-        ctx.lineWidth = Math.max(1.5, w * 0.06);
-        ctx.beginPath();
+        ctx.globalAlpha = a;
+        ctx.fillStyle = ink;
+        ctx.strokeStyle = ink;
+        ctx.lineWidth = Math.max(1.8, s * 0.09);
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
         if (pid === 0) {
-            ctx.arc(cx, cy, s * 0.55, 0, Math.PI * 2);
+            // Diamond
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - s * 0.25);
+            ctx.lineTo(cx + s * 0.25, cy);
+            ctx.lineTo(cx, cy + s * 0.25);
+            ctx.lineTo(cx - s * 0.25, cy);
+            ctx.closePath();
             ctx.fill();
         } else if (pid === 1) {
-            ctx.moveTo(cx - s, cy + s);
-            ctx.lineTo(cx + s, cy - s);
-            ctx.stroke();
+            // Trefoil (3 circles)
+            const r = s * 0.102;
+            for (const [ox, oy] of [[0, -0.118], [-0.113, 0.075], [0.113, 0.075]]) {
+                ctx.beginPath();
+                ctx.arc(cx + ox * s, cy + oy * s, r, 0, Math.PI * 2);
+                ctx.fill();
+            }
         } else if (pid === 2) {
-            ctx.arc(cx, cy, s * 0.85, 0, Math.PI * 2);
+            // Chevron
+            ctx.beginPath();
+            ctx.moveTo(cx - s * 0.22, cy + s * 0.10);
+            ctx.lineTo(cx, cy - s * 0.12);
+            ctx.lineTo(cx + s * 0.22, cy + s * 0.10);
             ctx.stroke();
         } else if (pid === 3) {
-            ctx.moveTo(cx - s, cy + s * 0.4);
-            ctx.lineTo(cx, cy - s * 0.6);
-            ctx.lineTo(cx + s, cy + s * 0.4);
+            // Cross
+            ctx.beginPath();
+            ctx.moveTo(cx - s * 0.21, cy);
+            ctx.lineTo(cx + s * 0.21, cy);
+            ctx.moveTo(cx, cy - s * 0.21);
+            ctx.lineTo(cx, cy + s * 0.21);
             ctx.stroke();
         } else if (pid === 4) {
-            ctx.moveTo(cx - s, cy);
-            ctx.lineTo(cx + s, cy);
-            ctx.moveTo(cx, cy - s);
-            ctx.lineTo(cx, cy + s);
+            // Ring
+            ctx.beginPath();
+            ctx.arc(cx, cy, s * 0.175, 0, Math.PI * 2);
             ctx.stroke();
         } else {
-            ctx.moveTo(cx, cy - s);
-            ctx.lineTo(cx + s, cy);
-            ctx.lineTo(cx, cy + s);
-            ctx.lineTo(cx - s, cy);
-            ctx.closePath();
+            // Double slash
+            ctx.beginPath();
+            ctx.moveTo(cx - s * 0.20, cy + s * 0.06);
+            ctx.lineTo(cx + s * 0.06, cy - s * 0.20);
+            ctx.moveTo(cx - s * 0.06, cy + s * 0.20);
+            ctx.lineTo(cx + s * 0.20, cy - s * 0.06);
             ctx.stroke();
         }
         ctx.restore();

@@ -290,6 +290,8 @@ export class InputController {
         // Full keyboard play: 1/2/3 select slot, Arrows/WASD move, Space/Enter place, Escape cancel, Z undo.
         window.addEventListener('keydown', (e) => {
             if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+            // Guardrail (Astra): do not capture gameplay shortcuts while any dialog/popover is open.
+            if (document.querySelector('[role="dialog"]:not([hidden]), .bb-modal-backdrop:not([hidden])')) return;
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
 

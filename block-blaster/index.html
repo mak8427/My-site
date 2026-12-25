@@ -1,56 +1,82 @@
 <!doctype html>
-<html lang="en" data-theme="midnight">
+<html lang="en" data-theme="balatro" data-crt="true">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Block Blaster · Davide Mattioli</title>
   <meta name="description" content="Ultra-fast, ad-free WebGL2 + Rust WASM block puzzle game with fair solvable deals, Daily Challenge, 1v1 Blitz Duel, and verified global leaderboards.">
   <link rel="canonical" href="https://www.davidemattioli.net/block-blaster/">
-  <link rel="icon" href="/assets/marks/orbit.webp">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='rotate(-7 18 18)'%3E%3Crect x='3' y='6' width='13' height='13' rx='3' fill='%2350DDF8'/%3E%3Crect x='3' y='21' width='13' height='13' rx='3' fill='%23BFA0FF'/%3E%3Crect x='18' y='21' width='13' height='13' rx='3' fill='%23FF86BD'/%3E%3Cpath d='M25 1l2.8 7.2L35 11l-7.2 2.8L25 21l-2.8-7.2L15 11l7.2-2.8Z' fill='%23FFD36D'/%3E%3C/g%3E%3C/svg%3E">
   <link rel="preload" href="dist/block_blaster_core.wasm?v=1" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="app.css?v=1">
+  <link rel="stylesheet" href="app.css?v=2">
 </head>
 <body>
+  <canvas id="feltCanvas" aria-hidden="true"></canvas>
+
   <div class="bb-shell">
     <header class="bb-topbar">
       <div class="bb-brand-group">
         <a class="bb-back" href="/playground/" id="backLink">← <span data-i18n="backPlayground">Playground</span></a>
         <div class="bb-brand">
-          <span class="bb-logo" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+          <svg class="bb-logo-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
+            <g transform="rotate(-7 18 18)">
+              <rect x="3" y="6" width="13" height="13" rx="3" fill="#50DDF8"/>
+              <rect x="3" y="21" width="13" height="13" rx="3" fill="#BFA0FF"/>
+              <rect x="18" y="21" width="13" height="13" rx="3" fill="#FF86BD"/>
+              <path d="M25 1l2.8 7.2L35 11l-7.2 2.8L25 21l-2.8-7.2L15 11l7.2-2.8Z" fill="#FFD36D"/>
+            </g>
+          </svg>
           <h1>Block Blaster</h1>
         </div>
       </div>
 
       <nav class="bb-modes" aria-label="Game modes">
-        <button type="button" class="bb-mode-btn is-active" data-mode="classic" data-i18n="modeClassic">Classic</button>
-        <button type="button" class="bb-mode-btn" data-mode="daily" data-i18n="modeDaily">Daily</button>
-        <button type="button" class="bb-mode-btn" data-mode="blitz" data-i18n="modeBlitz">Blitz 1v1</button>
+        <button type="button" class="bb-mode-btn is-active" data-mode="classic" aria-pressed="true" data-i18n="modeClassic">Classic</button>
+        <button type="button" class="bb-mode-btn" data-mode="daily" aria-pressed="false" data-i18n="modeDaily">Daily</button>
+        <button type="button" class="bb-mode-btn" data-mode="blitz" aria-pressed="false" data-i18n="modeBlitz">Blitz 1v1</button>
       </nav>
 
       <div class="bb-actions">
         <button type="button" class="bb-icon-btn" id="btnLeaderboard" aria-label="Leaderboard">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 21V11H4v10h4zm6 0V5h-4v16h4zm6 0v-8h-4v8h4z"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M8 21V11H4v10h4zm6 0V5h-4v16h4zm6 0v-8h-4v8h4z"/></svg>
           <span class="bb-btn-label" data-i18n="leaderboard">Leaderboard</span>
         </button>
         <button type="button" class="bb-icon-btn" id="btnSettings" aria-label="Settings" aria-expanded="false">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.08a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
           <span class="bb-btn-label" data-i18n="settings">Settings</span>
         </button>
       </div>
     </header>
 
     <main class="bb-main">
-      <!-- Left Sidebar: Score, Combo Fuse, Controls -->
+      <!-- Left Sidebar: Balatro PTS x MULT Score Plaques, Arcade Fuse Lamps, Mechanical Controls -->
       <aside class="bb-panel bb-panel-left" aria-label="Game status">
-        <div class="bb-card bb-score-card">
+        <div class="bb-card bb-score-card bb-card-starred">
           <div class="bb-row-between">
             <span class="bb-label" data-i18n="score">Score</span>
             <span class="bb-badge" id="runStatusBadge">Ranked</span>
           </div>
-          <div class="bb-score-wrap">
-            <div class="bb-score-val" id="scoreVal" aria-live="polite">0</div>
-            <div class="bb-score-delta" id="scorePreviewDelta" aria-hidden="true"></div>
+
+          <div class="bb-plaques" aria-label="Score and multiplier">
+            <div class="bb-plaque bb-plaque-pts" id="ptsPlaque">
+              <span class="bb-plaque-label" data-i18n="pts">PTS</span>
+              <div class="bb-plaque-val" id="scoreVal" aria-live="polite">0</div>
+            </div>
+            <span class="bb-plaque-op" aria-hidden="true">×</span>
+            <div class="bb-plaque bb-plaque-mult" id="multPlaque">
+              <span class="bb-plaque-label" data-i18n="mult">MULT</span>
+              <div class="bb-plaque-val" id="multVal">1.00</div>
+            </div>
           </div>
+
+          <div class="bb-preview-bar" aria-hidden="true">
+            <div class="bb-preview-eq">
+              <span class="bb-preview-pts" id="previewBasePts"></span>
+              <span class="bb-preview-mult" id="previewMultVal"></span>
+            </div>
+            <div class="bb-score-delta" id="scorePreviewDelta"></div>
+          </div>
+
           <div class="bb-meta-grid">
             <div>
               <span class="bb-sublabel" data-i18n="best">Best</span>
@@ -70,15 +96,14 @@
         <div class="bb-card bb-fuse-card">
           <div class="bb-row-between">
             <span class="bb-label" data-i18n="comboFuse">Combo Fuse</span>
-            <span class="bb-mult" id="multVal">×1.00</span>
+            <span class="bb-streak-tag" id="streakTag"></span>
           </div>
           <div class="bb-fuse-row">
-            <div class="bb-pips" id="fusePips" role="img" aria-label="Combo fuse pips">
+            <div class="bb-pips" id="fusePips" role="img" aria-label="Combo fuse: 0 of 3 moves remaining">
               <span class="bb-pip"></span>
               <span class="bb-pip"></span>
               <span class="bb-pip"></span>
             </div>
-            <span class="bb-streak-tag" id="streakTag"></span>
           </div>
           <p class="bb-fuse-hint" id="fuseHint"></p>
         </div>
@@ -97,31 +122,35 @@
         </div>
       </aside>
 
-      <!-- Mobile Compact HUD (visible only on narrow screens) -->
+      <!-- Mobile Compact 2-Row HUD (visible <=1020px) -->
       <section class="bb-mobile-hud" aria-label="Compact HUD">
-        <div class="bb-mhud-score">
-          <span class="bb-sublabel" data-i18n="score">Score</span>
-          <div class="bb-mhud-score-row">
-            <strong id="mScoreVal">0</strong>
-            <span class="bb-score-delta" id="mScoreDelta"></span>
-          </div>
-        </div>
-        <div class="bb-mhud-fuse">
-          <div class="bb-mhud-fuse-top">
-            <span class="bb-mult" id="mMultVal">×1.00</span>
-            <div class="bb-pips bb-pips-sm" id="mFusePips">
-              <span class="bb-pip"></span><span class="bb-pip"></span><span class="bb-pip"></span>
+        <div class="bb-mhud-row1">
+          <div class="bb-mplaques">
+            <div class="bb-mplaque bb-plaque-pts" id="mPtsPlaque">
+              <span class="bb-mplaque-label" data-i18n="pts">PTS</span>
+              <strong id="mScoreVal">0</strong>
+            </div>
+            <span class="bb-mplaque-op" aria-hidden="true">×</span>
+            <div class="bb-mplaque bb-plaque-mult" id="mMultPlaque">
+              <span class="bb-mplaque-label" data-i18n="mult">MULT</span>
+              <strong id="mMultVal">1.00</strong>
             </div>
           </div>
+          <div class="bb-mhud-right" id="mSoloRight">
+            <span class="bb-sublabel" data-i18n="best">Best</span>
+            <strong id="mBestVal">0</strong>
+          </div>
+          <div class="bb-mhud-blitz" id="mBlitzRight" hidden>
+            <strong class="bb-blitz-clock" id="mBlitzClock">02:00</strong>
+            <span class="bb-blitz-diff" id="mBlitzDiff">0</span>
+          </div>
+        </div>
+        <div class="bb-mhud-row2">
+          <div class="bb-pips bb-pips-sm" id="mFusePips" role="img" aria-label="Combo fuse: 0 of 3 moves remaining">
+            <span class="bb-pip"></span><span class="bb-pip"></span><span class="bb-pip"></span>
+          </div>
           <span class="bb-mhud-hint" id="mFuseHint"></span>
-        </div>
-        <div class="bb-mhud-right" id="mSoloRight">
-          <span class="bb-sublabel" data-i18n="best">Best</span>
-          <strong id="mBestVal">0</strong>
-        </div>
-        <div class="bb-mhud-blitz" id="mBlitzRight" hidden>
-          <strong class="bb-blitz-clock" id="mBlitzClock">02:00</strong>
-          <span class="bb-blitz-diff" id="mBlitzDiff">0</span>
+          <span class="bb-score-delta bb-mhud-delta" id="mScoreDelta" aria-hidden="true"></span>
         </div>
       </section>
 
@@ -139,9 +168,9 @@
             <span id="witnessStepText">Step 0 / 3</span>
           </div>
           <div class="bb-witness-actions">
-            <button type="button" class="bb-btn bb-btn-primary" id="btnWitnessStep" data-i18n="stepNext">Step</button>
-            <button type="button" class="bb-btn bb-btn-secondary" id="btnWitnessReplay" data-i18n="replay">Replay</button>
-            <button type="button" class="bb-btn bb-btn-ghost" id="btnWitnessClose" data-i18n="close">Close</button>
+            <button type="button" class="bb-btn bb-btn-primary bb-btn-sm" id="btnWitnessStep" data-i18n="stepNext">Step</button>
+            <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="btnWitnessReplay" data-i18n="replay">Replay</button>
+            <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="btnWitnessClose" data-i18n="close">Close</button>
           </div>
         </div>
 
@@ -157,8 +186,7 @@
 
       <!-- Right Sidebar: Today's Top Feed (Solo/Daily) OR Live Opponent / Blitz Lobby -->
       <aside class="bb-panel bb-panel-right" aria-label="Competition">
-        <!-- Solo / Daily Mini Leaderboard -->
-        <div class="bb-card" id="soloRightPanel">
+        <div class="bb-card bb-card-starred" id="soloRightPanel">
           <div class="bb-row-between">
             <span class="bb-label" id="miniLbTitle" data-i18n="todayTop">Today's Top</span>
             <span class="bb-verified-pill" data-i18n="verifiedReplay">Verified replay</span>
@@ -167,14 +195,12 @@
           <button type="button" class="bb-btn bb-btn-ghost bb-btn-full" id="btnOpenFullLb" data-i18n="viewFullBoard">Full Leaderboard</button>
         </div>
 
-        <!-- Blitz 1v1 Panel -->
         <div class="bb-card bb-blitz-panel" id="blitzPanel" hidden>
           <div class="bb-row-between">
             <span class="bb-label">Blitz 1v1</span>
             <span class="bb-blitz-clock" id="blitzClock">02:00</span>
           </div>
 
-          <!-- Lobby View -->
           <div id="blitzLobbyView">
             <p class="bb-muted" data-i18n="blitzPitch">Same pieces. Two minutes. Highest score wins.</p>
             <label class="bb-field">
@@ -190,7 +216,6 @@
             <p class="bb-error-msg" id="blitzError" hidden></p>
           </div>
 
-          <!-- Active Room / Waiting View -->
           <div id="blitzRoomView" hidden>
             <div class="bb-room-code-box">
               <span class="bb-sublabel">Room</span>
@@ -205,19 +230,22 @@
             </div>
           </div>
 
-          <!-- Live Opponent Mini-Board View -->
           <div id="blitzMatchView" hidden>
-            <div class="bb-opp-header">
-              <div>
-                <span class="bb-sublabel" id="oppNameLabel">Opponent</span>
-                <strong id="oppScoreVal">0</strong>
+            <div class="bb-blitz-live-layout">
+              <canvas id="oppMiniBoard" width="180" height="180" class="bb-mini-board" aria-label="Opponent live board"></canvas>
+              <div class="bb-opp-stats-col">
+                <div class="bb-opp-header">
+                  <div>
+                    <span class="bb-sublabel" id="oppNameLabel">Opponent</span>
+                    <strong id="oppScoreVal">0</strong>
+                  </div>
+                  <span class="bb-blitz-diff" id="blitzScoreDiff">0</span>
+                </div>
+                <div class="bb-opp-meta">
+                  <span id="oppLinesVal">0 lines</span>
+                  <span id="oppResetsVal">0 resets</span>
+                </div>
               </div>
-              <span class="bb-blitz-diff" id="blitzScoreDiff">0</span>
-            </div>
-            <canvas id="oppMiniBoard" width="180" height="180" class="bb-mini-board" aria-label="Opponent live board"></canvas>
-            <div class="bb-opp-meta">
-              <span id="oppLinesVal">0 lines</span>
-              <span id="oppResetsVal">0 resets</span>
             </div>
           </div>
         </div>
@@ -234,19 +262,20 @@
     <div class="bb-setting-group">
       <span class="bb-sublabel" data-i18n="theme">Theme</span>
       <div class="bb-seg" id="themeSeg">
-        <button type="button" data-theme-val="midnight" data-i18n="themeMidnight">Midnight</button>
-        <button type="button" data-theme-val="light" data-i18n="themeLight">Light</button>
-        <button type="button" data-theme-val="high-contrast" data-i18n="themeHighContrast">High Contrast</button>
+        <button type="button" data-theme-val="balatro" aria-pressed="true" data-i18n="themeFelt">Felt</button>
+        <button type="button" data-theme-val="light" aria-pressed="false" data-i18n="themeLight">Light</button>
+        <button type="button" data-theme-val="high-contrast" aria-pressed="false" data-i18n="themeHighContrast">High Contrast</button>
       </div>
     </div>
     <div class="bb-setting-group">
       <span class="bb-sublabel" data-i18n="language">Language</span>
       <div class="bb-seg" id="langSeg">
-        <button type="button" data-lang-val="en">English</button>
-        <button type="button" data-lang-val="it">Italiano</button>
+        <button type="button" data-lang-val="en" aria-pressed="true">English</button>
+        <button type="button" data-lang-val="it" aria-pressed="false">Italiano</button>
       </div>
     </div>
-    <label class="bb-toggle"><input type="checkbox" id="optColorblind"><span data-i18n="colorblindPatterns">Colorblind Tile Patterns</span></label>
+    <label class="bb-toggle" id="optCrtRow"><input type="checkbox" id="optCrt"><span data-i18n="crtTexture">CRT texture</span></label>
+    <label class="bb-toggle"><input type="checkbox" id="optColorblind"><span data-i18n="colorblindPatterns">Colorblind Tile Emblems</span></label>
     <label class="bb-toggle"><input type="checkbox" id="optSound"><span data-i18n="sound">Sound Effects</span></label>
     <label class="bb-toggle"><input type="checkbox" id="optHaptics"><span data-i18n="haptics">Haptics</span></label>
     <label class="bb-toggle"><input type="checkbox" id="optReducedMotion"><span data-i18n="reducedMotion">Reduced Motion</span></label>
@@ -261,7 +290,6 @@
       <p class="bb-go-reason" id="goReason"></p>
       <p class="bb-go-stats" id="goStats"></p>
 
-      <!-- Ranked Score Submission Form -->
       <form class="bb-submit-form" id="goSubmitForm" hidden>
         <input type="text" id="goNickname" maxlength="16" autocomplete="nickname" placeholder="Your nickname (1–16 chars)" required>
         <button type="submit" class="bb-btn bb-btn-primary" id="btnSubmitScore" data-i18n="lbSubmit">Post Verified Score</button>
@@ -305,13 +333,13 @@
 
       <div class="bb-lb-controls">
         <div class="bb-seg" id="lbModeSeg">
-          <button type="button" class="is-active" data-lb-mode="classic" data-i18n="modeClassic">Classic</button>
-          <button type="button" data-lb-mode="daily" data-i18n="modeDaily">Daily</button>
+          <button type="button" class="is-active" data-lb-mode="classic" aria-pressed="true" data-i18n="modeClassic">Classic</button>
+          <button type="button" data-lb-mode="daily" aria-pressed="false" data-i18n="modeDaily">Daily</button>
         </div>
         <div class="bb-seg" id="lbPeriodSeg">
-          <button type="button" class="is-active" data-lb-period="today" data-i18n="lbToday">Today</button>
-          <button type="button" data-lb-period="week" data-i18n="lbWeek">This Week</button>
-          <button type="button" data-lb-period="all" data-i18n="lbAll">All Time</button>
+          <button type="button" class="is-active" data-lb-period="today" aria-pressed="true" data-i18n="lbToday">Today</button>
+          <button type="button" data-lb-period="week" aria-pressed="false" data-i18n="lbWeek">This Week</button>
+          <button type="button" data-lb-period="all" aria-pressed="false" data-i18n="lbAll">All Time</button>
         </div>
       </div>
 
@@ -338,6 +366,6 @@
     </div>
   </div>
 
-  <script type="module" src="dist/app.js?v=1"></script>
+  <script type="module" src="dist/app.js?v=2"></script>
 </body>
 </html>
