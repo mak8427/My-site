@@ -65,6 +65,11 @@ export class CoreEngine {
         return this.getState();
     }
 
+    initCustom(seed, boardLo, boardHi) {
+        this.exports.bb_init_custom(seed >>> 0, boardLo >>> 0, boardHi >>> 0);
+        return this.getState();
+    }
+
     getState() {
         const u32 = this._u32();
         const u8 = this._u8();

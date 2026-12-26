@@ -109,13 +109,27 @@ pub struct GameEngine {
 
 impl GameEngine {
     pub fn new(mode: GameMode, seed: u32) -> Self {
+        Self::new_with_board(mode, seed, 0)
+    }
+
+    pub fn new_with_board(mode: GameMode, seed: u32, initial_board: u64) -> Self {
+        let mut cell_colors = [0u8; 64];
+        if initial_board != 0 {
+            let mut m = initial_board;
+            while m != 0 {
+                let bit = m.trailing_zeros() as usize;
+                // Deterministic pleasing pattern color per starting cell
+                cell_colors[bit] = (((bit & 7) + (bit >> 3)) % 6) as u8;
+                m &= m - 1;
+            }
+        }
         let mut engine = Self {
             mode,
             seed,
             rng: Rng::new(mix32(seed ^ 0xA1B2_C3D4)),
             cosmetic_rng: Rng::new(mix32(seed ^ 0x5EED_C010)),
-            board: 0,
-            cell_colors: [0; 64],
+            board: initial_board,
+            cell_colors,
             tray: [0; 3],
             tray_colors: [0, 1, 2],
             remaining_mask: 0b111,
@@ -130,8 +144,8 @@ impl GameEngine {
             resets: 0,
             game_over: false,
             deal_status: DealStatus::Witnessed,
-            tray_start_board: 0,
-            tray_start_colors: [0; 64],
+            tray_start_board: initial_board,
+            tray_start_colors: cell_colors,
             witness: [WitnessStep::default(); 3],
             daily: if mode == GameMode::Daily {
                 Some(generate_daily_challenge(seed))

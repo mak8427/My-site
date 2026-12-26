@@ -180,16 +180,14 @@ function clamp(x, a, b) {
     return Math.max(a, Math.min(b, x));
 }
 
-function buildTiltMatrix(pitch, yaw, roll) {
+function writeTiltMatrix(out, pitch, yaw, roll) {
     const cx = Math.cos(pitch), sx = Math.sin(pitch);
     const cy = Math.cos(yaw), sy = Math.sin(yaw);
     const cz = Math.cos(roll), sz = Math.sin(roll);
-    // R = Rz * Ry * Rx (column-major for GLSL mat3)
-    return new Float32Array([
-        cy * cz,                    cy * sz,                   -sy,
-        sx * sy * cz - cx * sz,     sx * sy * sz + cx * cz,     sx * cy,
-        cx * sy * cz + sx * sz,     cx * sy * sz - sx * cz,     cx * cy,
-    ]);
+    out[0] = cy * cz;                out[1] = cy * sz;                out[2] = -sy;
+    out[3] = sx * sy * cz - cx * sz; out[4] = sx * sy * sz + cx * cz; out[5] = sx * cy;
+    out[6] = cx * sy * cz + sx * sz; out[7] = cx * sy * sz - sx * cz; out[8] = cx * cy;
+    return out;
 }
 
 const IDENTITY_MAT3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
@@ -270,12 +268,19 @@ export class StageRenderer {
         // Transient non-blocking effects
         this.particles = [];
         this.settleCells = [];
+        this.clearFlashes = []; // { clearedRows, clearedCols, startMs, allClear }
         this.allClearRings = [];
         this.shakeEndMs = 0;
         this.shakeMag = 0;
         this.dealSwayStartMs = 0;
         this.foilStartMs = 0;
         this.foilStrength = 0;
+
+        // Pre-allocated hot-path buffers (ZERO GC per frame!)
+        this._emblemInksBuf = new Float32Array(18);
+        this._tiltMatBuf = new Float32Array(9);
+        this._settleScales = new Float32Array(64);
+        this._syncEmblemInks();
 
         // Drag 3D velocity-tilt state (angles only — pointer position stays 1:1!)
         this._tilt = {
@@ -419,15 +424,26 @@ export class StageRenderer {
         return true;
     }
 
+    _syncEmblemInks() {
+        for (let i = 0; i < 6; i++) {
+            this._emblemInksBuf[i * 3] = this.theme.emblemInks[i][0];
+            this._emblemInksBuf[i * 3 + 1] = this.theme.emblemInks[i][1];
+            this._emblemInksBuf[i * 3 + 2] = this.theme.emblemInks[i][2];
+        }
+    }
+
     setOptions({ theme, colorblind, reducedMotion }) {
-        if (theme) this.theme = getTheme(theme);
+        if (theme) {
+            this.theme = getTheme(theme);
+            this._syncEmblemInks();
+        }
         if (typeof colorblind === 'boolean') this.colorblind = colorblind;
         if (typeof reducedMotion === 'boolean') {
             this.reducedMotion = reducedMotion;
             if (this.reducedMotion) {
-                // Immediately clear all active transient animations under Reduced Motion
                 this.particles.length = 0;
                 this.settleCells.length = 0;
+                this.clearFlashes.length = 0;
                 this.allClearRings.length = 0;
                 this.shakeEndMs = 0;
                 this.dealSwayStartMs = 0;
@@ -476,7 +492,7 @@ export class StageRenderer {
         this.requestRender();
     }
 
-    triggerPlacementEffects({ placedMaskLo, placedMaskHi, clearedMaskLo, clearedMaskHi, cellColorsBefore, lines, streak = 0, allClear }) {
+    triggerPlacementEffects({ placedMaskLo, placedMaskHi, clearedMaskLo, clearedMaskHi, clearedRows = 0, clearedCols = 0, cellColorsBefore, lines, streak = 0, allClear }) {
         if (this.reducedMotion) {
             this.requestRender();
             return;
@@ -490,7 +506,8 @@ export class StageRenderer {
         }
 
         if (lines > 0) {
-            // Finite 360ms diagonal foil sweep on streak 4+ clears (0.6 at streak 4 -> 1.0 at streak 8+)
+            // Instant electric flash bar along cleared rows/columns (150ms)
+            this.clearFlashes.push({ clearedRows, clearedCols, startMs: now, allClear });
             if (streak >= 4) {
                 this.foilStartMs = now;
                 this.foilStrength = Math.min(1.0, 0.6 + ((streak - 4) / 4) * 0.4);
@@ -542,6 +559,7 @@ export class StageRenderer {
         if (this.reducedMotion) return false;
         if (this.particles.length > 0) return true;
         if (this.settleCells.length > 0) return true;
+        if (this.clearFlashes.length > 0) return true;
         if (this.allClearRings.length > 0) return true;
         if (now < this.shakeEndMs) return true;
         if (this.dealSwayStartMs > 0 && now - this.dealSwayStartMs < 2200) return true;
@@ -578,9 +596,19 @@ export class StageRenderer {
     }
 
     _pruneEffects(now) {
-        if (this.particles.length) this.particles = this.particles.filter((p) => now - p.startMs < p.lifeMs);
-        if (this.settleCells.length) this.settleCells = this.settleCells.filter((c) => now - c.startMs < 95);
-        if (this.allClearRings.length) this.allClearRings = this.allClearRings.filter((r) => now - r.startMs < 440);
+        // In-place compaction (zero array allocations during active drags!)
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            if (now - this.particles[i].startMs >= this.particles[i].lifeMs) this.particles.splice(i, 1);
+        }
+        for (let i = this.settleCells.length - 1; i >= 0; i--) {
+            if (now - this.settleCells[i].startMs >= 80) this.settleCells.splice(i, 1);
+        }
+        for (let i = this.clearFlashes.length - 1; i >= 0; i--) {
+            if (now - this.clearFlashes[i].startMs >= 150) this.clearFlashes.splice(i, 1);
+        }
+        for (let i = this.allClearRings.length - 1; i >= 0; i--) {
+            if (now - this.allClearRings[i].startMs >= 440) this.allClearRings.splice(i, 1);
+        }
         if (this.dealSwayStartMs > 0 && now - this.dealSwayStartMs >= 2200) this.dealSwayStartMs = 0;
         if (this.foilStartMs > 0 && now - this.foilStartMs >= 360) {
             this.foilStartMs = 0;
@@ -617,16 +645,16 @@ export class StageRenderer {
             T.prevX = drag.x;
             T.prevY = drag.y;
             T.lastMoveMs = now;
-        } else if (now - T.lastMoveMs > 40) {
-            const decay = Math.exp(-dt / 0.075);
+        } else if (now - T.lastMoveMs > 24) {
+            const decay = Math.exp(-dt / 0.045);
             T.vx *= decay;
             T.vy *= decay;
         }
 
-        const targetPitch = clamp(-T.vy / 9000, -0.105, 0.105);
-        const targetYaw = clamp(T.vx / 8500, -0.14, 0.14);
-        const targetRoll = clamp(T.vx / 22000, -0.052, 0.052);
-        const k = 1 - Math.exp(-dt / 0.045);
+        const targetPitch = clamp(-T.vy / 9500, -0.095, 0.095);
+        const targetYaw = clamp(T.vx / 9000, -0.125, 0.125);
+        const targetRoll = clamp(T.vx / 24000, -0.046, 0.046);
+        const k = 1 - Math.exp(-dt / 0.024);
         T.pitch += (targetPitch - T.pitch) * k;
         T.yaw += (targetYaw - T.yaw) * k;
         T.roll += (targetRoll - T.roll) * k;
@@ -731,7 +759,26 @@ export class StageRenderer {
             }
         }
 
-        // --- PASS 2 (Protection Rule): Transient clear particles rendered BEHIND occupied tiles ---
+        // --- PASS 2 (Protection Rule): Cleared-line flash bars & transient clear particles rendered BEHIND occupied tiles ---
+        if (this.clearFlashes.length > 0) {
+            const boardInner = cellSize * 8 + gap * 7;
+            for (let f = 0; f < this.clearFlashes.length; f++) {
+                const fl = this.clearFlashes[f];
+                const age = clamp((now - fl.startMs) / 150, 0, 1);
+                const a = (1 - age) * (1 - age) * 0.72;
+                const fc = fl.allClear ? T.accentGold : T.accentMint;
+                for (let r = 0; r < 8; r++) {
+                    if ((fl.clearedRows & (1 << r)) !== 0) {
+                        this._push(gridX, gridY + r * step, boardInner, cellSize, [fc[0], fc[1], fc[2], a], tileRadius, 3, -1, 0);
+                    }
+                }
+                for (let c = 0; c < 8; c++) {
+                    if ((fl.clearedCols & (1 << c)) !== 0) {
+                        this._push(gridX + c * step, gridY, cellSize, boardInner, [fc[0], fc[1], fc[2], a], tileRadius, 3, -1, 0);
+                    }
+                }
+            }
+        }
         for (const pt of this.particles) {
             const age = (now - pt.startMs) / pt.lifeMs;
             if (age < 0 || age >= 1) continue;
@@ -750,11 +797,13 @@ export class StageRenderer {
             this._push(px - sz * 0.5, py - sz * 0.5, sz, sz, [col[0], col[1], col[2], (1 - age) * 0.85], sz * 0.25, 2, -1, 0.2);
         }
 
-        // --- PASS 3: Occupied board tiles, ghost shadow + crisp outline, anticipation seams, tray pieces ---
-        const settleMap = new Map();
-        for (const sc of this.settleCells) {
-            const t = Math.min(1, (now - sc.startMs) / 95);
-            settleMap.set(sc.bit, 1.0 + 0.055 * (1 - t) * (1 - t));
+        // --- PASS 3: Occupied board tiles (zero-allocation settle lookup!), ghost shadow + crisp outline, anticipation seams, tray pieces ---
+        const scales = this._settleScales;
+        scales.fill(1.0);
+        for (let i = 0; i < this.settleCells.length; i++) {
+            const sc = this.settleCells[i];
+            const t = Math.min(1, (now - sc.startMs) / 80);
+            scales[sc.bit] = 1.0 + 0.085 * (1 - t) * (1 - t);
         }
 
         for (let bit = 0; bit < 64; bit++) {
@@ -764,7 +813,7 @@ export class StageRenderer {
             const cIdx = (st.cellColors[bit] || 0) % 6;
             const baseCol = T.pieceColors[cIdx];
             const willClear = preview && isBitSet(preview.clearedMaskLo, preview.clearedMaskHi, bit);
-            const scale = settleMap.get(bit) || 1.0;
+            const scale = scales[bit];
             const sz = cellSize * scale;
             const off = (sz - cellSize) * 0.5;
             this._push(
@@ -920,10 +969,10 @@ export class StageRenderer {
             if (p) {
                 const cIdx = (st.trayColors[drag.slot] || 0) % 6;
                 const col = T.pieceColors[cIdx];
-                const tScale = this.reducedMotion ? 1 : Math.min(1, (now - drag.startMs) / 75);
+                const tScale = this.reducedMotion ? 1 : Math.min(1, (now - drag.startMs) / 38);
                 const ease = 1 - (1 - tScale) * (1 - tScale);
-                const drawCell = cellSize * (0.64 + 0.36 * ease);
-                const drawGap = gap * (0.64 + 0.36 * ease);
+                const drawCell = cellSize * (0.72 + 0.28 * ease);
+                const drawGap = gap * (0.72 + 0.28 * ease);
                 const totalW = p.width * drawCell + (p.width - 1) * drawGap;
                 const totalH = p.height * drawCell + (p.height - 1) * drawGap;
                 const ox = drag.x - totalW * 0.5;
@@ -1011,20 +1060,13 @@ export class StageRenderer {
                 gl.uniform2i(this.uTiltRange, this._tilt.rangeStart, this._tilt.rangeEnd);
                 gl.uniform2f(this.uTiltPivot, this._tilt.pivotX, this._tilt.pivotY);
                 const mat = this._tilt.rangeEnd > this._tilt.rangeStart && !this.reducedMotion
-                    ? buildTiltMatrix(this._tilt.pitch, this._tilt.yaw, this._tilt.roll)
+                    ? writeTiltMatrix(this._tiltMatBuf, this._tilt.pitch, this._tilt.yaw, this._tilt.roll)
                     : IDENTITY_MAT3;
                 gl.uniformMatrix3fv(this.uTiltMat, false, mat);
                 gl.uniform1f(this.uFoil, foil);
                 gl.uniform1f(this.uSweep, sweep);
                 gl.uniform4fv(this.uSocketRim, this.theme.socketRim);
-
-                const inks = new Float32Array(18);
-                for (let i = 0; i < 6; i++) {
-                    inks[i * 3] = this.theme.emblemInks[i][0];
-                    inks[i * 3 + 1] = this.theme.emblemInks[i][1];
-                    inks[i * 3 + 2] = this.theme.emblemInks[i][2];
-                }
-                gl.uniform3fv(this.uEmblemInks, inks);
+                gl.uniform3fv(this.uEmblemInks, this._emblemInksBuf);
 
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);

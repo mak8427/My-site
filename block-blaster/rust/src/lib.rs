@@ -134,6 +134,18 @@ pub extern "C" fn bb_init(mode: u32, seed: u32) -> u32 {
     1
 }
 
+#[no_mangle]
+pub extern "C" fn bb_init_custom(seed: u32, board_lo: u32, board_hi: u32) -> u32 {
+    let board = (board_lo as u64) | ((board_hi as u64) << 32);
+    let eng = GameEngine::new_with_board(GameMode::Classic, seed, board);
+    unsafe {
+        UNDO_LEN = 0;
+        write_state_buf(&eng);
+        *ENGINE.0.get() = Some(eng);
+    }
+    1
+}
+
 /// Preview placement for `(slot, x, y)`. Writes preview output into STATE_BUF[32..44].
 #[no_mangle]
 pub extern "C" fn bb_preview(slot: u32, x: u32, y: u32) -> u32 {

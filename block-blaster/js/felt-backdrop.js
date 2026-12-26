@@ -58,6 +58,7 @@ export class FeltBackdrop {
         this.canvas = canvas;
         this.active = opts.theme === 'balatro';
         this.reducedMotion = !!opts.reducedMotion;
+        this.suspended = false;
         this.targetStreak = 0;
         this.displayStreak = 0;
         this.phase = this.reducedMotion ? 2.35 : 0.85;
@@ -195,6 +196,13 @@ export class FeltBackdrop {
         }
     }
 
+    // Pause background WebGL2 draws during active piece drags so 100% of GPU bandwidth serves drag frames!
+    setSuspended(suspended) {
+        this.suspended = !!suspended;
+        if (this.suspended) this._stop();
+        else this._syncLoop();
+    }
+
     _stop() {
         if (this._rafId) {
             cancelAnimationFrame(this._rafId);
@@ -203,7 +211,7 @@ export class FeltBackdrop {
     }
 
     _syncLoop() {
-        if (!this.gl || !this.active || this.reducedMotion || document.hidden) {
+        if (!this.gl || !this.active || this.reducedMotion || this.suspended || document.hidden) {
             this._stop();
             return;
         }
@@ -216,7 +224,7 @@ export class FeltBackdrop {
 
     _onFrame(now) {
         this._rafId = 0;
-        if (!this.gl || !this.active || this.reducedMotion || document.hidden) return;
+        if (!this.gl || !this.active || this.reducedMotion || this.suspended || document.hidden) return;
         const rawDt = (now - (this._lastMs || now)) * 0.001;
         this._lastMs = now;
         const dt = Math.min(0.05, Math.max(0, rawDt));

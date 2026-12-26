@@ -124,6 +124,32 @@ export function saveDailyRun(data) {
     writeJson('saved-daily', data);
 }
 
+export function loadStageProgress() {
+    return readJson('stage-progress', { unlocked: 1, stars: {} });
+}
+
+export function saveStageVictory(stageId, stars) {
+    const cur = loadStageProgress();
+    const prevStars = Number(cur.stars?.[stageId] || 0);
+    const next = {
+        unlocked: Math.max(cur.unlocked || 1, Math.min(12, stageId + 1)),
+        stars: { ...(cur.stars || {}), [stageId]: Math.max(prevStars, stars) },
+    };
+    writeJson('stage-progress', next);
+    return next;
+}
+
+export function incrementCareerBounties(delta) {
+    const prev = Number(readJson('career-bounties', 0)) || 0;
+    const next = prev + delta;
+    writeJson('career-bounties', next);
+    return next;
+}
+
+export function getCareerBounties() {
+    return Number(readJson('career-bounties', 0)) || 0;
+}
+
 async function apiFetch(path, opts = {}) {
     const headers = {
         'X-Player-Token': getPlayerToken(),

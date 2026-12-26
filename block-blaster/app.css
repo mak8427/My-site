@@ -358,6 +358,13 @@ input:focus-visible {
   border-color: var(--accent);
 }
 
+.bb-mode-btn[data-mode="stages"].is-active {
+  --face: var(--cta);
+  --lip: var(--cta-lip);
+  color: var(--cta-ink);
+  border-color: var(--brass);
+}
+
 .bb-mode-btn[data-mode="blitz"].is-active {
   --face: var(--mult);
   --lip: var(--mult-lip);
@@ -663,6 +670,206 @@ input:focus-visible {
 .bb-meta-grid strong {
   font-size: 1.04rem;
   font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Ante / Stage Target Progress Bar */
+.bb-goal-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.bb-goal-title {
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--amber);
+  letter-spacing: 0.02em;
+}
+
+.bb-goal-nums {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.bb-goal-track {
+  height: 7px;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  overflow: hidden;
+}
+
+.bb-goal-fill {
+  height: 100%;
+  width: 0%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), var(--amber));
+  transition: width 180ms ease-out;
+}
+
+/* Floating World-Space Score / Combo / Objective Callouts (GPU transform+opacity only) */
+.bb-float-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 8;
+}
+
+@keyframes bb-float-pop {
+  0% { transform: translate(-50%, 0) scale(0.75); opacity: 0; }
+  18% { transform: translate(-50%, -14px) scale(1.08); opacity: 1; }
+  75% { transform: translate(-50%, -40px) scale(1.0); opacity: 1; }
+  100% { transform: translate(-50%, -62px) scale(0.95); opacity: 0; }
+}
+
+.bb-float-callout {
+  position: absolute;
+  font-family: var(--font-display);
+  font-weight: 900;
+  font-size: 1.08rem;
+  letter-spacing: -0.02em;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  color: var(--text);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  white-space: nowrap;
+  will-change: transform, opacity;
+  animation: bb-float-pop 860ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.bb-float-callout.is-gold {
+  background: var(--cta);
+  color: var(--cta-ink);
+  border-color: var(--brass);
+  font-size: 1.18rem;
+}
+
+.bb-float-callout.is-mult {
+  background: var(--mult);
+  color: var(--plaque-text);
+  border-color: var(--mult-border);
+}
+
+/* Run Objectives / Bounties & Adventure Stages Panel */
+.bb-star-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--cta-ink);
+  background: var(--cta);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.bb-bounty-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bb-bounty-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.bb-bounty-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.bb-bounty-prog {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--accent);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+.bb-bounty-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+}
+
+.bb-bounty-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  transition: width 180ms ease-out;
+}
+
+.bb-stage-goal-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--amber);
+}
+
+.bb-stage-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.bb-stage-tile {
+  background: var(--button);
+  border: 1px solid var(--border);
+  border-bottom: 3px solid var(--button-lip);
+  border-radius: 9px;
+  padding: 6px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 48px;
+  cursor: pointer;
+  color: var(--text);
+  font-weight: 800;
+  font-size: 0.86rem;
+}
+
+.bb-stage-tile.is-current {
+  background: var(--cta);
+  border-color: var(--brass);
+  border-bottom-color: var(--cta-lip);
+  color: var(--cta-ink);
+}
+
+.bb-stage-tile:disabled {
+  background: var(--disabled-bg);
+  border-bottom-color: var(--disabled-lip);
+  color: var(--disabled-text);
+  cursor: not-allowed;
+}
+
+.bb-stage-stars {
+  font-size: 0.66rem;
+  letter-spacing: 0.05em;
+  line-height: 1;
 }
 
 /* Illuminated Arcade Combo Fuse Lamps */
@@ -1453,6 +1660,19 @@ html[data-reduced-motion="true"] .bb-back:active {
     text-align: right;
   }
 
+  .bb-mhud-goal {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    gap: 8px;
+    padding-top: 3px;
+    border-top: 1px solid var(--border);
+  }
+
+  .bb-goal-track-sm {
+    height: 6px;
+  }
+
   .bb-mhud-right, .bb-mhud-blitz {
     text-align: right;
     flex-shrink: 0;
@@ -1536,13 +1756,13 @@ html[data-reduced-motion="true"] .bb-back:active {
     grid-column: 1 / -1;
     grid-row: 2;
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     width: 100%;
   }
 
   .bb-mode-btn {
-    padding: 6px 6px;
-    font-size: 0.8rem;
+    padding: 6px 4px;
+    font-size: 0.76rem;
   }
 }
 
@@ -1565,7 +1785,7 @@ html[data-reduced-motion="true"] .bb-back:active {
   }
 
   .bb-mode-btn {
-    font-size: 0.74rem;
-    padding: 5px 4px;
+    font-size: 0.69rem;
+    padding: 5px 2px;
   }
 }

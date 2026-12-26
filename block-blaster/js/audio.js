@@ -304,4 +304,24 @@ export class SoundEngine {
         osc.start(now);
         osc.stop(now + 0.25);
     }
+
+    playObjective() {
+        const ctx = this._ensureCtx();
+        this._vibrate([10, 20, 14]);
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+            const t = now + idx * 0.055;
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, t);
+            g.gain.setValueAtTime(0.0001, t);
+            g.gain.linearRampToValueAtTime(0.11, t + 0.006);
+            g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
+            osc.connect(g).connect(this.master);
+            osc.start(t);
+            osc.stop(t + 0.25);
+        });
+    }
 }

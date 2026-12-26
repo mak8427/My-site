@@ -7,8 +7,8 @@
   <meta name="description" content="Ultra-fast, ad-free WebGL2 + Rust WASM block puzzle game with fair solvable deals, Daily Challenge, 1v1 Blitz Duel, and verified global leaderboards.">
   <link rel="canonical" href="https://www.davidemattioli.net/block-blaster/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='rotate(-7 18 18)'%3E%3Crect x='3' y='6' width='13' height='13' rx='3' fill='%2350DDF8'/%3E%3Crect x='3' y='21' width='13' height='13' rx='3' fill='%23BFA0FF'/%3E%3Crect x='18' y='21' width='13' height='13' rx='3' fill='%23FF86BD'/%3E%3Cpath d='M25 1l2.8 7.2L35 11l-7.2 2.8L25 21l-2.8-7.2L15 11l7.2-2.8Z' fill='%23FFD36D'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="preload" href="dist/block_blaster_core.wasm?v=1" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="app.css?v=2">
+  <link rel="preload" href="dist/block_blaster_core.wasm?v=2" as="fetch" crossorigin="anonymous">
+  <link rel="stylesheet" href="app.css?v=3">
 </head>
 <body>
   <canvas id="feltCanvas" aria-hidden="true"></canvas>
@@ -32,6 +32,7 @@
 
       <nav class="bb-modes" aria-label="Game modes">
         <button type="button" class="bb-mode-btn is-active" data-mode="classic" aria-pressed="true" data-i18n="modeClassic">Classic</button>
+        <button type="button" class="bb-mode-btn" data-mode="stages" aria-pressed="false" data-i18n="modeStages">Stages</button>
         <button type="button" class="bb-mode-btn" data-mode="daily" aria-pressed="false" data-i18n="modeDaily">Daily</button>
         <button type="button" class="bb-mode-btn" data-mode="blitz" aria-pressed="false" data-i18n="modeBlitz">Blitz 1v1</button>
       </nav>
@@ -75,6 +76,17 @@
               <span class="bb-preview-mult" id="previewMultVal"></span>
             </div>
             <div class="bb-score-delta" id="scorePreviewDelta"></div>
+          </div>
+
+          <!-- Balatro Ante / Stage Target Progress Bar -->
+          <div class="bb-goal-box" id="goalBox">
+            <div class="bb-row-between">
+              <span class="bb-goal-title" id="goalTitle">Ante 1 · Small Blind</span>
+              <span class="bb-goal-nums" id="goalNums">0 / 500</span>
+            </div>
+            <div class="bb-goal-track" aria-hidden="true">
+              <div class="bb-goal-fill" id="goalFill"></div>
+            </div>
           </div>
 
           <div class="bb-meta-grid">
@@ -152,11 +164,17 @@
           <span class="bb-mhud-hint" id="mFuseHint"></span>
           <span class="bb-score-delta bb-mhud-delta" id="mScoreDelta" aria-hidden="true"></span>
         </div>
+        <div class="bb-mhud-goal" id="mGoalBox">
+          <span class="bb-goal-title" id="mGoalTitle">Ante 1 · Small Blind</span>
+          <div class="bb-goal-track bb-goal-track-sm" aria-hidden="true"><div class="bb-goal-fill" id="mGoalFill"></div></div>
+          <span class="bb-goal-nums" id="mGoalNums">0 / 500</span>
+        </div>
       </section>
 
       <!-- Center Stage: WebGL2 8x8 Board + Fixed 3-Slot Tray -->
       <section class="bb-stage-wrap">
         <div class="bb-stage" id="stageContainer"></div>
+        <div class="bb-float-layer" id="floatLayer" aria-hidden="true"></div>
 
         <!-- Blitz Duel Reset / Countdown Overlay -->
         <div class="bb-stage-banner" id="stageBanner" hidden aria-live="assertive"></div>
@@ -184,8 +202,27 @@
         </div>
       </section>
 
-      <!-- Right Sidebar: Today's Top Feed (Solo/Daily) OR Live Opponent / Blitz Lobby -->
+      <!-- Right Sidebar: Objectives / Stages / Today's Top / Blitz Lobby -->
       <aside class="bb-panel bb-panel-right" aria-label="Competition">
+        <!-- Classic Rotating Run Objectives -->
+        <div class="bb-card bb-bounties-card" id="bountiesPanel">
+          <div class="bb-row-between">
+            <span class="bb-label" data-i18n="bountiesTitle">Run Objectives</span>
+            <span class="bb-star-pill" id="bountyCountPill">★ 0</span>
+          </div>
+          <ul class="bb-bounty-list" id="bountyList"></ul>
+        </div>
+
+        <!-- Adventure Stages 12-Level Selector -->
+        <div class="bb-card bb-stages-card" id="stagesPanel" hidden>
+          <div class="bb-row-between">
+            <span class="bb-label" data-i18n="stagesTitle">Adventure Stages</span>
+            <span class="bb-star-pill" id="stageStarsTotal">★ 0/36</span>
+          </div>
+          <p class="bb-stage-goal-desc" id="stageGoalDesc"></p>
+          <div class="bb-stage-grid" id="stageGrid"></div>
+        </div>
+
         <div class="bb-card bb-card-starred" id="soloRightPanel">
           <div class="bb-row-between">
             <span class="bb-label" id="miniLbTitle" data-i18n="todayTop">Today's Top</span>
@@ -366,6 +403,6 @@
     </div>
   </div>
 
-  <script type="module" src="dist/app.js?v=2"></script>
+  <script type="module" src="dist/app.js?v=3"></script>
 </body>
 </html>

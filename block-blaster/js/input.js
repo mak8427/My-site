@@ -1,14 +1,13 @@
-// Precision Pointer, Touch, Tap-to-Place, and Keyboard input controller.
-// Implements Astra R2 ergonomics:
-// - Cell-scaled touch lift offset clamped to [44px, 76px], smoothly ramped over first 36px drag
-// - Direct 1:1 tracking (zero spring lag)
-// - Restrained magnetic snap (0.38 cell radius, 0.12 cell hysteresis, never rescues a full cell away)
-// - Freezes last visibly rendered valid anchor on release; drag back to tray / outside cancels cleanly
+// Zero-layout-thrash, ultra-snappy Pointer, Touch, Tap-to-Place, and Keyboard controller.
+// - Caches canvas bounding rect on pointerdown/resize/scroll (ZERO getBoundingClientRect during pointermove!)
+// - Separates GPU drag-position redraw (onDragMove) from HUD DOM updates (onHoverChange only when anchor changes!)
+// - Snappy 14px touch-lift ramp + 4px drag threshold (zero rubbery catch-up!)
+// - Restrained magnetic snap (0.38 cell radius, 0.12 cell hysteresis) + trustworthy release
 
 export class InputController {
     constructor(renderer, hooks) {
         this.renderer = renderer;
-        this.hooks = hooks; // { getState, preview, onCommit, onPickup, onCancel, onHoverChange, onUndo }
+        this.hooks = hooks; // { getState, preview, onCommit, onPickup, onCancel, onDragMove, onHoverChange, onDragStateChange, onUndo }
         this.drag = {
             active: false,
             pointerId: -1,
@@ -22,9 +21,11 @@ export class InputController {
             moved: false,
         };
         this.selectedSlot = -1;
-        this.keyboardCursor = null; // { x, y }
-        this.lastAnchor = null; // { slot, pieceId, colorIdx, x, y }
+        this.keyboardCursor = null;
+        this.lastAnchor = null;
         this.lastPreview = null;
+        this._prevHoverKey = '';
+        this._rect = null;
 
         this._bind();
     }
@@ -33,16 +34,21 @@ export class InputController {
         return this.renderer.canvas;
     }
 
+    refreshRect() {
+        const c = this._canvas();
+        if (c) this._rect = c.getBoundingClientRect();
+    }
+
     _toLocal(e) {
-        const rect = this._canvas().getBoundingClientRect();
-        return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+        if (!this._rect) this.refreshRect();
+        return { x: e.clientX - this._rect.left, y: e.clientY - this._rect.top };
     }
 
     _hitSlot(lx, ly) {
         const L = this.renderer.layout;
         for (let i = 0; i < 3; i++) {
             const s = L.slots[i];
-            if (lx >= s.x - 4 && lx <= s.x + s.w + 4 && ly >= s.y - 6 && ly <= s.y + s.h + 10) {
+            if (lx >= s.x - 6 && lx <= s.x + s.w + 6 && ly >= s.y - 8 && ly <= s.y + s.h + 12) {
                 return i;
             }
         }
@@ -74,9 +80,6 @@ export class InputController {
 
         const maxX = 8 - p.width;
         const maxY = 8 - p.height;
-
-        // Hysteresis: if previous valid anchor for this same slot is still within 0.62 cells, keep it
-        // unless exact rounded cell is closer by >0.12 cells.
         const rx = Math.round(fx);
         const ry = Math.round(fy);
 
@@ -86,7 +89,6 @@ export class InputController {
             return prev && prev.valid ? { ax, ay, prev } : null;
         };
 
-        // 1. Check exact rounded anchor first
         const exactDist = Math.hypot(fx - rx, fy - ry);
         const exact = exactDist <= 0.65 ? tryAnchor(rx, ry) : null;
 
@@ -106,8 +108,6 @@ export class InputController {
 
         if (exact) return exact;
 
-        // 2. Restrained magnetic snap within 0.38 cell radius around fractional anchor.
-        // Never redirects an occupied cell to a distant neighbor!
         let best = null;
         let bestDist = 0.38;
         const x0 = Math.floor(fx);
@@ -129,7 +129,17 @@ export class InputController {
         return best;
     }
 
-    _updatePreviewFromPos(slot, pieceId, colorIdx, cx, cy) {
+    _emitHoverIfChanged(force = false) {
+        const a = this.lastAnchor;
+        const p = this.lastPreview;
+        const key = a && p && p.valid ? `${a.slot}:${a.x}:${a.y}:${p.pointsGained}:${p.lines}` : '';
+        if (force || key !== this._prevHoverKey) {
+            this._prevHoverKey = key;
+            this.hooks.onHoverChange(this.lastAnchor, this.lastPreview);
+        }
+    }
+
+    _updatePreviewFromPos(slot, pieceId, colorIdx, cx, cy, isDrag = false) {
         const hit = this._computeAnchor(slot, pieceId, cx, cy);
         if (hit) {
             this.lastAnchor = { slot, pieceId, colorIdx, x: hit.ax, y: hit.ay };
@@ -138,10 +148,13 @@ export class InputController {
             this.lastAnchor = null;
             this.lastPreview = null;
         }
-        this.hooks.onHoverChange(this.lastAnchor, this.lastPreview);
+        // Only touch DOM/HUD when anchor cell actually changes; always redraw GPU canvas immediately!
+        this._emitHoverIfChanged(false);
+        if (isDrag) this.hooks.onDragMove?.(this.lastAnchor, this.lastPreview);
     }
 
     clearInteraction() {
+        const wasDragging = this.drag.active;
         this.drag.active = false;
         this.drag.slot = -1;
         this.drag.pointerId = -1;
@@ -149,17 +162,21 @@ export class InputController {
         this.keyboardCursor = null;
         this.lastAnchor = null;
         this.lastPreview = null;
-        this.hooks.onHoverChange(null, null);
+        if (wasDragging) this.hooks.onDragStateChange?.(false);
+        this._emitHoverIfChanged(true);
     }
 
     _bind() {
         const container = this.renderer.container;
+        window.addEventListener('resize', () => { this._rect = null; }, { passive: true });
+        window.addEventListener('scroll', () => { this._rect = null; }, { passive: true });
 
         container.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
 
+            this.refreshRect();
             const { x, y } = this._toLocal(e);
             const slot = this._hitSlot(x, y);
 
@@ -181,12 +198,13 @@ export class InputController {
                 };
                 this.lastAnchor = null;
                 this.lastPreview = null;
+                this.hooks.onDragStateChange?.(true);
                 this.hooks.onPickup();
-                this.hooks.onHoverChange(null, null);
+                this._emitHoverIfChanged(true);
+                this.hooks.onDragMove?.(null, null);
                 return;
             }
 
-            // Tap-to-place when a tray slot was already selected via tap or keyboard
             if (this.selectedSlot >= 0 && (st.remainingMask & (1 << this.selectedSlot)) !== 0) {
                 const pid = st.tray[this.selectedSlot];
                 const cIdx = st.trayColors[this.selectedSlot];
@@ -208,32 +226,32 @@ export class InputController {
 
             if (this.drag.active && e.pointerId === this.drag.pointerId) {
                 e.preventDefault();
+                // Always use latest pointer position with zero layout thrash
                 const { x, y } = this._toLocal(e);
                 const dist = Math.hypot(x - this.drag.startX, y - this.drag.startY);
-                if (dist > 7) this.drag.moved = true;
+                if (dist > 4) this.drag.moved = true;
 
-                // Adaptive cell-scaled lift offset for touch only, ramped smoothly over first 36px.
+                // Snappy cell-scaled touch lift offset: ramps cleanly over just 14px (no rubbery catch-up!)
                 let lift = 0;
                 if (this.drag.pointerType === 'touch') {
                     const targetLift = Math.max(44, Math.min(76, this.renderer.layout.cellSize * 1.35));
-                    const t = Math.min(1, dist / 36);
-                    lift = targetLift * (t * t * (3 - 2 * t));
+                    const t = Math.min(1, dist / 14);
+                    lift = targetLift * (t * (2 - t));
                 }
 
                 this.drag.x = x;
                 this.drag.y = y - lift;
                 const pid = st.tray[this.drag.slot];
                 const cIdx = st.trayColors[this.drag.slot];
-                this._updatePreviewFromPos(this.drag.slot, pid, cIdx, this.drag.x, this.drag.y);
+                this._updatePreviewFromPos(this.drag.slot, pid, cIdx, this.drag.x, this.drag.y, true);
                 return;
             }
 
-            // Hover preview for tap-selected slot on mouse
             if (this.selectedSlot >= 0 && e.pointerType === 'mouse' && (st.remainingMask & (1 << this.selectedSlot)) !== 0) {
                 const { x, y } = this._toLocal(e);
                 const pid = st.tray[this.selectedSlot];
                 const cIdx = st.trayColors[this.selectedSlot];
-                this._updatePreviewFromPos(this.selectedSlot, pid, cIdx, x, y);
+                this._updatePreviewFromPos(this.selectedSlot, pid, cIdx, x, y, false);
             }
         });
 
@@ -243,6 +261,7 @@ export class InputController {
             this.drag.active = false;
             this.drag.pointerId = -1;
             this.drag.slot = -1;
+            this.hooks.onDragStateChange?.(false);
             try {
                 this._canvas().releasePointerCapture?.(e.pointerId);
             } catch {}
@@ -250,12 +269,11 @@ export class InputController {
             if (cancelled) {
                 this.lastAnchor = null;
                 this.lastPreview = null;
-                this.hooks.onHoverChange(null, null);
+                this._emitHoverIfChanged(true);
                 this.hooks.onCancel();
                 return;
             }
 
-            // Short tap on tray slot -> toggle tap-to-select mode!
             if (!d.moved) {
                 if (this.selectedSlot === d.slot) {
                     this.selectedSlot = -1;
@@ -265,17 +283,16 @@ export class InputController {
                 }
                 this.lastAnchor = null;
                 this.lastPreview = null;
-                this.hooks.onHoverChange(null, null);
+                this._emitHoverIfChanged(true);
                 return;
             }
 
-            // Astra R2 Trustworthy Release: freeze and commit ONLY the last visibly rendered valid anchor.
             const anchor = this.lastAnchor;
             const prev = this.lastPreview;
             this.selectedSlot = -1;
             this.lastAnchor = null;
             this.lastPreview = null;
-            this.hooks.onHoverChange(null, null);
+            this._emitHoverIfChanged(true);
 
             if (anchor && prev && prev.valid && anchor.slot === d.slot) {
                 this.hooks.onCommit(anchor.slot, anchor.x, anchor.y);
@@ -287,10 +304,8 @@ export class InputController {
         container.addEventListener('pointerup', (e) => finishDrag(e, false));
         container.addEventListener('pointercancel', (e) => finishDrag(e, true));
 
-        // Full keyboard play: 1/2/3 select slot, Arrows/WASD move, Space/Enter place, Escape cancel, Z undo.
         window.addEventListener('keydown', (e) => {
             if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-            // Guardrail (Astra): do not capture gameplay shortcuts while any dialog/popover is open.
             if (document.querySelector('[role="dialog"]:not([hidden]), .bb-modal-backdrop:not([hidden])')) return;
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
@@ -365,6 +380,6 @@ export class InputController {
             this.lastAnchor = null;
             this.lastPreview = null;
         }
-        this.hooks.onHoverChange(this.lastAnchor, this.lastPreview);
+        this._emitHoverIfChanged(true);
     }
 }

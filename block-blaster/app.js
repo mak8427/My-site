@@ -19,20 +19,31 @@ import { SoundEngine } from './js/audio.js';
 import { createI18n } from './js/i18n.js';
 import {
     fetchLeaderboard,
+    getCareerBounties,
     getLocalBest,
     getNickname,
     getSettings,
+    incrementCareerBounties,
     loadSavedClassic,
     loadSavedDaily,
+    loadStageProgress,
     removeMyScores,
     requestSession,
     saveClassicRun,
     saveDailyRun,
     saveSettings,
+    saveStageVictory,
     setLocalBest,
     setNickname,
     submitVerifiedScore,
 } from './js/api.js';
+import {
+    ADVENTURE_STAGES,
+    RunBountyTracker,
+    computeStageStars,
+    evaluateStageProgress,
+    getAnteProgress,
+} from './js/objectives.js';
 import { BlitzClient, drawMiniBoard } from './js/multiplayer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -94,7 +105,7 @@ async function boot() {
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=1';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=2';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -119,6 +130,13 @@ async function boot() {
         hoverPreview: null,
         submittedRunId: null,
         lastNewBestDelta: 0,
+        lastAnteIndex: 0,
+        bounties: new RunBountyTracker(),
+        stageId: 1,
+        stageStats: { multi: 0, cross: 0 },
+        stageWon: false,
+        stageStarsEarned: 0,
+        stageProgress: loadStageProgress(),
         witness: {
             active: false,
             isDailyFull: false,
@@ -184,6 +202,15 @@ async function boot() {
         preview: (slot, x, y) => core.preview(slot, x, y),
         onPickup: () => sound.playPickup(),
         onCancel: () => sound.playCancel(),
+        onDragStateChange: (active) => {
+            if (felt) felt.setSuspended(active);
+        },
+        onDragMove: (anchor, preview) => {
+            // Hot path during pointermove: GPU canvas only, ZERO DOM mutations!
+            app.hoverAnchor = anchor;
+            app.hoverPreview = preview;
+            syncRenderer();
+        },
         onHoverChange: (anchor, preview) => {
             app.hoverAnchor = anchor;
             app.hoverPreview = preview;
@@ -456,6 +483,8 @@ async function boot() {
             b.classList.remove('is-practice', 'is-offline');
             if (app.mode === 'blitz') {
                 b.textContent = 'Blitz 1v1';
+            } else if (app.mode === 'stages') {
+                b.textContent = `${i18n.t('modeStages')} ${app.stageId}/12`;
             } else if (app.isPractice) {
                 b.textContent = i18n.t('practice');
                 b.classList.add('is-practice');
@@ -467,12 +496,118 @@ async function boot() {
             }
         }
 
-        const canUndo = app.mode === 'classic' && !app.state.gameOver && app.state.undoCount > 0 && !app.witness.active;
+        const canUndo = (app.mode === 'classic' || app.mode === 'stages') && !app.state.gameOver && !app.stageWon && app.state.undoCount > 0 && !app.witness.active;
         $('btnUndo').disabled = !canUndo;
         $('mBtnUndo').disabled = !canUndo;
 
+        renderGoalAndObjectives();
         renderFusePips(app.hoverPreview);
         if (app.mode === 'blitz') updateBlitzOppHud();
+    }
+
+    function spawnFloatCallout(text, xPct = 50, yPct = 40, variant = '') {
+        if (isEffectiveReducedMotion()) return;
+        const layer = $('floatLayer');
+        if (!layer) return;
+        const el = document.createElement('div');
+        el.className = 'bb-float-callout' + (variant ? ` is-${variant}` : '');
+        el.textContent = text;
+        el.style.left = `${Math.max(18, Math.min(82, xPct))}%`;
+        el.style.top = `${Math.max(14, Math.min(68, yPct))}%`;
+        layer.appendChild(el);
+        setTimeout(() => el.remove(), 900);
+    }
+
+    function renderGoalAndObjectives() {
+        const goalBox = $('goalBox');
+        const mGoalBox = $('mGoalBox');
+        const bountiesPanel = $('bountiesPanel');
+        const stagesPanel = $('stagesPanel');
+
+        if (app.mode === 'classic') {
+            const ante = getAnteProgress(app.state.score);
+            const title = i18n.t('anteLabel', ante.ante, ante.blind);
+            const nums = `${app.state.score.toLocaleString()} / ${ante.target.toLocaleString()}`;
+            goalBox.hidden = false;
+            mGoalBox.hidden = false;
+            $('goalTitle').textContent = title;
+            $('goalNums').textContent = nums;
+            $('goalFill').style.width = `${ante.pct.toFixed(1)}%`;
+            $('mGoalTitle').textContent = title;
+            $('mGoalNums').textContent = nums;
+            $('mGoalFill').style.width = `${ante.pct.toFixed(1)}%`;
+
+            bountiesPanel.hidden = false;
+            stagesPanel.hidden = true;
+            $('bountyCountPill').textContent = `★ ${getCareerBounties()}`;
+            const list = $('bountyList');
+            list.innerHTML = '';
+            for (const b of app.bounties.active) {
+                const cur = Math.min(b.target, app.bounties.valueFor(b.type));
+                const pct = Math.min(100, (cur / b.target) * 100);
+                const li = document.createElement('li');
+                li.className = 'bb-bounty-item';
+                const top = document.createElement('div');
+                top.className = 'bb-bounty-top';
+                const lbl = document.createElement('span');
+                lbl.textContent = i18n.lang === 'it' ? b.labelIt : b.labelEn;
+                const pr = document.createElement('span');
+                pr.className = 'bb-bounty-prog';
+                pr.textContent = cur >= b.target ? '✓' : `${cur}/${b.target}`;
+                top.append(lbl, pr);
+                const bar = document.createElement('div');
+                bar.className = 'bb-bounty-bar';
+                const fill = document.createElement('span');
+                fill.style.width = `${pct.toFixed(1)}%`;
+                bar.appendChild(fill);
+                li.append(top, bar);
+                list.appendChild(li);
+            }
+        } else if (app.mode === 'stages') {
+            const stage = ADVENTURE_STAGES[app.stageId - 1] || ADVENTURE_STAGES[0];
+            const prog = evaluateStageProgress(stage, app.state, app.stageStats);
+            const stageName = i18n.lang === 'it' ? stage.nameIt : stage.nameEn;
+            const title = i18n.t('stageLabel', stage.id, stageName);
+            goalBox.hidden = false;
+            mGoalBox.hidden = false;
+            $('goalTitle').textContent = title;
+            $('goalNums').textContent = prog.text;
+            $('goalFill').style.width = `${prog.pct.toFixed(1)}%`;
+            $('mGoalTitle').textContent = title;
+            $('mGoalNums').textContent = prog.text;
+            $('mGoalFill').style.width = `${prog.pct.toFixed(1)}%`;
+
+            bountiesPanel.hidden = true;
+            stagesPanel.hidden = false;
+            $('stageGoalDesc').textContent = i18n.lang === 'it' ? stage.goalIt : stage.goalEn;
+            const totalStars = Object.values(app.stageProgress.stars || {}).reduce((a, b) => a + Number(b || 0), 0);
+            $('stageStarsTotal').textContent = `★ ${totalStars}/36`;
+            const grid = $('stageGrid');
+            grid.innerHTML = '';
+            for (const stg of ADVENTURE_STAGES) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'bb-stage-tile' + (stg.id === app.stageId ? ' is-current' : '');
+                const unlocked = stg.id <= (app.stageProgress.unlocked || 1);
+                btn.disabled = !unlocked;
+                const stars = Number(app.stageProgress.stars?.[stg.id] || 0);
+                const num = document.createElement('span');
+                num.textContent = unlocked ? String(stg.id) : '🔒';
+                const stSpan = document.createElement('span');
+                stSpan.className = 'bb-stage-stars';
+                stSpan.textContent = stars > 0 ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : unlocked ? '☆☆☆' : '';
+                btn.append(num, stSpan);
+                if (unlocked) {
+                    btn.addEventListener('click', () => startStage(stg.id));
+                }
+                grid.appendChild(btn);
+            }
+        } else {
+            goalBox.hidden = true;
+            mGoalBox.hidden = true;
+            bountiesPanel.hidden = true;
+            stagesPanel.hidden = true;
+        }
     }
 
     function commitPlacement(slot, x, y) {
@@ -493,7 +628,7 @@ async function boot() {
             }
         }
 
-        const recordUndo = app.mode === 'classic';
+        const recordUndo = app.mode === 'classic' || app.mode === 'stages';
         const { outcome, state } = core.place(slot, x, y, recordUndo);
         if (!outcome.valid) return false;
 
@@ -508,7 +643,24 @@ async function boot() {
             if (app.mode === 'daily') {
                 const idx = Math.min(9, prevTrayIdx);
                 app.trayClearIntensity[idx] = Math.max(app.trayClearIntensity[idx] || 0, outcome.allClear ? 4 : outcome.lines);
+            } else if (app.mode === 'stages') {
+                if (outcome.lines >= 2) app.stageStats.multi++;
+                if (outcome.clearedRows > 0 && outcome.clearedCols > 0) app.stageStats.cross++;
             }
+        }
+
+        // Floating world-space score & combo callouts right over the placed anchor!
+        const cxPct = 14 + ((x + (piece ? piece.width * 0.5 : 0.5)) / 8) * 72;
+        const cyPct = 14 + ((y + (piece ? piece.height * 0.5 : 0.5)) / 8) * 56;
+        if (outcome.allClear) {
+            spawnFloatCallout(`${i18n.t('allClearPop')} +${outcome.pointsGained.toLocaleString()}`, 50, 34, 'gold');
+        } else if (outcome.lines >= 3) {
+            const tag = outcome.lines >= 4 ? i18n.t('quadClear') : i18n.t('tripleClear');
+            spawnFloatCallout(`${tag} +${outcome.pointsGained.toLocaleString()}`, cxPct, cyPct, 'gold');
+        } else if (outcome.lines === 2) {
+            spawnFloatCallout(`${i18n.t('doubleClear')} +${outcome.pointsGained.toLocaleString()}`, cxPct, cyPct, 'mult');
+        } else if (outcome.lines === 1) {
+            spawnFloatCallout(`+${outcome.pointsGained.toLocaleString()}`, cxPct, cyPct, '');
         }
 
         if (outcome.lines > 0) {
@@ -516,6 +668,23 @@ async function boot() {
         } else {
             sound.playPlace();
             if (prevStreak > 0 && state.streak === 0) sound.playStreakLost();
+        }
+
+        // Check Classic Ante milestones & live rotating bounties!
+        if (app.mode === 'classic') {
+            const nextAnte = getAnteProgress(state.score);
+            if (nextAnte.index > app.lastAnteIndex) {
+                const clearedAnte = Math.max(1, nextAnte.ante - (nextAnte.blind === 'small' ? 1 : 0));
+                app.lastAnteIndex = nextAnte.index;
+                sound.playObjective();
+                spawnFloatCallout(i18n.t('anteCleared', clearedAnte), 50, 22, 'gold');
+            }
+            const doneBounties = app.bounties.recordMove(outcome, state);
+            if (doneBounties.length > 0) {
+                incrementCareerBounties(doneBounties.length);
+                sound.playObjective();
+                spawnFloatCallout(i18n.t('bountyDoneToast'), 50, 28, 'gold');
+            }
         }
 
         // Tactile Balatro plaque pop choreography (commit only, respects reducedMotion via CSS!)
@@ -543,6 +712,8 @@ async function boot() {
             placedMaskHi,
             clearedMaskLo: outcome.clearedMaskLo,
             clearedMaskHi: outcome.clearedMaskHi,
+            clearedRows: outcome.clearedRows,
+            clearedCols: outcome.clearedCols,
             cellColorsBefore: prevColors,
             lines: outcome.lines,
             streak: state.streak,
@@ -584,7 +755,26 @@ async function boot() {
         updateHud();
         updatePreviewHud();
 
-        if (state.gameOver && app.mode !== 'blitz') {
+        // Check Adventure Stage victory!
+        if (app.mode === 'stages' && !app.stageWon) {
+            const stage = ADVENTURE_STAGES[app.stageId - 1];
+            const prog = evaluateStageProgress(stage, state, app.stageStats);
+            if (prog.won) {
+                app.stageWon = true;
+                app.stageStarsEarned = computeStageStars(stage, state.placements);
+                app.stageProgress = saveStageVictory(stage.id, app.stageStarsEarned);
+                sound.playObjective();
+                updateHud();
+                showStageResultModal(true);
+                return true;
+            }
+            if (state.gameOver) {
+                showStageResultModal(false);
+                return true;
+            }
+        }
+
+        if (state.gameOver && app.mode !== 'blitz' && app.mode !== 'stages') {
             const bestRes = setLocalBest(app.mode, state.score, app.dayKey);
             app.lastNewBestDelta = bestRes.isNew ? bestRes.delta : 0;
             updateHud();
@@ -611,18 +801,21 @@ async function boot() {
         const saved = !forceNew ? loadSavedClassic() : null;
         if (saved && saved.seed && Array.isArray(saved.moves) && saved.moves.length > 0) {
             app.state = core.init(MODE_CLASSIC, saved.seed);
+            app.bounties.reset();
             app.moves = [];
             let valid = true;
             for (const m of saved.moves) {
                 const res = core.place(m[0], m[1], m[2], true);
                 if (!res.outcome.valid) { valid = false; break; }
                 app.state = res.state;
+                app.bounties.recordMove(res.outcome, res.state);
                 app.moves.push(m);
             }
             if (valid && !app.state.gameOver) {
                 app.runId = saved.runId || null;
                 app.isRanked = !!saved.isRanked && !saved.isPractice;
                 app.isPractice = !!saved.isPractice;
+                app.lastAnteIndex = getAnteProgress(app.state.score).index;
                 input.clearInteraction();
                 syncRenderer();
                 updateHud();
@@ -637,6 +830,8 @@ async function boot() {
         app.isRanked = false;
         app.isPractice = false;
         app.moves = [];
+        app.lastAnteIndex = 0;
+        app.bounties.reset();
         app.state = core.init(MODE_CLASSIC, localSeed);
         input.clearInteraction();
         syncRenderer();
@@ -659,6 +854,55 @@ async function boot() {
             syncRenderer();
             updateHud();
         }
+    }
+
+    function startStage(stageId = app.stageProgress.unlocked || 1) {
+        stopWitness();
+        stopBlitzTick();
+        if (blitzClient.roomCode) blitzClient.leaveRoom();
+        app.mode = 'stages';
+        app.stageId = Math.max(1, Math.min(ADVENTURE_STAGES.length, stageId));
+        app.stageStats = { multi: 0, cross: 0 };
+        app.stageWon = false;
+        app.stageStarsEarned = 0;
+        app.runId = null;
+        app.isRanked = false;
+        app.isPractice = false;
+        app.moves = [];
+        $('gameOverModal').hidden = true;
+        $('soloRightPanel').hidden = true;
+        $('blitzPanel').hidden = true;
+        $('mSoloRight').hidden = false;
+        $('mBlitzRight').hidden = true;
+        hideStageBanner();
+        setActiveModeTab('stages');
+
+        const stage = ADVENTURE_STAGES[app.stageId - 1];
+        app.state = core.initCustom(stage.seed, stage.board[0], stage.board[1]);
+        input.clearInteraction();
+        syncRenderer();
+        renderer.triggerDealSway();
+        updateHud();
+    }
+
+    function showStageResultModal(won) {
+        const stage = ADVENTURE_STAGES[app.stageId - 1];
+        const st = app.state;
+        const name = i18n.lang === 'it' ? stage.nameIt : stage.nameEn;
+        $('goTitle').textContent = won
+            ? `${i18n.t('stageVictory')} · ${i18n.t('stageLabel', stage.id, name)}`
+            : `${i18n.t('stageFailed')} · ${i18n.t('stageLabel', stage.id, name)}`;
+        $('goScore').textContent = won ? '★'.repeat(app.stageStarsEarned) + '☆'.repeat(3 - app.stageStarsEarned) : st.score.toLocaleString();
+        $('goNewBest').hidden = true;
+        $('goReason').textContent = won
+            ? (stage.id === ADVENTURE_STAGES.length ? i18n.t('allStagesDone') : `${st.score.toLocaleString()} pts · ${st.placements} moves`)
+            : (i18n.lang === 'it' ? stage.goalIt : stage.goalEn);
+        $('goStats').textContent = `${st.totalLines} ${i18n.t('lines')} · Max ×${fmtMult(Math.min(12, 4 + Math.max(0, st.maxStreak - 1)))}`;
+        $('goSubmitForm').hidden = true;
+        $('goSubmitStatus').hidden = true;
+        $('btnGoSolution').hidden = won || st.dealStatus !== DEAL_WITNESSED || st.remainingMask === 0b111;
+        $('btnGoPlayAgain').textContent = won && stage.id < ADVENTURE_STAGES.length ? i18n.t('nextStage') : i18n.t('retryStage');
+        $('gameOverModal').hidden = false;
     }
 
     async function startDaily({ forcePractice = false } = {}) {
@@ -757,8 +1001,8 @@ async function boot() {
 
     // --- Undo with Practice Opt-Out ---
     function handleUndoRequest() {
-        if (app.mode !== 'classic' || !app.state || app.state.gameOver || app.state.undoCount === 0) return;
-        if (!app.isPractice) {
+        if ((app.mode !== 'classic' && app.mode !== 'stages') || !app.state || app.state.gameOver || app.stageWon || app.state.undoCount === 0) return;
+        if (app.mode === 'classic' && !app.isPractice) {
             $('undoWarnModal').hidden = false;
             return;
         }
@@ -771,13 +1015,15 @@ async function boot() {
         app.state = res.state;
         if (app.moves.length > 0) app.moves.pop();
         input.clearInteraction();
-        saveClassicRun({
-            seed: app.state.seed,
-            runId: null,
-            isRanked: false,
-            isPractice: true,
-            moves: app.moves,
-        });
+        if (app.mode === 'classic') {
+            saveClassicRun({
+                seed: app.state.seed,
+                runId: null,
+                isRanked: false,
+                isPractice: true,
+                moves: app.moves,
+            });
+        }
         syncRenderer();
         updateHud();
         sound.playCancel();
@@ -1200,6 +1446,7 @@ async function boot() {
         btn.addEventListener('click', () => {
             const m = btn.dataset.mode;
             if (m === 'classic') startClassic();
+            else if (m === 'stages') startStage(app.stageProgress.unlocked || 1);
             else if (m === 'daily') startDaily();
             else if (m === 'blitz') openBlitzMode();
         });
@@ -1218,6 +1465,7 @@ async function boot() {
 
     const restartHandler = () => {
         if (app.mode === 'classic') startClassic({ forceNew: true });
+        else if (app.mode === 'stages') startStage(app.stageId);
         else if (app.mode === 'daily') startDaily({ forcePractice: app.dailyRankedDone });
         else openBlitzMode();
     };
@@ -1230,6 +1478,9 @@ async function boot() {
             $('btnGoPlayAgain').textContent = i18n.t('rematchWaiting');
             $('btnGoPlayAgain').disabled = true;
             setTimeout(() => { $('btnGoPlayAgain').disabled = false; }, 1200);
+        } else if (app.mode === 'stages') {
+            if (app.stageWon && app.stageId < ADVENTURE_STAGES.length) startStage(app.stageId + 1);
+            else startStage(app.stageId);
         } else if (app.mode === 'daily') {
             startDaily({ forcePractice: true });
         } else {
