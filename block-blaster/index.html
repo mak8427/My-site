@@ -6,9 +6,12 @@
   <title>Block Blaster · Davide Mattioli</title>
   <meta name="description" content="Ultra-fast, ad-free WebGL2 + Rust WASM block puzzle game with fair solvable deals, Daily Challenge, 1v1 Blitz Duel, and verified global leaderboards.">
   <link rel="canonical" href="https://www.davidemattioli.net/block-blaster/">
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cg transform='rotate(-7 18 18)'%3E%3Crect x='3' y='6' width='13' height='13' rx='3' fill='%2350DDF8'/%3E%3Crect x='3' y='21' width='13' height='13' rx='3' fill='%23BFA0FF'/%3E%3Crect x='18' y='21' width='13' height='13' rx='3' fill='%23FF86BD'/%3E%3Cpath d='M25 1l2.8 7.2L35 11l-7.2 2.8L25 21l-2.8-7.2L15 11l7.2-2.8Z' fill='%23FFD36D'/%3E%3C/g%3E%3C/svg%3E">
-  <link rel="preload" href="dist/block_blaster_core.wasm?v=2" as="fetch" crossorigin="anonymous">
-  <link rel="stylesheet" href="app.css?v=3">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='2' width='7' height='13' fill='%230c0912'/%3E%3Crect x='1' y='8' width='13' height='7' fill='%230c0912'/%3E%3Crect x='10' y='1' width='3' height='7' fill='%230c0912'/%3E%3Crect x='11' y='0' width='1' height='9' fill='%230c0912'/%3E%3Crect x='8' y='3' width='7' height='3' fill='%230c0912'/%3E%3Crect x='7' y='4' width='9' height='1' fill='%230c0912'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%230c0912'/%3E%3Crect x='2' y='3' width='5' height='5' fill='%2350DDF8'/%3E%3Crect x='2' y='3' width='5' height='1' fill='%23A6F2FF'/%3E%3Crect x='2' y='4' width='1' height='3' fill='%23A6F2FF'/%3E%3Crect x='2' y='7' width='5' height='1' fill='%231E8EB5'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23BFA0FF'/%3E%3Crect x='2' y='9' width='5' height='1' fill='%23E2D1FF'/%3E%3Crect x='2' y='10' width='1' height='3' fill='%23E2D1FF'/%3E%3Crect x='2' y='13' width='5' height='1' fill='%237B59C2'/%3E%3Crect x='8' y='9' width='5' height='5' fill='%23FF86BD'/%3E%3Crect x='8' y='9' width='5' height='1' fill='%23FFC2DF'/%3E%3Crect x='8' y='10' width='1' height='3' fill='%23FFC2DF'/%3E%3Crect x='8' y='13' width='5' height='1' fill='%23B83B78'/%3E%3Crect x='11' y='1' width='1' height='7' fill='%23FFD36D'/%3E%3Crect x='8' y='4' width='7' height='1' fill='%23FFD36D'/%3E%3Crect x='10' y='3' width='3' height='3' fill='%23FFD36D'/%3E%3Crect x='11' y='4' width='1' height='1' fill='%23FFF8D6'/%3E%3Crect x='12' y='5' width='1' height='1' fill='%23D99326'/%3E%3C/svg%3E">
+  <link rel="preload" href="dist/block_blaster_core.wasm?v=6" as="fetch" crossorigin="anonymous">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap">
+  <link rel="stylesheet" href="app.css?v=6">
 </head>
 <body>
   <canvas id="feltCanvas" aria-hidden="true"></canvas>
@@ -18,13 +21,36 @@
       <div class="bb-brand-group">
         <a class="bb-back" href="/playground/" id="backLink">← <span data-i18n="backPlayground">Playground</span></a>
         <div class="bb-brand">
-          <svg class="bb-logo-svg" viewBox="0 0 36 36" width="32" height="32" aria-hidden="true">
-            <g transform="rotate(-7 18 18)">
-              <rect x="3" y="6" width="13" height="13" rx="3" fill="#50DDF8"/>
-              <rect x="3" y="21" width="13" height="13" rx="3" fill="#BFA0FF"/>
-              <rect x="18" y="21" width="13" height="13" rx="3" fill="#FF86BD"/>
-              <path d="M25 1l2.8 7.2L35 11l-7.2 2.8L25 21l-2.8-7.2L15 11l7.2-2.8Z" fill="#FFD36D"/>
-            </g>
+          <svg class="bb-logo-svg" viewBox="0 0 16 16" width="32" height="32" shape-rendering="crispEdges" aria-hidden="true">
+            <!-- 1px pixel outline -->
+            <rect x="1" y="2" width="7" height="13" fill="#0c0912"/>
+            <rect x="1" y="8" width="13" height="7" fill="#0c0912"/>
+            <rect x="10" y="1" width="3" height="7" fill="#0c0912"/>
+            <rect x="11" y="0" width="1" height="9" fill="#0c0912"/>
+            <rect x="8" y="3" width="7" height="3" fill="#0c0912"/>
+            <rect x="7" y="4" width="9" height="1" fill="#0c0912"/>
+            <rect x="9" y="2" width="5" height="5" fill="#0c0912"/>
+            <!-- Top-left cyan block -->
+            <rect x="2" y="3" width="5" height="5" fill="#50DDF8"/>
+            <rect x="2" y="3" width="5" height="1" fill="#A6F2FF"/>
+            <rect x="2" y="4" width="1" height="3" fill="#A6F2FF"/>
+            <rect x="2" y="7" width="5" height="1" fill="#1E8EB5"/>
+            <!-- Bottom-left lavender block -->
+            <rect x="2" y="9" width="5" height="5" fill="#BFA0FF"/>
+            <rect x="2" y="9" width="5" height="1" fill="#E2D1FF"/>
+            <rect x="2" y="10" width="1" height="3" fill="#E2D1FF"/>
+            <rect x="2" y="13" width="5" height="1" fill="#7B59C2"/>
+            <!-- Bottom-right pink block -->
+            <rect x="8" y="9" width="5" height="5" fill="#FF86BD"/>
+            <rect x="8" y="9" width="5" height="1" fill="#FFC2DF"/>
+            <rect x="8" y="10" width="1" height="3" fill="#FFC2DF"/>
+            <rect x="8" y="13" width="5" height="1" fill="#B83B78"/>
+            <!-- Gold pixel star emblem -->
+            <rect x="11" y="1" width="1" height="7" fill="#FFD36D"/>
+            <rect x="8" y="4" width="7" height="1" fill="#FFD36D"/>
+            <rect x="10" y="3" width="3" height="3" fill="#FFD36D"/>
+            <rect x="11" y="4" width="1" height="1" fill="#FFF8D6"/>
+            <rect x="12" y="5" width="1" height="1" fill="#D99326"/>
           </svg>
           <h1>Block Blaster</h1>
         </div>
@@ -32,6 +58,7 @@
 
       <nav class="bb-modes" aria-label="Game modes">
         <button type="button" class="bb-mode-btn is-active" data-mode="classic" aria-pressed="true" data-i18n="modeClassic">Classic</button>
+        <button type="button" class="bb-mode-btn" data-mode="campaign" aria-pressed="false" data-i18n="modeCampaign">Campaign</button>
         <button type="button" class="bb-mode-btn" data-mode="stages" aria-pressed="false" data-i18n="modeStages">Stages</button>
         <button type="button" class="bb-mode-btn" data-mode="daily" aria-pressed="false" data-i18n="modeDaily">Daily</button>
         <button type="button" class="bb-mode-btn" data-mode="blitz" aria-pressed="false" data-i18n="modeBlitz">Blitz 1v1</button>
@@ -49,10 +76,13 @@
       </div>
     </header>
 
-    <main class="bb-main">
+    <section class="camp-overlay-root" id="campaignOverlayRoot" role="main" hidden aria-label="Campaign"></section>
+
+    <main class="bb-main" id="bbMain">
       <!-- Left Sidebar: Balatro PTS x MULT Score Plaques, Arcade Fuse Lamps, Mechanical Controls -->
       <aside class="bb-panel bb-panel-left" aria-label="Game status">
-        <div class="bb-card bb-score-card bb-card-starred">
+        <div id="campaignLeftHud" hidden></div>
+        <div class="bb-card bb-score-card bb-card-starred" id="classicLeftScoreCard">
           <div class="bb-row-between">
             <span class="bb-label" data-i18n="score">Score</span>
             <span class="bb-badge" id="runStatusBadge">Ranked</span>
@@ -105,7 +135,7 @@
           </div>
         </div>
 
-        <div class="bb-card bb-fuse-card">
+        <div class="bb-card bb-fuse-card" id="classicLeftFuseCard">
           <div class="bb-row-between">
             <span class="bb-label" data-i18n="comboFuse">Combo Fuse</span>
             <span class="bb-streak-tag" id="streakTag"></span>
@@ -120,7 +150,7 @@
           <p class="bb-fuse-hint" id="fuseHint"></p>
         </div>
 
-        <div class="bb-card bb-controls-card">
+        <div class="bb-card bb-controls-card" id="classicLeftControlsCard">
           <div class="bb-btn-row">
             <button type="button" class="bb-btn bb-btn-secondary" id="btnUndo">
               <span data-i18n="undo">Undo</span>
@@ -136,6 +166,8 @@
 
       <!-- Mobile Compact 2-Row HUD (visible <=1020px) -->
       <section class="bb-mobile-hud" aria-label="Compact HUD">
+        <div id="campaignMobileHud" hidden></div>
+        <div id="classicMobileHudInner">
         <div class="bb-mhud-row1">
           <div class="bb-mplaques">
             <div class="bb-mplaque bb-plaque-pts" id="mPtsPlaque">
@@ -169,6 +201,7 @@
           <div class="bb-goal-track bb-goal-track-sm" aria-hidden="true"><div class="bb-goal-fill" id="mGoalFill"></div></div>
           <span class="bb-goal-nums" id="mGoalNums">0 / 500</span>
         </div>
+        </div>
       </section>
 
       <!-- Center Stage: WebGL2 8x8 Board + Fixed 3-Slot Tray -->
@@ -192,8 +225,11 @@
           </div>
         </div>
 
+        <!-- Campaign mobile action & skill bar -->
+        <div id="campaignMobileBar" hidden></div>
+
         <!-- Mobile quick controls row -->
-        <div class="bb-mobile-controls">
+        <div class="bb-mobile-controls" id="classicMobileControls">
           <span class="bb-badge" id="mRunStatusBadge">Ranked</span>
           <div class="bb-mobile-btns">
             <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="mBtnUndo" data-i18n="undo">Undo</button>
@@ -204,6 +240,7 @@
 
       <!-- Right Sidebar: Objectives / Stages / Today's Top / Blitz Lobby -->
       <aside class="bb-panel bb-panel-right" aria-label="Competition">
+        <div id="campaignRightHud" hidden></div>
         <!-- Classic Rotating Run Objectives -->
         <div class="bb-card bb-bounties-card" id="bountiesPanel">
           <div class="bb-row-between">
@@ -403,6 +440,8 @@
     </div>
   </div>
 
-  <script type="module" src="dist/app.js?v=3"></script>
+  <div id="campaignModalRoot"></div>
+
+  <script type="module" src="dist/app.js?v=6"></script>
 </body>
 </html>

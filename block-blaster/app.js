@@ -45,6 +45,7 @@ import {
     getAnteProgress,
 } from './js/objectives.js';
 import { BlitzClient, drawMiniBoard } from './js/multiplayer.js';
+import { getTheme } from './js/themes.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -105,7 +106,7 @@ async function boot() {
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=2';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=6';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -180,26 +181,155 @@ async function boot() {
         },
         lbMode: 'classic',
         lbPeriod: 'today',
+        campaignRenderState: null,
     };
 
     let felt = null;
+    let campaignCtrl = null;
+    let campaignLoadPromise = null;
+    let campaignCssLoaded = false;
+
+    function ensureCampaignStylesheet() {
+        if (campaignCssLoaded) return Promise.resolve();
+        campaignCssLoaded = true;
+        return new Promise((resolve) => {
+            const link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.href = 'campaign.css?v=6';
+            link.onload = () => resolve();
+            link.onerror = () => resolve();
+            document.head.appendChild(link);
+        });
+    }
+
+    function setCampaignLayout(active, view = 'hub') {
+        document.documentElement.classList.toggle('is-campaign', active);
+        const overlayRoot = $('campaignOverlayRoot');
+        const mainEl = $('bbMain');
+        const isHub = active && view === 'hub';
+        const isEnc = active && view === 'encounter';
+
+        if (overlayRoot) overlayRoot.hidden = !isHub;
+        if (mainEl) mainEl.hidden = isHub;
+
+        $('campaignLeftHud').hidden = !isEnc;
+        $('campaignRightHud').hidden = !isEnc;
+        $('campaignMobileHud').hidden = !isEnc;
+        $('campaignMobileBar').hidden = !isEnc;
+
+        $('classicLeftScoreCard').hidden = isEnc;
+        $('classicLeftFuseCard').hidden = isEnc;
+        $('classicLeftControlsCard').hidden = isEnc;
+        $('classicMobileHudInner').hidden = isEnc;
+        $('classicMobileControls').hidden = isEnc;
+
+        if (isEnc) {
+            $('bountiesPanel').hidden = true;
+            $('stagesPanel').hidden = true;
+            $('soloRightPanel').hidden = true;
+            $('blitzPanel').hidden = true;
+            requestAnimationFrame(() => renderer.resize());
+        }
+    }
+
+    async function ensureCampaignController() {
+        if (campaignCtrl) return campaignCtrl;
+        if (!campaignLoadPromise) {
+            campaignLoadPromise = (async () => {
+                await ensureCampaignStylesheet();
+                const mod = await import('./js/campaign-ui.js');
+                campaignCtrl = mod.createCampaignController({
+                    core,
+                    wasmUrl,
+                    renderer,
+                    input,
+                    sound,
+                    i18n,
+                    getTheme: () => getTheme(settings.theme),
+                    getSettings: () => settings,
+                    syncBoard: (renderState) => {
+                        app.campaignRenderState = renderState;
+                        syncRenderer();
+                    },
+                    showStageBanner,
+                    hideStageBanner,
+                    spawnFloatText: (text, tone) => spawnFloatCallout(text, 50, 34, tone === 'default' ? '' : tone),
+                    containers: {
+                        overlayRoot: $('campaignOverlayRoot'),
+                        leftHudEl: $('campaignLeftHud'),
+                        rightHudEl: $('campaignRightHud'),
+                        mobileHudEl: $('campaignMobileHud'),
+                        mobileBarEl: $('campaignMobileBar'),
+                        modalRoot: $('campaignModalRoot'),
+                    },
+                    setView: (view) => {
+                        if (app.mode === 'campaign') {
+                            setCampaignLayout(true, view);
+                        }
+                    },
+                });
+                return campaignCtrl;
+            })();
+        }
+        return campaignLoadPromise;
+    }
+
+    async function openCampaignMode() {
+        // Prevent P0 chip-loss bypass: clicking Campaign while already in an active encounter must NOT abandon it silently!
+        if (app.mode === 'campaign' && campaignCtrl && campaignCtrl.getDebugState?.().view === 'encounter') {
+            return;
+        }
+        stopWitness();
+        stopBlitzTick();
+        if (blitzClient.roomCode) blitzClient.leaveRoom();
+        app.mode = 'campaign';
+        app.hoverAnchor = null;
+        app.hoverPreview = null;
+        $('gameOverModal').hidden = true;
+        hideStageBanner();
+        setActiveModeTab('campaign');
+        setCampaignLayout(true, 'hub');
+        input.clearInteraction();
+        const ctrl = await ensureCampaignController();
+        if (app.mode !== 'campaign') return;
+        ctrl.enter();
+    }
+
+    function leaveCampaignIfActive() {
+        if (app.mode === 'campaign' && campaignCtrl) {
+            campaignCtrl.exit();
+        }
+        app.campaignRenderState = null;
+        setCampaignLayout(false, 'hub');
+    }
 
     window.__BLOCK_BLASTER__ = {
-        get state() { return app.state; },
+        get state() { return app.mode === 'campaign' && campaignCtrl ? campaignCtrl.getDebugState().encounter : app.state; },
         get mode() { return app.mode; },
         get rendererKind() { return renderer.kind; },
         get layout() { return renderer.layout; },
+        get campaign() { return campaignCtrl; },
         core,
-        place: (s, x, y) => commitPlacement(s, x, y),
+        place: (s, x, y) => (app.mode === 'campaign' && campaignCtrl ? campaignCtrl.handlePlace(s, x, y) : commitPlacement(s, x, y)),
     };
 
     const input = new InputController(renderer, {
-        getState: () => ({
-            ...app.state,
-            locked: isInputLocked(),
-            witnessActive: app.witness.active,
-        }),
-        preview: (slot, x, y) => core.preview(slot, x, y),
+        getState: () => {
+            if (app.mode === 'campaign' && campaignCtrl) {
+                return campaignCtrl.getInputState();
+            }
+            return {
+                ...app.state,
+                locked: isInputLocked(),
+                witnessActive: app.witness.active,
+            };
+        },
+        preview: (slot, x, y) => {
+            if (app.mode === 'campaign' && campaignCtrl) {
+                return campaignCtrl.handlePreview(slot, x, y);
+            }
+            return core.preview(slot, x, y);
+        },
         onPickup: () => sound.playPickup(),
         onCancel: () => sound.playCancel(),
         onDragStateChange: (active) => {
@@ -215,10 +345,34 @@ async function boot() {
             app.hoverAnchor = anchor;
             app.hoverPreview = preview;
             syncRenderer();
-            updatePreviewHud();
+            if (app.mode !== 'campaign') updatePreviewHud();
         },
-        onCommit: (slot, x, y) => commitPlacement(slot, x, y),
-        onUndo: () => handleUndoRequest(),
+        onCommit: (slot, x, y) => {
+            if (app.mode === 'campaign' && campaignCtrl) {
+                app.hoverAnchor = null;
+                app.hoverPreview = null;
+                return campaignCtrl.handlePlace(slot, x, y);
+            }
+            return commitPlacement(slot, x, y);
+        },
+        onUndo: () => {
+            if (app.mode !== 'campaign') handleUndoRequest();
+        },
+        onSkillBoardHover: (cell) => {
+            if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.handleSkillBoardHover(cell);
+        },
+        onSkillBoardTap: (x, y) => {
+            if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.handleSkillBoardTap(x, y);
+        },
+        onSkillTrayTap: (slot) => {
+            if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.handleSkillTrayTap(slot);
+        },
+        onSkillTrayHover: (slot) => {
+            if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.handleSkillTrayHover?.(slot);
+        },
+        onSkillCancel: () => {
+            if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.handleSkillCancel();
+        },
     });
 
     const blitzClient = new BlitzClient({
@@ -322,11 +476,29 @@ async function boot() {
         });
         $('goNickname').placeholder = i18n.t('lbNicknamePlaceholder');
         $('joinCodeInput').placeholder = 'K7M4XP';
+        $('btnLeaderboard')?.setAttribute('aria-label', i18n.t('leaderboard'));
+        $('btnSettings')?.setAttribute('aria-label', i18n.t('settings'));
         $('rendererTag').textContent = i18n.t('rendererTag', renderer.kind);
-        updateHud();
+        if (app.mode === 'campaign' && campaignCtrl) {
+            campaignCtrl.onLangChange();
+        } else {
+            updateHud();
+        }
     }
 
     function syncRenderer() {
+        if (app.mode === 'campaign') {
+            if (!app.campaignRenderState) return;
+            renderer.setState({
+                ...app.campaignRenderState,
+                drag: input.drag.active ? input.drag : null,
+                selectedSlot: input.selectedSlot,
+                ghostAnchor: app.hoverAnchor,
+                preview: app.hoverPreview,
+                keyboardCursor: input.keyboardCursor,
+            });
+            return;
+        }
         if (!app.state) return;
         if (app.witness.active) {
             const w = app.witness;
@@ -785,6 +957,7 @@ async function boot() {
 
     // --- Mode Startups ---
     async function startClassic({ forceNew = false } = {}) {
+        leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
         if (blitzClient.roomCode) blitzClient.leaveRoom();
@@ -857,6 +1030,7 @@ async function boot() {
     }
 
     function startStage(stageId = app.stageProgress.unlocked || 1) {
+        leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
         if (blitzClient.roomCode) blitzClient.leaveRoom();
@@ -906,6 +1080,7 @@ async function boot() {
     }
 
     async function startDaily({ forcePractice = false } = {}) {
+        leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
         if (blitzClient.roomCode) blitzClient.leaveRoom();
@@ -965,6 +1140,7 @@ async function boot() {
     }
 
     function openBlitzMode(autoJoinCode = '') {
+        leaveCampaignIfActive();
         stopWitness();
         app.mode = 'blitz';
         app.blitz.inMatch = false;
@@ -1446,6 +1622,7 @@ async function boot() {
         btn.addEventListener('click', () => {
             const m = btn.dataset.mode;
             if (m === 'classic') startClassic();
+            else if (m === 'campaign') openCampaignMode();
             else if (m === 'stages') startStage(app.stageProgress.unlocked || 1);
             else if (m === 'daily') startDaily();
             else if (m === 'blitz') openBlitzMode();
@@ -1637,6 +1814,7 @@ async function boot() {
         saveSettings(settings);
         syncSettingsUi();
         if (app.mode === 'blitz') updateBlitzOppHud();
+        if (app.mode === 'campaign' && campaignCtrl) campaignCtrl.onThemeChange();
     });
     $('langSeg').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-lang-val]');
@@ -1687,6 +1865,7 @@ async function boot() {
 
     const roomParam = params.get('room');
     if (roomParam) openBlitzMode(roomParam);
+    else if (params.get('mode') === 'campaign') openCampaignMode();
     else if (params.get('mode') === 'daily') startDaily();
     else startClassic();
 

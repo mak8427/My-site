@@ -1,0 +1,4181 @@
+/* Block Blaster — Campaign Arcane-Casino Pixel-Art Stylesheet */
+
+/* Block Blaster — Campaign 16-Bit Pixel Tabletop RPG Stylesheet
+ * Knights of Pen & Paper × Balatro Felt aesthetic.
+ * Lazy-loaded only when entering Campaign mode.
+ * Supports Balatro Felt, Light Tabletop Parchment, and High-Contrast themes (WCAG AA >= 4.5:1).
+ */
+
+/* Hide mobile-only campaign containers on desktop viewports */
+/* Hide mobile-only campaign containers on desktop; hide desktop side panels on mobile */
+@media (min-width: 1021px) {
+  #campaignMobileHud,
+  #campaignMobileBar {
+    display: none !important;
+  }
+}
+
+@media (max-width: 1020px) {
+  html.is-campaign .bb-panel-left,
+  html.is-campaign .bb-panel-right,
+  #campaignLeftHud,
+  #campaignRightHud {
+    display: none !important;
+  }
+}
+
+.camp-modal-foot {
+  position: sticky;
+  bottom: -14px;
+  background: var(--surface);
+  border-top: 2px solid var(--border);
+  padding: 10px 0 4px;
+  z-index: 3;
+}
+
+.camp-rescue-banner {
+  border-color: var(--coral);
+  animation: campAvailPulse 1.6s ease-in-out infinite;
+}
+
+/* Crisp pixel-art image rendering across all sprites, portraits, banners & card backs */
+.px-icon,
+.px-portrait,
+.camp-diorama-img,
+.camp-card-back-img {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* ==========================================================================
+   Theme Palettes — Balatro Felt (Default), Light Parchment, High-Contrast
+   ========================================================================== */
+
+:root,
+html[data-theme="balatro"] {
+  --camp-font-px: 'Silkscreen', ui-monospace, 'Courier New', monospace;
+
+  /* 16-bit ink, tavern wood, hammered brass & felt */
+  --camp-ink: #0c0912;
+  --camp-shadow-color: #0a0810;
+  --camp-wood: #2a1d17;
+  --camp-wood-deep: #1b120e;
+  --camp-wood-border: #6b4b33;
+  --camp-brass-px: #e5b85c;
+  --camp-felt-px: #132c2a;
+  --camp-felt-deep: #0b1d1c;
+  --camp-panel-bg: #132c2a;
+  --camp-panel-sub: #1b282b;
+  --camp-portrait-bg: #18121e;
+
+  --camp-text: #fff4db;
+  --camp-text-muted: #c3d7d4;
+  --camp-eyebrow: #ffd36d;
+  --camp-accent-text: #71f4d1;
+  --camp-accent-bg: #0c352f;
+
+  --camp-bevel-hi: rgba(255, 240, 195, 0.14);
+  --camp-bevel-lo: rgba(0, 0, 0, 0.48);
+  --camp-px-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  --camp-px-shadow-sm:
+    0 3px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  --camp-px-inset:
+    inset 2px 2px 0 rgba(0, 0, 0, 0.48),
+    inset -2px -2px 0 rgba(255, 240, 195, 0.08);
+  --camp-title-shadow: 2px 2px 0 var(--camp-ink);
+
+  /* Buttons inside Campaign */
+  --camp-btn-bg: #243e45;
+  --camp-btn-border: #6b4b33;
+  --camp-btn-disabled-bg: #16262b;
+  --camp-btn-disabled-text: #aec7c5;
+  --camp-btn-ghost-bg: #1c2427;
+
+  /* Rarity tiers */
+  --camp-normal: #d2e4e3;
+  --camp-normal-bg: #1c3238;
+  --camp-normal-border: #86a8a6;
+
+  --camp-magic: #8cd8ff;
+  --camp-magic-bg: #102b42;
+  --camp-magic-border: #4eaef5;
+
+  --camp-rare: #ffd773;
+  --camp-rare-bg: #36270e;
+  --camp-rare-border: #e5b85c;
+
+  --camp-unique: #ffa6ba;
+  --camp-unique-bg: #3e1222;
+  --camp-unique-border: #f0527a;
+
+  --camp-corrupt: #e2beff;
+  --camp-corrupt-bg: #2c1342;
+  --camp-corrupt-border: #c078ff;
+
+  --camp-danger: #ff9ca3;
+  --camp-danger-bg: #3a121c;
+  --camp-danger-border: #ef5a6f;
+
+  /* Energy & Spirit */
+  --camp-energy: #72ecff;
+  --camp-energy-bg: #0c2228;
+  --camp-energy-fill: linear-gradient(180deg, #ffe082 0%, #52e3f8 100%);
+  --camp-spirit: #d9b8ff;
+  --camp-spirit-fill: linear-gradient(90deg, #9d6bff 0%, #71f4d1 100%);
+
+  /* Boss & Poker Chips */
+  --camp-boss-bg: linear-gradient(135deg, #2e131e 0%, #241918 55%, #162b2c 100%);
+  --camp-boss-border: #e5b85c;
+  --camp-boss-crimson: #d94662;
+
+  --camp-chip-on: linear-gradient(135deg, #ffe699 0%, #e65066 52%, #8f1a33 100%);
+  --camp-chip-rim: #ffd36d;
+  --camp-chip-off: #17272c;
+
+  /* Map Canvas & Node States */
+  --camp-map-grid: rgba(255, 240, 195, 0.04);
+  --camp-node-done-bg: #103831;
+  --camp-node-done-border: #6ef0c9;
+  --camp-node-avail-bg: #243638;
+  --camp-node-avail-border: #ffd36d;
+  --camp-node-lock-bg: #0f1e22;
+  --camp-node-lock-border: #486163;
+  --camp-node-lock-text: #b4cac8;
+
+  /* Node-Type Accents */
+  --camp-kind-objective: #6ef0c9;
+  --camp-kind-objective-bg: #0d322c;
+  --camp-kind-drill: #7bdcd0;
+  --camp-kind-drill-bg: #123234;
+  --camp-kind-trial: #75d1ff;
+  --camp-kind-trial-bg: #102a42;
+  --camp-kind-forge: #ffd166;
+  --camp-kind-forge-bg: #36250f;
+  --camp-kind-rival: #ff8095;
+  --camp-kind-rival-bg: #3b1320;
+  --camp-kind-boss: #ff758f;
+  --camp-kind-boss-bg: #38111f;
+
+  /* Card Back & SVG Paths */
+  --camp-card-back: repeating-linear-gradient(
+    45deg,
+    #181122 0px,
+    #181122 8px,
+    #251b33 8px,
+    #251b33 16px
+  );
+  --camp-line-stroke: #567375;
+  --camp-line-active: #ffd36d;
+  --camp-line-active-glow: rgba(255, 211, 109, 0.55);
+  --camp-line-done: #6ef0c9;
+  --camp-line-done-glow: rgba(110, 240, 201, 0.4);
+}
+
+/* Warm Tabletop Parchment RPG Sheet Theme (WCAG AA >= 4.5:1) */
+html[data-theme="light"] {
+  --camp-ink: #1a1622;
+  --camp-shadow-color: #1a1622;
+  --camp-wood: #ece1c9;
+  --camp-wood-deep: #dfd0b2;
+  --camp-wood-border: #6e4f2e;
+  --camp-brass-px: #8a5514;
+  --camp-felt-px: #f4ecd8;
+  --camp-felt-deep: #ebe0c6;
+  --camp-panel-bg: #fff9eb;
+  --camp-panel-sub: #f4ecd8;
+  --camp-portrait-bg: #e7dcc2;
+
+  --camp-text: #1a1622;
+  --camp-text-muted: #433b4d;
+  --camp-eyebrow: #7c350a;
+  --camp-accent-text: #046348;
+  --camp-accent-bg: #d1fae5;
+
+  --camp-bevel-hi: rgba(255, 255, 255, 0.78);
+  --camp-bevel-lo: rgba(26, 22, 34, 0.14);
+  --camp-px-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  --camp-px-shadow-sm:
+    0 3px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  --camp-px-inset:
+    inset 2px 2px 0 rgba(26, 22, 34, 0.14),
+    inset -2px -2px 0 rgba(255, 255, 255, 0.7);
+  --camp-title-shadow: none;
+
+  /* Buttons inside Campaign */
+  --camp-btn-bg: #f4ecd8;
+  --camp-btn-border: #6e4f2e;
+  --camp-btn-disabled-bg: #e5dcc6;
+  --camp-btn-disabled-text: #453e38;
+  --camp-btn-ghost-bg: #f4ecd8;
+
+  /* Rarity tiers */
+  --camp-normal: #1e293b;
+  --camp-normal-bg: #e6dfd0;
+  --camp-normal-border: #64748b;
+
+  --camp-magic: #1e40af;
+  --camp-magic-bg: #dbeafe;
+  --camp-magic-border: #2563eb;
+
+  --camp-rare: #7c2d12;
+  --camp-rare-bg: #fef3c7;
+  --camp-rare-border: #b45309;
+
+  --camp-unique: #9f1239;
+  --camp-unique-bg: #ffe4e6;
+  --camp-unique-border: #be123c;
+
+  --camp-corrupt: #5b21b6;
+  --camp-corrupt-bg: #ede9fe;
+  --camp-corrupt-border: #7c3aed;
+
+  --camp-danger: #9f1239;
+  --camp-danger-bg: #ffe4e6;
+  --camp-danger-border: #be123c;
+
+  /* Deep teal/slate energy pips (never muddy brown!) */
+  --camp-energy: #0b5a7a;
+  --camp-energy-bg: #e0f2fe;
+  --camp-energy-fill: linear-gradient(180deg, #0d9488 0%, #0369a1 100%);
+  --camp-spirit: #5b21b6;
+  --camp-spirit-fill: linear-gradient(90deg, #6d28d9 0%, #046c4e 100%);
+
+  /* Boss & Poker Chips */
+  --camp-boss-bg: linear-gradient(135deg, #fce7e7 0%, #fff9eb 55%, #f6ebd1 100%);
+  --camp-boss-border: #8a4b12;
+  --camp-boss-crimson: #9f1239;
+
+  --camp-chip-on: linear-gradient(135deg, #fde68a 0%, #e11d48 52%, #881337 100%);
+  --camp-chip-rim: #7c2d12;
+  --camp-chip-off: #d6cbb2;
+
+  /* Map Canvas & Node States */
+  --camp-map-grid: rgba(110, 79, 46, 0.09);
+  --camp-node-done-bg: #dcfce7;
+  --camp-node-done-border: #046c4e;
+  --camp-node-avail-bg: #fef7db;
+  --camp-node-avail-border: #8a5514;
+  --camp-node-lock-bg: #e8e0ce;
+  --camp-node-lock-border: #7a6f5e;
+  --camp-node-lock-text: #443d35;
+
+  /* Node-Type Accents */
+  --camp-kind-objective: #046c4e;
+  --camp-kind-objective-bg: #d1fae5;
+  --camp-kind-drill: #0f5f66;
+  --camp-kind-drill-bg: #d5f3f0;
+  --camp-kind-trial: #1e40af;
+  --camp-kind-trial-bg: #dbeafe;
+  --camp-kind-forge: #8a4508;
+  --camp-kind-forge-bg: #fef3c7;
+  --camp-kind-rival: #9f1239;
+  --camp-kind-rival-bg: #ffe4e6;
+  --camp-kind-boss: #9f1239;
+  --camp-kind-boss-bg: #fde2e4;
+
+  /* Card Back & SVG Paths */
+  --camp-card-back: repeating-linear-gradient(
+    45deg,
+    #d8ccb2 0px,
+    #d8ccb2 8px,
+    #ebe1ca 8px,
+    #ebe1ca 16px
+  );
+  --camp-line-stroke: #8c7f6a;
+  --camp-line-active: #9a520c;
+  --camp-line-active-glow: rgba(154, 82, 12, 0.25);
+  --camp-line-done: #046c4e;
+  --camp-line-done-glow: rgba(4, 108, 78, 0.2);
+}
+
+/* Stark High-Contrast Pixel Theme (#000 / #fff / #ffeb3b / #00ffd5) */
+html[data-theme="high-contrast"] {
+  --camp-ink: #000000;
+  --camp-shadow-color: #000000;
+  --camp-wood: #000000;
+  --camp-wood-deep: #000000;
+  --camp-wood-border: #ffeb3b;
+  --camp-brass-px: #ffeb3b;
+  --camp-felt-px: #000000;
+  --camp-felt-deep: #000000;
+  --camp-panel-bg: #000000;
+  --camp-panel-sub: #0e1018;
+  --camp-portrait-bg: #000000;
+
+  --camp-text: #ffffff;
+  --camp-text-muted: #e5e7eb;
+  --camp-eyebrow: #ffeb3b;
+  --camp-accent-text: #00ffd5;
+  --camp-accent-bg: #001f1a;
+
+  --camp-bevel-hi: rgba(255, 255, 255, 0.22);
+  --camp-bevel-lo: rgba(0, 0, 0, 0.8);
+  --camp-px-shadow:
+    0 4px 0 #000000,
+    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.85);
+  --camp-px-shadow-sm:
+    0 3px 0 #000000,
+    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.85);
+  --camp-px-inset:
+    inset 2px 2px 0 #000000,
+    inset -2px -2px 0 rgba(255, 255, 255, 0.16);
+  --camp-title-shadow: 2px 2px 0 #000000;
+
+  /* Buttons inside Campaign */
+  --camp-btn-bg: #111622;
+  --camp-btn-border: #ffffff;
+  --camp-btn-disabled-bg: #0a0c12;
+  --camp-btn-disabled-text: #cbd5e1;
+  --camp-btn-ghost-bg: #000000;
+
+  /* Rarity tiers */
+  --camp-normal: #ffffff;
+  --camp-normal-bg: #141926;
+  --camp-normal-border: #ffffff;
+
+  --camp-magic: #70dbff;
+  --camp-magic-bg: #001c2e;
+  --camp-magic-border: #4dd2ff;
+
+  --camp-rare: #ffeb3b;
+  --camp-rare-bg: #241d00;
+  --camp-rare-border: #ffeb3b;
+
+  --camp-unique: #ff85a8;
+  --camp-unique-bg: #2b0012;
+  --camp-unique-border: #ff5c8a;
+
+  --camp-corrupt: #e5b8ff;
+  --camp-corrupt-bg: #1d0033;
+  --camp-corrupt-border: #d084ff;
+
+  --camp-danger: #ff8599;
+  --camp-danger-bg: #2e000b;
+  --camp-danger-border: #ff5c77;
+
+  /* Energy & Spirit */
+  --camp-energy: #00ffd5;
+  --camp-energy-bg: #001a16;
+  --camp-energy-fill: linear-gradient(180deg, #ffeb3b 0%, #00ffd5 100%);
+  --camp-spirit: #e5b8ff;
+  --camp-spirit-fill: linear-gradient(90deg, #c078ff 0%, #00ffd5 100%);
+
+  /* Boss & Poker Chips */
+  --camp-boss-bg: #000000;
+  --camp-boss-border: #ffeb3b;
+  --camp-boss-crimson: #ff5c77;
+
+  --camp-chip-on: linear-gradient(135deg, #ffeb3b 0%, #ff4d6d 52%, #990f2b 100%);
+  --camp-chip-rim: #ffeb3b;
+  --camp-chip-off: #141824;
+
+  /* Map Canvas & Node States */
+  --camp-map-grid: rgba(255, 255, 255, 0.06);
+  --camp-node-done-bg: #001f1a;
+  --camp-node-done-border: #00ffd5;
+  --camp-node-avail-bg: #1f1900;
+  --camp-node-avail-border: #ffeb3b;
+  --camp-node-lock-bg: #08080c;
+  --camp-node-lock-border: #9ca3af;
+  --camp-node-lock-text: #d4d4d8;
+
+  /* Node-Type Accents */
+  --camp-kind-objective: #00ffd5;
+  --camp-kind-objective-bg: #001f1a;
+  --camp-kind-drill: #7efce8;
+  --camp-kind-drill-bg: #001f24;
+  --camp-kind-trial: #66dbff;
+  --camp-kind-trial-bg: #001c2e;
+  --camp-kind-forge: #ffeb3b;
+  --camp-kind-forge-bg: #241d00;
+  --camp-kind-rival: #ff7a94;
+  --camp-kind-rival-bg: #2e0010;
+  --camp-kind-boss: #ffeb3b;
+  --camp-kind-boss-bg: #2e0010;
+
+  /* Card Back & SVG Paths */
+  --camp-card-back: repeating-linear-gradient(
+    45deg,
+    #000000 0px,
+    #000000 8px,
+    #1a1d2b 8px,
+    #1a1d2b 16px
+  );
+  --camp-line-stroke: #a1a1aa;
+  --camp-line-active: #ffeb3b;
+  --camp-line-active-glow: rgba(255, 235, 59, 0.65);
+  --camp-line-done: #00ffd5;
+  --camp-line-done-glow: rgba(0, 255, 213, 0.55);
+}
+
+/* ==========================================================================
+   Shared Pixel-Art Primitives & Scoped Campaign Button Overrides
+   ========================================================================== */
+
+.camp-overlay-root,
+.camp-root {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+  color: var(--camp-text);
+}
+
+#campaignLeftHud,
+#campaignRightHud {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.camp-card {
+  position: relative;
+  background: var(--camp-panel-bg);
+  color: var(--camp-text);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 13px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: var(--camp-px-shadow);
+  min-width: 0;
+}
+
+.camp-card-brass {
+  border-color: var(--camp-brass-px);
+}
+
+/* Pixel-Art Diorama Banner (320×48 tavern / boss showcase) */
+.camp-diorama-banner {
+  position: relative;
+  width: 100%;
+  border: 3px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  background: #140f1c;
+  overflow: hidden;
+  box-shadow: 0 4px 0 var(--camp-ink);
+}
+
+.camp-diorama-img {
+  width: 100%;
+  height: auto;
+  max-height: 150px;
+  object-fit: cover;
+  object-position: center;
+  display: block;
+}
+
+/* Chunky 16-Bit Portrait Frame */
+.camp-portrait-frame {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-brass-px);
+  border-radius: 2px;
+  box-shadow:
+    0 3px 0 var(--camp-ink),
+    inset 2px 2px 0 rgba(255, 255, 255, 0.12),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+  flex-shrink: 0;
+}
+
+.camp-portrait-frame img,
+.camp-portrait-frame .px-portrait {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.camp-portrait-sm {
+  padding: 2px;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+/* Scoped 16-bit Pixel RPG styling for shared .bb-btn inside Campaign surfaces */
+.camp-root .bb-btn,
+.camp-modal .bb-btn,
+#campaignLeftHud .bb-btn,
+#campaignRightHud .bb-btn,
+#campaignMobileBar .bb-btn,
+#campaignMobileHud .bb-btn {
+  font-family: var(--camp-font-px);
+  letter-spacing: 0.03em;
+  border-radius: 2px;
+  border: 2px solid var(--camp-ink);
+  box-shadow:
+    0 3px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  text-shadow: none;
+  transition: transform 60ms steps(2), filter 90ms linear, border-color 90ms linear;
+}
+
+.camp-root .bb-btn:hover:not(:disabled),
+.camp-modal .bb-btn:hover:not(:disabled),
+#campaignLeftHud .bb-btn:hover:not(:disabled),
+#campaignRightHud .bb-btn:hover:not(:disabled),
+#campaignMobileBar .bb-btn:hover:not(:disabled),
+#campaignMobileHud .bb-btn:hover:not(:disabled) {
+  border-color: var(--camp-brass-px);
+  filter: brightness(1.06);
+}
+
+.camp-root .bb-btn:active:not(:disabled),
+.camp-modal .bb-btn:active:not(:disabled),
+#campaignLeftHud .bb-btn:active:not(:disabled),
+#campaignRightHud .bb-btn:active:not(:disabled),
+#campaignMobileBar .bb-btn:active:not(:disabled),
+#campaignMobileHud .bb-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 rgba(0, 0, 0, 0.32);
+}
+
+.camp-root .bb-btn-ghost,
+.camp-modal .bb-btn-ghost,
+#campaignLeftHud .bb-btn-ghost,
+#campaignRightHud .bb-btn-ghost,
+#campaignMobileBar .bb-btn-ghost,
+#campaignMobileHud .bb-btn-ghost {
+  background: var(--camp-btn-ghost-bg);
+  color: var(--camp-text);
+  border-color: var(--camp-wood-border);
+}
+
+.camp-root .bb-btn-secondary,
+.camp-modal .bb-btn-secondary,
+#campaignLeftHud .bb-btn-secondary,
+#campaignRightHud .bb-btn-secondary,
+#campaignMobileBar .bb-btn-secondary,
+#campaignMobileHud .bb-btn-secondary {
+  background: var(--camp-btn-bg);
+  color: var(--camp-text);
+  border-color: var(--camp-btn-border);
+}
+
+.camp-root .bb-btn:disabled,
+.camp-modal .bb-btn:disabled,
+#campaignLeftHud .bb-btn:disabled,
+#campaignRightHud .bb-btn:disabled,
+#campaignMobileBar .bb-btn:disabled,
+#campaignMobileHud .bb-btn:disabled {
+  background: var(--camp-btn-disabled-bg);
+  color: var(--camp-btn-disabled-text);
+  border-color: var(--camp-wood-border);
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+  opacity: 0.78;
+}
+
+/* Pixel Badges & Pills */
+.camp-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--camp-font-px);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 3px 8px;
+  border-radius: 2px;
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: break-word;
+  line-height: 1.25;
+}
+
+.camp-pill-gold {
+  color: var(--camp-rare);
+  border-color: var(--camp-rare-border);
+  background: var(--camp-rare-bg);
+}
+
+.camp-pill-mint {
+  color: var(--camp-accent-text);
+  border-color: var(--camp-accent-text);
+  background: var(--camp-accent-bg);
+}
+
+.camp-pill-magic {
+  color: var(--camp-magic);
+  border-color: var(--camp-magic-border);
+  background: var(--camp-magic-bg);
+}
+
+.camp-pill-unique {
+  color: var(--camp-unique);
+  border-color: var(--camp-unique-border);
+  background: var(--camp-unique-bg);
+}
+
+.camp-pill-corrupt {
+  color: var(--camp-corrupt);
+  border-color: var(--camp-corrupt-border);
+  background: var(--camp-corrupt-bg);
+}
+
+.camp-pill-danger {
+  color: var(--camp-danger);
+  border-color: var(--camp-danger-border);
+  background: var(--camp-danger-bg);
+}
+
+/* Muted pills use SOLID high-contrast slate ink (never translucent opacity — axe-safe on every theme) */
+.camp-pill.is-muted {
+  opacity: 1;
+  border-style: dashed;
+  color: var(--camp-text-muted);
+  background: var(--camp-panel-sub);
+  border-color: var(--camp-wood-border);
+  box-shadow: none;
+}
+
+.camp-pill.is-muted .px-icon {
+  filter: grayscale(0.65);
+}
+
+html[data-theme="balatro"] .camp-pill.is-muted {
+  color: #c3d7d4;
+  background: #1b282b;
+  border-color: #6f8a86;
+}
+
+html[data-theme="light"] .camp-pill.is-muted {
+  color: #3b3346;
+  background: #ede4cf;
+  border-color: #5c5266;
+}
+
+html[data-theme="high-contrast"] .camp-pill.is-muted {
+  color: #e5e7eb;
+  background: #0e1018;
+  border-color: #9ca3af;
+}
+
+.camp-pass-badge {
+  padding: 2px 7px;
+  font-size: 0.66rem;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.camp-fuse-label {
+  font-family: var(--camp-font-px);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--camp-text-muted);
+}
+
+/* Short numeric / badge pills stay crisp and aligned top-right */
+.camp-chip-count,
+.camp-wager-bonus,
+.camp-skill-cost {
+  flex-shrink: 0;
+  white-space: nowrap;
+  align-self: flex-start;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.camp-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.camp-h2 {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  color: var(--camp-text);
+  text-shadow: var(--camp-title-shadow);
+}
+
+.camp-h3 {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  color: var(--camp-text);
+}
+
+.camp-muted {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--camp-text-muted);
+}
+
+.camp-mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Rarity Frame Hooks */
+.camp-rarity-normal {
+  border-color: var(--camp-normal-border);
+}
+
+.camp-rarity-magic {
+  border-color: var(--camp-magic-border);
+  box-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 0 0 0 2px rgba(78, 174, 245, 0.22);
+}
+
+.camp-rarity-rare {
+  border-color: var(--camp-rare-border);
+  box-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 0 0 0 2px rgba(229, 184, 92, 0.24);
+}
+
+.camp-rarity-unique {
+  border-color: var(--camp-unique-border);
+  box-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 0 0 0 2px rgba(240, 82, 122, 0.34);
+}
+
+.camp-tag-normal {
+  color: var(--camp-normal);
+  background: var(--camp-normal-bg);
+  border-color: var(--camp-normal-border);
+}
+
+.camp-tag-magic {
+  color: var(--camp-magic);
+  background: var(--camp-magic-bg);
+  border-color: var(--camp-magic-border);
+}
+
+.camp-tag-rare {
+  color: var(--camp-rare);
+  background: var(--camp-rare-bg);
+  border-color: var(--camp-rare-border);
+}
+
+.camp-tag-unique {
+  color: var(--camp-unique);
+  background: var(--camp-unique-bg);
+  border-color: var(--camp-unique-border);
+}
+
+/* ==========================================================================
+   1. Class Select — 16-Bit Tavern Party / Tarot Sheet
+   ========================================================================== */
+
+.camp-class-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 6px 0 18px;
+}
+
+.camp-hero-banner {
+  background: var(--camp-boss-bg);
+  border: 3px solid var(--camp-brass-px);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 18px 20px;
+  text-align: center;
+  box-shadow: var(--camp-px-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  align-items: center;
+}
+
+.camp-hero-eyebrow {
+  font-family: var(--camp-font-px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--camp-eyebrow);
+}
+
+.camp-hero-title {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: clamp(1.25rem, 2.7vw, 1.72rem);
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.2;
+  color: var(--camp-text);
+  text-shadow: var(--camp-title-shadow);
+}
+
+.camp-class-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.camp-tarot-card {
+  --camp-tilt-x: 0deg;
+  --camp-tilt-y: 0deg;
+  position: relative;
+  background: var(--camp-panel-bg);
+  border: 3px solid var(--camp-brass-px);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 16px 14px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  box-shadow: var(--camp-px-shadow);
+  transform: none;
+  transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 90ms linear, box-shadow 90ms steps(2);
+}
+
+/* GPU-accelerated 3D pointer tilt (vars written by campaign-ui.js on fine pointers only) */
+.camp-tarot-card:hover {
+  transform: perspective(900px) rotateX(var(--camp-tilt-x)) rotateY(var(--camp-tilt-y)) translateY(-3px);
+  border-color: var(--camp-accent-text);
+  box-shadow:
+    0 7px 0 var(--camp-shadow-color),
+    0 0 0 2px var(--camp-brass-px);
+}
+
+.camp-tarot-card.is-tilting {
+  will-change: transform;
+  transition: transform 70ms linear, border-color 90ms linear, box-shadow 90ms steps(2);
+}
+
+/* Crisp pixel corner rivets */
+.camp-tarot-card::before,
+.camp-tarot-card::after {
+  content: "";
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  background: var(--camp-brass-px);
+  box-shadow: 0 0 0 1px var(--camp-ink);
+  pointer-events: none;
+}
+
+.camp-tarot-card::before {
+  top: 6px;
+  left: 6px;
+}
+
+.camp-tarot-card::after {
+  bottom: 6px;
+  right: 6px;
+}
+
+.camp-tarot-crest {
+  width: 60px;
+  height: 60px;
+  border-radius: 2px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-brass-px);
+  box-shadow:
+    0 3px 0 var(--camp-ink),
+    inset 2px 2px 0 rgba(255, 255, 255, 0.12),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: var(--camp-eyebrow);
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.camp-tarot-portrait {
+  padding: 4px;
+  border-color: var(--camp-brass-px);
+  background: var(--camp-portrait-bg);
+}
+
+.camp-tarot-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.camp-tarot-subtitle {
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--camp-accent-text);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.camp-tarot-box {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: var(--camp-px-inset);
+}
+
+.camp-tarot-box-label {
+  font-family: var(--camp-font-px);
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--camp-eyebrow);
+}
+
+.camp-tarot-box strong {
+  font-family: var(--font-sans);
+  font-size: 0.9rem;
+  color: var(--camp-text);
+}
+
+.camp-tarot-box p {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--camp-text-muted);
+  line-height: 1.4;
+}
+
+.camp-tarot-footer {
+  margin-top: auto;
+  padding-top: 4px;
+}
+
+/* ==========================================================================
+   2. Hub Top Bar, Poker Chips, Chapter Tabs, Boss Banner & Branching Map
+   ========================================================================== */
+
+.camp-hub-bar {
+  background: var(--camp-wood);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  box-shadow: var(--camp-px-shadow);
+}
+
+.camp-hub-identity {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.camp-class-badge {
+  padding: 2px 8px 2px 3px;
+  gap: 7px;
+}
+
+.camp-mini-portrait {
+  display: block;
+  flex-shrink: 0;
+  border: 2px solid var(--camp-ink);
+  background: var(--camp-portrait-bg);
+  border-radius: 0;
+}
+
+.camp-chips-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: var(--camp-wood-deep);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: var(--camp-px-inset);
+}
+
+.camp-chip-token {
+  width: 18px;
+  height: 18px;
+  border-radius: 2px;
+  background: var(--camp-chip-off);
+  border: 2px solid var(--camp-wood-border);
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.camp-chip-token.is-filled {
+  background: var(--camp-chip-on);
+  border: 2px solid var(--camp-chip-rim);
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.camp-chapter-tabs {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: var(--camp-wood);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 5px;
+  box-shadow: var(--camp-px-shadow);
+}
+
+.camp-tab-btn {
+  flex: 1 1 130px;
+  min-height: 40px;
+  padding: 7px 10px;
+  border-radius: 2px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--camp-text-muted);
+  font-family: var(--camp-font-px);
+  font-size: 0.76rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  transition: background 90ms linear, color 90ms linear, border-color 90ms linear;
+}
+
+.camp-tab-btn:hover:not(:disabled) {
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  border-color: var(--camp-wood-border);
+}
+
+.camp-tab-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--camp-ink);
+  box-shadow:
+    0 2px 0 var(--camp-ink),
+    inset 2px 2px 0 rgba(255, 255, 255, 0.28),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.24);
+}
+
+.camp-tab-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Sticky Chapter Boss Banner */
+.camp-boss-banner {
+  position: sticky;
+  top: 6px;
+  z-index: 5;
+  background: var(--camp-boss-bg);
+  border: 3px solid var(--camp-boss-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  box-shadow: var(--camp-px-shadow);
+}
+
+.camp-boss-diorama {
+  border-width: 2px;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.camp-boss-diorama .camp-diorama-img {
+  max-height: 112px;
+}
+
+.camp-boss-banner-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.camp-boss-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1 1 300px;
+  min-width: 0;
+}
+
+.camp-boss-portrait {
+  padding: 3px;
+  border-color: var(--camp-boss-border);
+}
+
+.camp-boss-emblem {
+  width: 52px;
+  height: 52px;
+  border-radius: 2px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-boss-border);
+  box-shadow:
+    0 3px 0 var(--camp-ink),
+    inset 2px 2px 0 rgba(255, 255, 255, 0.12),
+    inset -2px -2px 0 rgba(0, 0, 0, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.camp-boss-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.camp-boss-eyebrow {
+  font-family: var(--camp-font-px);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--camp-eyebrow);
+}
+
+.camp-boss-title {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: 0.98rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  color: var(--camp-text);
+  text-shadow: var(--camp-title-shadow);
+}
+
+.camp-boss-desc {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  color: var(--camp-text-muted);
+  line-height: 1.38;
+}
+
+/* 7-Row Branching Tabletop RPG Map Canvas */
+.camp-map-wrap {
+  position: relative;
+  background-color: var(--camp-felt-px);
+  background-image:
+    linear-gradient(to right, var(--camp-map-grid) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--camp-map-grid) 1px, transparent 1px);
+  background-size: 20px 20px;
+  border: 3px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 18px 14px;
+  box-shadow: var(--camp-px-shadow);
+  overflow: hidden;
+}
+
+.camp-map-board {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 860px;
+  margin: 0 auto;
+}
+
+.camp-map-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* SVG Map Path Semantics:
+ * Default (locked future path): dashed muted slate
+ * .is-avail (unlocked path to an available node): solid glowing gold
+ * .is-done (already traversed path): solid bright mint/emerald
+ */
+.camp-map-edge {
+  stroke: var(--camp-line-stroke);
+  stroke-width: 3;
+  stroke-dasharray: 6 5;
+  fill: none;
+  stroke-linecap: butt;
+}
+
+.camp-map-edge.is-avail {
+  stroke: var(--camp-line-active);
+  stroke-width: 3.5;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px var(--camp-line-active-glow));
+}
+
+.camp-map-edge.is-done {
+  stroke: var(--camp-line-done);
+  stroke-width: 3.5;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 3px var(--camp-line-done-glow));
+}
+
+.camp-map-row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  gap: 16px;
+}
+
+@keyframes camp-node-pulse {
+  0%, 100% {
+    box-shadow:
+      0 4px 0 var(--camp-shadow-color),
+      0 0 0 2px var(--camp-node-avail-border),
+      inset 2px 2px 0 var(--camp-bevel-hi),
+      inset -2px -2px 0 var(--camp-bevel-lo);
+  }
+  50% {
+    box-shadow:
+      0 4px 0 var(--camp-shadow-color),
+      0 0 0 4px var(--camp-node-avail-border),
+      inset 2px 2px 0 var(--camp-bevel-hi),
+      inset -2px -2px 0 var(--camp-bevel-lo);
+  }
+}
+
+.camp-node-btn {
+  position: relative;
+  flex: 0 1 256px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 9px 11px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-wood-border);
+  border-left-width: 5px;
+  outline: 2px solid var(--camp-ink);
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--camp-px-shadow);
+  transition: transform 75ms steps(2), border-color 110ms linear;
+}
+
+.camp-node-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+}
+
+.camp-node-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 2px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 rgba(0, 0, 0, 0.36);
+}
+
+.camp-node-btn.is-available {
+  background: var(--camp-node-avail-bg);
+  border-color: var(--camp-node-avail-border);
+  animation: camp-node-pulse 2s steps(4) infinite;
+}
+
+.camp-node-btn.is-completed {
+  background: var(--camp-node-done-bg);
+  border-color: var(--camp-node-done-border);
+}
+
+.camp-node-btn.is-locked {
+  background: var(--camp-node-lock-bg);
+  border-color: var(--camp-node-lock-border);
+  color: var(--camp-node-lock-text);
+  cursor: not-allowed;
+  box-shadow: 0 3px 0 var(--camp-shadow-color);
+}
+
+/* Distinct Chapter Map Node-Type Accents */
+.camp-node-btn.is-kind-objective {
+  border-left-color: var(--camp-kind-objective);
+}
+.camp-node-btn.is-kind-objective .camp-node-icon {
+  border-color: var(--camp-kind-objective);
+  background: var(--camp-kind-objective-bg);
+}
+.camp-node-btn.is-kind-objective:not(.is-locked) .camp-node-kind {
+  color: var(--camp-kind-objective);
+}
+
+.camp-node-btn.is-kind-drill {
+  border-left-color: var(--camp-kind-drill);
+}
+.camp-node-btn.is-kind-drill .camp-node-icon {
+  border-color: var(--camp-kind-drill);
+  background: var(--camp-kind-drill-bg);
+}
+.camp-node-btn.is-kind-drill:not(.is-locked) .camp-node-kind {
+  color: var(--camp-kind-drill);
+}
+
+.camp-node-btn.is-kind-skill_trial {
+  border-left-color: var(--camp-kind-trial);
+}
+.camp-node-btn.is-kind-skill_trial .camp-node-icon {
+  border-color: var(--camp-kind-trial);
+  background: var(--camp-kind-trial-bg);
+}
+.camp-node-btn.is-kind-skill_trial:not(.is-locked) .camp-node-kind {
+  color: var(--camp-kind-trial);
+}
+
+.camp-node-btn.is-kind-forge {
+  border-left-color: var(--camp-kind-forge);
+}
+.camp-node-btn.is-kind-forge .camp-node-icon {
+  border-color: var(--camp-kind-forge);
+  background: var(--camp-kind-forge-bg);
+}
+.camp-node-btn.is-kind-forge:not(.is-locked) .camp-node-kind {
+  color: var(--camp-kind-forge);
+}
+
+.camp-node-btn.is-kind-rival {
+  border-left-color: var(--camp-kind-rival);
+}
+.camp-node-btn.is-kind-rival .camp-node-icon {
+  border-color: var(--camp-kind-rival);
+  background: var(--camp-kind-rival-bg);
+}
+.camp-node-btn.is-kind-rival:not(.is-locked) .camp-node-kind {
+  color: var(--camp-kind-rival);
+}
+
+/* Boss Node: Royal Crimson-Gold Double-Bevel Accent */
+.camp-node-btn.is-boss,
+.camp-node-btn.is-kind-boss {
+  flex: 0 1 370px;
+  border: 2px solid var(--camp-boss-border);
+  border-left-width: 6px;
+  border-left-color: var(--camp-boss-crimson);
+  outline: 2px solid var(--camp-ink);
+  box-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    inset 0 0 0 2px var(--camp-boss-crimson),
+    inset 4px 4px 0 var(--camp-bevel-hi),
+    inset -4px -4px 0 var(--camp-bevel-lo);
+}
+
+.camp-node-btn.is-boss .camp-node-icon,
+.camp-node-btn.is-kind-boss .camp-node-icon {
+  border-color: var(--camp-boss-border);
+  background: var(--camp-kind-boss-bg);
+}
+
+.camp-node-btn.is-boss:not(.is-locked) .camp-node-kind,
+.camp-node-btn.is-kind-boss:not(.is-locked) .camp-node-kind {
+  color: var(--camp-eyebrow);
+}
+
+.camp-node-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 2px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: 0 2px 0 var(--camp-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.12rem;
+  flex-shrink: 0;
+}
+
+.camp-node-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.camp-node-kind {
+  font-family: var(--camp-font-px);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--camp-eyebrow);
+}
+
+.camp-node-btn.is-completed .camp-node-kind {
+  color: var(--camp-accent-text);
+}
+
+.camp-node-btn.is-locked .camp-node-kind {
+  color: var(--camp-node-lock-text);
+}
+
+.camp-node-title {
+  font-family: var(--camp-font-px);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camp-node-sub {
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  line-height: 1.25;
+  color: var(--camp-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camp-node-btn.is-locked .camp-node-sub {
+  color: var(--camp-node-lock-text);
+}
+
+.camp-node-status {
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+/* ==========================================================================
+   3. Endless Atlas Browser
+   ========================================================================== */
+
+.camp-atlas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.camp-atlas-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 12px;
+}
+
+.camp-atlas-pager {
+  justify-content: center;
+  margin-top: 8px;
+}
+
+.camp-seed-card {
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--camp-px-shadow);
+}
+
+.camp-seed-stats {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+/* ==========================================================================
+   4. In-Encounter Campaign HUD (Desktop Left/Right, Build Strip & Mobile Dock)
+   ========================================================================== */
+
+.camp-obj-bar-wrap {
+  position: relative;
+  height: 12px;
+  border-radius: 0;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-ink);
+  box-shadow: var(--camp-px-inset);
+  overflow: visible;
+}
+
+.camp-obj-bar-fill {
+  height: 100%;
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--accent) 0px,
+    var(--accent) 10px,
+    var(--amber) 10px,
+    var(--amber) 12px
+  );
+  transition: width 160ms steps(8);
+}
+
+.camp-obj-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  background: var(--camp-text);
+  border: 1px solid var(--camp-ink);
+  border-radius: 0;
+  pointer-events: none;
+}
+
+.camp-obj-tick.is-jackpot {
+  background: var(--amber);
+}
+
+.camp-obj-targets {
+  display: flex;
+  justify-content: space-between;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--camp-text-muted);
+}
+
+.camp-boss-hud {
+  background: var(--camp-boss-bg);
+  border: 2px solid var(--camp-boss-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-hp-track {
+  height: 10px;
+  border-radius: 0;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-ink);
+  overflow: hidden;
+}
+
+.camp-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #b32240 0%, #ff6b7a 100%);
+  transition: width 180ms steps(8);
+}
+
+.camp-hot-quad {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  background: var(--camp-rare-bg);
+  border: 2px solid var(--camp-rare-border);
+  color: var(--camp-rare);
+  font-family: var(--camp-font-px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+/* Lower-Left Desktop Build Summary Card (.camp-build-strip) */
+.camp-build-strip {
+  background: var(--camp-wood);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--camp-px-shadow-sm);
+  min-width: 0;
+}
+
+.camp-build-head {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.camp-build-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.camp-build-passive {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 0.74rem;
+  line-height: 1.35;
+  color: var(--camp-text-muted);
+}
+
+.camp-build-gear {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.camp-build-attrs {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.camp-gear-chip {
+  padding: 4px 6px;
+  min-height: 28px;
+  justify-content: center;
+}
+
+.camp-build-slot {
+  min-height: 36px;
+  padding: 4px;
+  border-radius: 2px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: 0 2px 0 var(--camp-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  font-size: 0.72rem;
+  color: var(--camp-text);
+}
+
+/* Energy Bar & Active Skills */
+.camp-energy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.camp-energy-pips {
+  display: flex;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.camp-energy-pip {
+  flex: 1;
+  height: 12px;
+  border-radius: 0;
+  background: var(--camp-energy-bg);
+  border: 2px solid var(--camp-ink);
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.45);
+  transition: background 110ms steps(2), border-color 110ms linear;
+}
+
+.camp-energy-pip.is-lit {
+  background: var(--camp-energy-fill);
+  border-color: var(--camp-energy);
+  box-shadow:
+    inset 1px 1px 0 rgba(255, 255, 255, 0.45),
+    0 0 6px rgba(103, 232, 249, 0.35);
+}
+
+.camp-skill-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.camp-skill-btn {
+  width: 100%;
+  min-height: 52px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-btn-border);
+  outline: 2px solid var(--camp-ink);
+  background: var(--camp-btn-bg);
+  color: var(--camp-text);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  box-shadow: var(--camp-px-shadow-sm);
+  transition: transform 65ms steps(2), border-color 90ms linear, filter 90ms linear;
+}
+
+.camp-skill-btn:hover:not(:disabled) {
+  border-color: var(--camp-brass-px);
+  filter: brightness(1.06);
+}
+
+.camp-skill-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 rgba(0, 0, 0, 0.38);
+}
+
+.camp-skill-btn.is-targeting {
+  border-color: var(--camp-rare-border);
+  background: var(--camp-rare-bg);
+  color: var(--camp-rare);
+  box-shadow:
+    0 3px 0 var(--camp-shadow-color),
+    0 0 0 2px var(--camp-rare-border);
+}
+
+.camp-skill-btn:disabled {
+  background: var(--camp-btn-disabled-bg);
+  border-color: var(--camp-wood-border);
+  color: var(--camp-btn-disabled-text);
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+  cursor: not-allowed;
+}
+
+.camp-skill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+}
+
+.camp-skill-name {
+  font-family: var(--camp-font-px);
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+}
+
+.camp-skill-cost {
+  font-size: 0.74rem;
+  font-weight: 900;
+  padding: 2px 6px;
+  border-radius: 2px;
+  background: var(--camp-energy-bg);
+  border: 2px solid var(--camp-energy);
+  color: var(--camp-energy);
+}
+
+.camp-skill-sub {
+  font-family: var(--font-sans);
+  font-size: 0.73rem;
+  color: var(--camp-text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+}
+
+.camp-skill-btn.is-targeting .camp-skill-sub {
+  color: var(--camp-rare);
+}
+
+.camp-skill-btn:disabled .camp-skill-sub {
+  color: var(--camp-btn-disabled-text);
+}
+
+.camp-submode-row {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.camp-submode-btn {
+  flex: 1;
+  min-height: 36px;
+  padding: 4px 8px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-wood-border);
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+}
+
+.camp-submode-btn.is-active {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--camp-ink);
+}
+
+.camp-targeting-banner {
+  background: var(--camp-rare-bg);
+  border: 2px solid var(--camp-rare-border);
+  outline: 2px solid var(--camp-ink);
+  color: var(--camp-rare);
+  border-radius: 2px;
+  padding: 7px 9px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+/* Signature Verb (Hold / Redeal) & Next-Tray Preview SVG Strip */
+.camp-verb-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-brass-px);
+  box-shadow: var(--camp-px-inset);
+}
+
+.camp-mini-piece-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.camp-mini-piece-slot {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  min-height: 54px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: var(--camp-px-inset);
+}
+
+.camp-mini-piece-slot.is-locked {
+  border-style: dashed;
+  color: var(--camp-text-muted);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.camp-piece-svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+/* Turn-Locked Rival Mini-Board Card */
+.camp-rival-card {
+  border-color: var(--camp-danger-border);
+}
+
+.camp-rival-layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.camp-rival-canvas {
+  width: 168px;
+  height: 168px;
+  border-radius: 2px;
+  display: block;
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  background: var(--camp-felt-deep);
+}
+
+.camp-rival-scores {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  padding: 6px 8px;
+}
+
+.camp-rival-scores strong {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.camp-pot-pill {
+  width: 100%;
+  text-align: center;
+  padding: 5px 8px;
+  border-radius: 2px;
+  background: var(--camp-rare-bg);
+  border: 2px solid var(--camp-rare-border);
+  color: var(--camp-rare);
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+/* Coach Ghost Replay Bar */
+.camp-coach-bar {
+  width: 100%;
+  max-width: 580px;
+  margin: 8px auto 0;
+  background: var(--camp-wood);
+  border: 2px solid var(--camp-accent-text);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  box-shadow: var(--camp-px-shadow);
+}
+
+/* Compact Mobile Campaign HUD & Full-Width Action Dock */
+.camp-mobile-hud {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 7px 9px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-mobile-bar,
+.camp-mobile-dock {
+  width: 100%;
+  max-width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+  background: var(--camp-wood);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 6px 8px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-mobile-bar > .camp-row:first-child,
+.camp-mobile-dock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-height: 26px;
+  max-height: 30px;
+}
+
+.camp-mobile-bar .camp-energy-pips,
+.camp-mobile-dock .camp-energy-pips {
+  gap: 3px;
+}
+
+.camp-mobile-bar .camp-energy-pip,
+.camp-mobile-dock .camp-energy-pip {
+  height: 10px;
+}
+
+.camp-mobile-bar > .camp-row:first-child .camp-pill,
+.camp-mobile-dock-head .camp-pill {
+  white-space: nowrap;
+  flex-shrink: 0;
+  padding: 2px 6px;
+  font-size: 0.64rem;
+}
+
+.camp-mobile-skill-row,
+.camp-mobile-dock-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+  gap: 6px;
+  width: 100%;
+}
+
+.camp-mobile-skill-btn {
+  min-height: 44px;
+  min-width: 0;
+  padding: 5px 6px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-btn-border);
+  outline: 2px solid var(--camp-ink);
+  background: var(--camp-btn-bg);
+  color: var(--camp-text);
+  font-family: var(--camp-font-px);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.15;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  box-shadow:
+    0 3px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  transition: transform 60ms steps(2);
+}
+
+.camp-mobile-skill-btn:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--camp-shadow-color);
+}
+
+.camp-mobile-skill-btn.is-targeting {
+  background: var(--camp-rare-bg);
+  border-color: var(--camp-rare-border);
+  color: var(--camp-rare);
+}
+
+.camp-mobile-skill-btn:disabled {
+  background: var(--camp-btn-disabled-bg);
+  border-color: var(--camp-wood-border);
+  color: var(--camp-btn-disabled-text);
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+  cursor: not-allowed;
+}
+
+/* ==========================================================================
+   5. Campaign Modals (Briefing, Wager, Drill, Tarot Card Flip, Character/Forge)
+   ========================================================================== */
+
+.camp-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(8, 6, 14, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  z-index: 45;
+  overflow-y: auto;
+}
+
+.camp-modal {
+  background: var(--camp-panel-bg);
+  color: var(--camp-text);
+  border: 3px solid var(--camp-brass-px);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 18px;
+  width: min(680px, calc(100vw - 24px));
+  max-width: 100%;
+  max-height: 90dvh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--camp-brass-px) var(--camp-panel-sub);
+  box-shadow:
+    0 6px 0 var(--camp-shadow-color),
+    inset 2px 2px 0 var(--camp-bevel-hi),
+    inset -2px -2px 0 var(--camp-bevel-lo);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.camp-modal::-webkit-scrollbar {
+  width: 8px;
+}
+
+.camp-modal::-webkit-scrollbar-track {
+  background: var(--camp-panel-sub);
+  border-left: 2px solid var(--camp-ink);
+}
+
+.camp-modal::-webkit-scrollbar-thumb {
+  background: var(--camp-brass-px);
+  border: 2px solid var(--camp-ink);
+}
+
+.camp-modal-wide {
+  width: min(860px, calc(100vw - 24px));
+}
+
+.camp-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  border-bottom: 2px solid var(--camp-wood-border);
+  padding-bottom: 10px;
+}
+
+.camp-wager-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(185px, 1fr));
+  gap: 8px;
+}
+
+.camp-wager-card {
+  min-height: 64px;
+  padding: 9px 10px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-wood-border);
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 3px 0 var(--camp-shadow-color);
+  transition: border-color 90ms linear, background 90ms linear;
+}
+
+.camp-wager-card.is-selected {
+  border-color: var(--camp-rare-border);
+  background: var(--camp-rare-bg);
+  color: var(--camp-text);
+  box-shadow:
+    0 3px 0 var(--camp-shadow-color),
+    0 0 0 2px var(--camp-rare-border);
+}
+
+.camp-wager-card.is-selected .camp-muted {
+  color: var(--camp-rare);
+}
+
+.camp-wager-card:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.camp-wager-head {
+  width: 100%;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+
+.camp-wager-name {
+  font-family: var(--camp-font-px);
+  font-size: 0.74rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--camp-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: break-word;
+}
+
+.camp-forge-empty-hint {
+  padding: 10px 12px;
+  border: 2px dashed var(--camp-wood-border);
+  border-radius: 2px;
+  background: var(--camp-panel-sub);
+  color: var(--camp-text-muted);
+}
+
+.camp-select {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: var(--camp-px-inset);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.camp-select:focus-visible {
+  outline: 3px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* 3D Face-Down Tarot Loot Card Flip (with 16-Bit Pixel Card Back Artwork) */
+.camp-loot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  perspective: 1100px;
+}
+
+.camp-flip-wrap {
+  min-height: 224px;
+  perspective: 1100px;
+}
+
+.camp-flip-card {
+  position: relative;
+  width: 100%;
+  min-height: 224px;
+  transform-style: preserve-3d;
+  -webkit-transform-style: preserve-3d;
+  transition: transform 520ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  will-change: transform;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  display: block;
+}
+
+.camp-flip-card.is-flipped {
+  transform: rotateY(180deg);
+  cursor: default;
+}
+
+.camp-flip-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  border-radius: 2px;
+  padding: 13px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 3px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  box-shadow: var(--camp-px-shadow);
+  overflow: hidden;
+}
+
+.camp-flip-back {
+  background: var(--camp-card-back);
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* Full-bleed pixel-art Tarot / Royal card back with crisp bottom label strip */
+.camp-card-back-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.camp-flip-back:has(.camp-card-back-img) {
+  padding: 0;
+  justify-content: flex-end;
+  gap: 0;
+}
+
+.camp-flip-back:has(.camp-card-back-img) .camp-card-back-img {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.camp-flip-back:has(.camp-card-back-img) > :not(.camp-card-back-img) {
+  position: relative;
+  z-index: 1;
+}
+
+.camp-flip-label,
+.camp-flip-back-label,
+.camp-card-back-label,
+.camp-flip-back:has(.camp-card-back-img) > span:last-child:not(.camp-card-back-img) {
+  width: 100%;
+  padding: 6px 8px;
+  background: rgba(12, 9, 18, 0.9);
+  color: #ffd773;
+  border-top: 2px solid var(--camp-brass-px);
+  font-family: var(--camp-font-px);
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.camp-flip-back:has(.camp-card-back-img) .camp-pill {
+  margin-bottom: 6px;
+}
+
+.camp-flip-back-emblem {
+  width: 54px;
+  height: 54px;
+  border-radius: 2px;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-brass-px);
+  box-shadow: 0 3px 0 var(--camp-ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.5rem;
+  color: var(--camp-eyebrow);
+}
+
+.camp-flip-front {
+  background: var(--camp-panel-sub);
+  transform: rotateY(180deg);
+  justify-content: space-between;
+}
+
+.camp-loot-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 10px;
+  margin: 2px auto;
+  background: var(--camp-portrait-bg);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.camp-flip-card.camp-rarity-magic .camp-flip-back,
+.camp-flip-card.camp-rarity-magic .camp-flip-front {
+  border-color: var(--camp-magic-border);
+}
+
+.camp-flip-card.camp-rarity-rare .camp-flip-back,
+.camp-flip-card.camp-rarity-rare .camp-flip-front {
+  border-color: var(--camp-rare-border);
+}
+
+.camp-flip-card.camp-rarity-unique .camp-flip-back,
+.camp-flip-card.camp-rarity-unique .camp-flip-front {
+  border-color: var(--camp-unique-border);
+}
+
+.camp-affix-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  color: var(--camp-text);
+}
+
+/* Character / Gear / Skills / Forge Modal */
+.camp-attr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.camp-attr-card {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-attr-pips {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+
+.camp-attr-pip {
+  height: 9px;
+  border-radius: 0;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-ink);
+}
+
+.camp-attr-pip.is-lit {
+  background: var(--accent);
+  border-color: var(--camp-ink);
+}
+
+.camp-attr-pip.is-bp {
+  border-color: var(--camp-brass-px);
+}
+
+.camp-gear-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.camp-binder-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+
+.camp-item-card {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-item-card.is-selected {
+  outline-color: var(--accent);
+  box-shadow:
+    0 3px 0 var(--camp-shadow-color),
+    0 0 0 2px var(--accent);
+}
+
+.camp-spirit-track {
+  height: 12px;
+  border-radius: 0;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-spirit);
+  box-shadow: var(--camp-px-inset);
+  overflow: hidden;
+}
+
+.camp-spirit-fill {
+  height: 100%;
+  background: var(--camp-spirit-fill);
+  transition: width 160ms steps(8);
+}
+
+.camp-support-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 8px;
+}
+
+.camp-support-btn {
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 2px;
+  border: 2px solid var(--camp-wood-border);
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-shadow: 0 3px 0 var(--camp-shadow-color);
+}
+
+.camp-support-btn.is-socketed {
+  border-color: var(--camp-spirit);
+  background: var(--camp-corrupt-bg);
+}
+
+.camp-support-btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  border-style: dashed;
+  background: var(--camp-panel-bg);
+  box-shadow: none;
+}
+
+.camp-support-btn:disabled .px-icon {
+  filter: grayscale(0.7);
+}
+
+/* Crisp short reason tag on disabled support gems (Locked / Needs Spirit / Incompatible / 2/2 Full) */
+.camp-sup-reason {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 1px 0 2px;
+  padding: 2px 6px;
+  border-radius: 2px;
+  font-family: var(--camp-font-px);
+  font-size: 0.6rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: var(--camp-text);
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+}
+
+.camp-sup-reason[data-reason="spirit_cap"] {
+  color: var(--camp-corrupt);
+  background: var(--camp-corrupt-bg);
+  border-color: var(--camp-corrupt-border);
+}
+
+.camp-sup-reason[data-reason="incompatible"],
+.camp-sup-reason[data-reason="no_skill"],
+.camp-sup-reason[data-reason="invalid_support"] {
+  color: var(--camp-danger);
+  background: var(--camp-danger-bg);
+  border-color: var(--camp-danger-border);
+}
+
+.camp-sup-reason[data-reason="sockets_full"] {
+  color: var(--camp-rare);
+  background: var(--camp-rare-bg);
+  border-color: var(--camp-rare-border);
+}
+
+.camp-forge-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+  gap: 8px;
+}
+
+.camp-drill-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+/* ==========================================================================
+   6. Tactile Pixel Juice — 3D Tarot, Foil, Living Dioramas & Micro-Motion
+   (Every animation below is disabled under html[data-reduced-motion="true"])
+   ========================================================================== */
+
+/* --- Tarot class card: diagonal golden sheen + stepped portrait hop --- */
+.camp-tarot-sheen {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.camp-tarot-sheen::before {
+  content: "";
+  position: absolute;
+  top: -25%;
+  bottom: -25%;
+  left: 0;
+  width: 42%;
+  background: linear-gradient(105deg,
+      transparent 0 28%,
+      rgba(255, 215, 115, 0.26) 28% 40%,
+      rgba(255, 248, 214, 0.5) 40% 50%,
+      rgba(255, 215, 115, 0.26) 50% 62%,
+      transparent 62% 100%);
+  transform: translateX(-180%) skewX(-16deg);
+  opacity: 0;
+}
+
+.camp-tarot-card:hover .camp-tarot-sheen::before {
+  animation: campSheenSweep 680ms steps(10) 1 both;
+}
+
+@keyframes campSheenSweep {
+  0% { transform: translateX(-180%) skewX(-16deg); opacity: 1; }
+  92% { opacity: 1; }
+  100% { transform: translateX(340%) skewX(-16deg); opacity: 0; }
+}
+
+.camp-tarot-card:hover .camp-tarot-portrait .px-portrait {
+  animation: campPortraitHop 420ms steps(2) infinite alternate;
+}
+
+@keyframes campPortraitHop {
+  from { transform: translateY(0); }
+  to { transform: translateY(-4px); }
+}
+
+/* --- Animated 2-frame diorama banners (pixelBanner) + candle-warm pixel vignette --- */
+.px-banner-anim {
+  image-rendering: crisp-edges;
+  image-rendering: pixelated;
+}
+
+/* Cover-crop like the static <img>: frames scale by width, centred vertically */
+.camp-diorama-banner .px-banner-anim {
+  background-size: 200% auto !important;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .camp-diorama-banner .px-banner-anim {
+    animation: campBannerFrames 1.1s steps(1, end) infinite;
+  }
+}
+
+@keyframes campBannerFrames {
+  0%, 49.99% { background-position: 0% 50%; }
+  50%, 100% { background-position: 100% 50%; }
+}
+
+.camp-diorama-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 70% 90% at 50% 115%, rgba(255, 168, 64, 0.2), transparent 70%),
+    linear-gradient(90deg, rgba(12, 9, 18, 0.42) 0, transparent 9%, transparent 91%, rgba(12, 9, 18, 0.42) 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 215, 115, 0.16),
+    inset 0 -6px 0 rgba(12, 9, 18, 0.28);
+  animation: campCandleFlicker 1.3s steps(2) infinite;
+}
+
+@keyframes campCandleFlicker {
+  0%, 100% { opacity: 0.82; }
+  50% { opacity: 1; }
+}
+
+/* --- Living portraits: 2-frame stepped breathing on active Boss / Hero / Rival --- */
+.camp-boss-portrait .px-portrait,
+.camp-boss-hud .camp-portrait-frame .px-portrait,
+.camp-build-strip .camp-portrait-frame .px-portrait,
+.camp-rival-card .camp-portrait-frame .px-portrait {
+  animation: campPixelBob 1.6s steps(1, end) infinite;
+}
+
+.camp-build-strip .camp-portrait-frame .px-portrait {
+  animation-delay: -0.8s;
+}
+
+.camp-rival-card .camp-portrait-frame .px-portrait {
+  animation-duration: 1.2s;
+}
+
+@keyframes campPixelBob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-2px); }
+}
+
+/* --- Energy pips pulse gold when the bar is full --- */
+.camp-energy-pips.is-full .camp-energy-pip.is-lit {
+  animation: campPipPulse 1s steps(2) infinite;
+}
+
+@keyframes campPipPulse {
+  0%, 100% {
+    box-shadow:
+      inset 1px 1px 0 rgba(255, 255, 255, 0.45),
+      0 0 6px rgba(103, 232, 249, 0.35);
+  }
+  50% {
+    border-color: var(--camp-brass-px);
+    box-shadow:
+      inset 1px 1px 0 rgba(255, 255, 255, 0.6),
+      0 0 0 2px var(--camp-brass-px),
+      0 0 10px rgba(255, 215, 115, 0.55);
+  }
+}
+
+/* --- Modal pixel-pop entrance (first open only; class set by campaign-ui.js) --- */
+.camp-modal.is-entering {
+  animation: campModalPop 240ms steps(4) backwards;
+}
+
+@keyframes campModalPop {
+  0% { transform: translateY(10px) scale(0.92); opacity: 0; }
+  60% { transform: translateY(-2px) scale(1.02); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* --- Rival makes a move: card flash + score pulse (one-shot) --- */
+.camp-rival-card.is-rival-moved {
+  animation: campRivalFlash 520ms steps(4) 1;
+}
+
+.camp-rival-card.is-rival-moved .camp-rival-score-val,
+.camp-pill.is-rival-moved {
+  animation: campScorePulse 520ms steps(4) 1;
+}
+
+.camp-rival-score-val {
+  transform-origin: 50% 60%;
+}
+
+@keyframes campRivalFlash {
+  0%, 100% { box-shadow: var(--camp-px-shadow); }
+  30% {
+    box-shadow:
+      0 4px 0 var(--camp-shadow-color),
+      0 0 0 3px var(--camp-danger-border);
+  }
+}
+
+@keyframes campScorePulse {
+  0%, 100% { transform: scale(1); }
+  35% { transform: scale(1.22); color: var(--camp-danger); }
+}
+
+/* --- Roulette Queen Hot Quadrant spin (one-shot on rotation) --- */
+.camp-hot-quad.is-shifting {
+  animation: campQuadSpin 600ms steps(6) 1;
+}
+
+@keyframes campQuadSpin {
+  0% { transform: rotate(0) scale(1); }
+  33% { transform: rotate(-8deg) scale(1.14); }
+  66% { transform: rotate(8deg) scale(1.08); }
+  100% { transform: rotate(0) scale(1); }
+}
+
+/* --- 3D loot flip: idle hover rock on face-down cards --- */
+.camp-flip-wrap:has(> .camp-flip-card:not(.is-flipped)):hover,
+.camp-flip-wrap:has(> .camp-flip-card:not(.is-flipped):focus-visible) {
+  animation: campCardRock 720ms steps(1, end) infinite;
+}
+
+@keyframes campCardRock {
+  0%, 100% { transform: translateY(-2px) rotate(-1deg); }
+  50% { transform: translateY(-2px) rotate(1deg); }
+}
+
+/* --- Holographic pixel-foil glint sweep across revealed Rare & Unique fronts --- */
+.camp-flip-card.camp-rarity-rare .camp-flip-front::after,
+.camp-flip-card.camp-rarity-unique .camp-flip-front::after {
+  content: "";
+  position: absolute;
+  top: -40%;
+  bottom: -40%;
+  left: -60%;
+  width: 70%;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(112deg,
+      transparent 0 30%,
+      rgba(255, 228, 140, 0.32) 30% 40%,
+      rgba(255, 255, 255, 0.55) 40% 48%,
+      rgba(140, 236, 255, 0.32) 48% 58%,
+      transparent 58% 100%);
+  transform: translateX(0) skewX(-12deg);
+  opacity: 0;
+}
+
+.camp-flip-card.camp-rarity-unique .camp-flip-front::after {
+  background: linear-gradient(112deg,
+      transparent 0 26%,
+      rgba(255, 128, 214, 0.3) 26% 36%,
+      rgba(255, 238, 160, 0.5) 36% 44%,
+      rgba(255, 255, 255, 0.6) 44% 50%,
+      rgba(120, 236, 255, 0.36) 50% 60%,
+      transparent 60% 100%);
+}
+
+.camp-flip-card.is-flipped.camp-rarity-rare .camp-flip-front::after,
+.camp-flip-card.is-flipped.camp-rarity-unique .camp-flip-front::after {
+  animation: campFoilGlint 2.6s steps(14) 520ms infinite;
+}
+
+.camp-flip-card.is-flipped.camp-rarity-unique .camp-flip-front::after {
+  animation-duration: 2s;
+}
+
+/* Static holo tint grain on Unique fronts (subtle, contrast-safe) */
+.camp-flip-card.camp-rarity-unique .camp-flip-front {
+  background-image:
+    repeating-linear-gradient(135deg, rgba(255, 128, 214, 0.05) 0 4px, rgba(120, 236, 255, 0.05) 4px 8px);
+}
+
+@keyframes campFoilGlint {
+  0% { transform: translateX(0) skewX(-12deg); opacity: 1; }
+  50% { transform: translateX(300%) skewX(-12deg); opacity: 1; }
+  51%, 100% { transform: translateX(300%) skewX(-12deg); opacity: 0; }
+}
+
+/* --- Signature Verb (Hold): compact 2-row layout (label + held piece | button, hint below) --- */
+.camp-verb-hold {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.camp-verb-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.camp-verb-held {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.camp-verb-hint {
+  order: 3;
+  flex: 1 0 100%;
+  font-size: 0.7rem;
+  line-height: 1.25;
+}
+
+/* --- Desktop Right HUD tightening: Energy + Skills + Hold + Next Tray + Rival + Pot fit in 900px --- */
+@media (min-width: 1021px) {
+  #campaignRightHud {
+    gap: 10px;
+  }
+
+  #campaignRightHud .camp-card {
+    padding: 10px 11px;
+    gap: 8px;
+  }
+
+  #campaignRightHud .camp-skill-list {
+    gap: 6px;
+  }
+
+  #campaignRightHud .camp-skill-btn {
+    min-height: 48px;
+    padding: 6px 9px;
+  }
+
+  #campaignRightHud .camp-verb-box {
+    padding: 6px 8px;
+  }
+
+  #campaignRightHud .camp-mini-piece-slot {
+    min-height: 46px;
+  }
+
+  #campaignRightHud .camp-rival-layout {
+    gap: 6px;
+  }
+
+  #campaignRightHud .camp-rival-canvas {
+    width: 144px;
+    height: 144px;
+  }
+
+  #campaignRightHud .camp-rival-scores {
+    padding: 3px 8px;
+  }
+
+  #campaignRightHud .camp-rival-scores strong {
+    font-size: 0.98rem;
+  }
+
+  #campaignRightHud .camp-pot-pill {
+    padding: 4px 6px;
+    font-size: 0.6rem;
+    letter-spacing: 0.02em;
+    line-height: 1.25;
+  }
+}
+
+/* ==========================================================================
+   Reduced Motion Overrides
+   ========================================================================== */
+
+html[data-reduced-motion="true"] .camp-tarot-sheen::before,
+html[data-reduced-motion="true"] .camp-tarot-card:hover .camp-tarot-portrait .px-portrait,
+html[data-reduced-motion="true"] .camp-diorama-banner::after,
+html[data-reduced-motion="true"] .camp-diorama-banner .px-banner-anim,
+html[data-reduced-motion="true"] .px-banner-anim,
+html[data-reduced-motion="true"] .camp-boss-portrait .px-portrait,
+html[data-reduced-motion="true"] .camp-boss-hud .camp-portrait-frame .px-portrait,
+html[data-reduced-motion="true"] .camp-build-strip .camp-portrait-frame .px-portrait,
+html[data-reduced-motion="true"] .camp-rival-card .camp-portrait-frame .px-portrait,
+html[data-reduced-motion="true"] .camp-energy-pips.is-full .camp-energy-pip.is-lit,
+html[data-reduced-motion="true"] .camp-modal.is-entering,
+html[data-reduced-motion="true"] .camp-rival-card.is-rival-moved,
+html[data-reduced-motion="true"] .camp-rival-card.is-rival-moved .camp-rival-score-val,
+html[data-reduced-motion="true"] .camp-pill.is-rival-moved,
+html[data-reduced-motion="true"] .camp-hot-quad.is-shifting,
+html[data-reduced-motion="true"] .camp-flip-wrap,
+html[data-reduced-motion="true"] .camp-flip-card .camp-flip-front::after,
+html[data-reduced-motion="true"] .camp-rescue-banner {
+  animation: none !important;
+}
+
+html[data-reduced-motion="true"] .camp-diorama-banner .px-banner-anim {
+  background-position: 0% 50% !important;
+}
+
+html[data-reduced-motion="true"] .camp-tarot-card,
+html[data-reduced-motion="true"] .camp-tarot-card.is-tilting {
+  transition: border-color 90ms linear;
+}
+
+html[data-reduced-motion="true"] .camp-node-btn.is-available {
+  animation: none;
+  box-shadow:
+    0 4px 0 var(--camp-shadow-color),
+    0 0 0 3px var(--camp-node-avail-border);
+}
+
+html[data-reduced-motion="true"] .camp-tarot-card:hover,
+html[data-reduced-motion="true"] .camp-node-btn:hover:not(:disabled),
+html[data-reduced-motion="true"] .camp-node-btn:active:not(:disabled),
+html[data-reduced-motion="true"] .camp-skill-btn:active:not(:disabled),
+html[data-reduced-motion="true"] .camp-mobile-skill-btn:active:not(:disabled),
+html[data-reduced-motion="true"] .camp-root .bb-btn:active:not(:disabled),
+html[data-reduced-motion="true"] .camp-modal .bb-btn:active:not(:disabled),
+html[data-reduced-motion="true"] #campaignLeftHud .bb-btn:active:not(:disabled),
+html[data-reduced-motion="true"] #campaignRightHud .bb-btn:active:not(:disabled),
+html[data-reduced-motion="true"] #campaignMobileBar .bb-btn:active:not(:disabled),
+html[data-reduced-motion="true"] #campaignMobileHud .bb-btn:active:not(:disabled) {
+  transform: none;
+}
+
+html[data-reduced-motion="true"] .camp-flip-card,
+html[data-reduced-motion="true"] .camp-obj-bar-fill,
+html[data-reduced-motion="true"] .camp-hp-fill,
+html[data-reduced-motion="true"] .camp-spirit-fill,
+html[data-reduced-motion="true"] .camp-energy-pip {
+  transition: none;
+}
+
+/* ==========================================================================
+   Responsive Mobile Breakpoints (Zero horizontal overflow down to 390px)
+   ========================================================================== */
+
+@media (max-width: 1020px) {
+  #campaignMobileBar {
+    width: 100%;
+    max-width: 580px;
+  }
+
+  #campaignMobileHud {
+    width: 100%;
+  }
+
+  .camp-class-grid,
+  .camp-attr-grid,
+  .camp-drill-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .camp-gear-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .camp-boss-banner {
+    position: static;
+    padding: 10px 12px;
+  }
+
+  .camp-map-wrap {
+    padding: 12px 8px;
+  }
+
+  .camp-map-row {
+    gap: 8px;
+  }
+
+  .camp-node-btn {
+    padding: 8px 9px;
+    min-height: 68px;
+    gap: 8px;
+  }
+
+  .camp-node-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 1rem;
+  }
+
+  .camp-node-title {
+    font-size: 0.72rem;
+  }
+
+  .camp-node-sub {
+    font-size: 0.7rem;
+  }
+
+  .camp-rival-layout {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .camp-rival-canvas {
+    width: 112px;
+    height: 112px;
+    flex-shrink: 0;
+  }
+
+  .camp-modal {
+    padding: 14px;
+    border-radius: 2px;
+  }
+}
+
+@media (max-width: 480px) {
+  .camp-hub-bar {
+    padding: 8px 10px;
+  }
+
+  .camp-diorama-img {
+    max-height: 96px;
+  }
+
+  .camp-boss-diorama .camp-diorama-img {
+    max-height: 76px;
+  }
+
+  .camp-map-row {
+    gap: 6px;
+  }
+
+  .camp-node-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 7px 6px;
+    min-height: 66px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    border-left-width: 4px;
+  }
+
+  .camp-tab-btn {
+    flex: 1 1 72px;
+    padding: 6px 6px;
+    font-size: 0.68rem;
+  }
+
+  .camp-node-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 0.92rem;
+  }
+
+  .camp-node-body {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Clean 2-line wrapping on mobile map nodes — no ugly ellipsis clipping */
+  .camp-node-title,
+  .camp-node-sub {
+    white-space: normal;
+    overflow-wrap: break-word;
+    word-break: break-word;
+    overflow: visible;
+    text-overflow: clip;
+    line-height: 1.2;
+  }
+
+  .camp-node-title {
+    font-size: 0.68rem;
+  }
+
+  .camp-node-sub {
+    font-size: 0.68rem;
+  }
+
+  .camp-pill {
+    white-space: normal;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .camp-chip-count,
+  .camp-wager-bonus,
+  .camp-skill-cost {
+    flex-shrink: 0;
+    white-space: nowrap;
+    align-self: flex-start;
+  }
+
+  .camp-mobile-skill-row,
+  .camp-mobile-dock-actions {
+    grid-template-columns: repeat(auto-fit, minmax(84px, 1fr));
+    gap: 5px;
+  }
+
+  .camp-mobile-skill-btn {
+    padding: 5px 4px;
+    font-size: 0.62rem;
+  }
+
+  .camp-loot-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .camp-wager-grid,
+  .camp-support-grid,
+  .camp-forge-chips {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ==========================================================================
+   8. Chapter IV · The Friends' Table — Challenger's Table, Friend Briefing,
+      Friend Boss HUD (desktop card + phone strip), Gimmick Widgets & Maty Clock
+   (Badge palettes are self-contained dark capsules with light ink → WCAG AA on every theme)
+   ========================================================================== */
+
+.camp-sr-only {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* --- Hub: Friends' Table button, Ch. 4 tab, banner actions, friend map nodes --- */
+.camp-hub-actions {
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.camp-friends-btn {
+  white-space: nowrap;
+}
+
+.camp-tab-label-short {
+  display: none;
+}
+
+.camp-boss-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.camp-node-icon.is-friend-portrait {
+  padding: 0;
+  overflow: hidden;
+  border-color: var(--friend-accent, var(--camp-wood-border));
+}
+
+.camp-node-icon.is-friend-portrait .px-friend {
+  width: 100% !important;
+  height: 100% !important;
+}
+
+.camp-node-btn.is-friend:not(.is-locked) .camp-node-icon {
+  box-shadow: 0 2px 0 var(--camp-ink), 0 0 0 2px var(--friend-accent, transparent);
+}
+
+/* --- Challenger's Table modal --- */
+.camp-challenger-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.camp-toggle-pill,
+.camp-tempo-btn {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 6px 12px;
+  font-family: var(--camp-font-px);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  color: var(--camp-text);
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  box-shadow: 0 3px 0 var(--camp-shadow-color);
+  cursor: pointer;
+  min-width: 0;
+}
+
+.camp-toggle-pill.is-on,
+.camp-tempo-btn.is-active {
+  color: var(--camp-accent-text);
+  background: var(--camp-accent-bg);
+  border-color: var(--camp-accent-text);
+}
+
+.camp-toggle-pill:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.camp-toggle-pill:focus-visible,
+.camp-tempo-btn:focus-visible {
+  outline-color: var(--camp-brass-px);
+}
+
+.camp-toggle-dot {
+  width: 12px;
+  height: 12px;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  background: transparent;
+}
+
+.camp-toggle-pill.is-on .camp-toggle-dot {
+  background: currentColor;
+}
+
+.camp-challenger-hint {
+  font-size: 0.74rem;
+  margin: 0;
+}
+
+.camp-challengers-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.camp-friend-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 10px 8px;
+  text-align: center;
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  border: 2px solid var(--friend-accent, var(--camp-wood-border));
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.camp-friend-defeated {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: inline-flex;
+  padding: 2px;
+  background: var(--camp-accent-bg);
+  border: 2px solid var(--camp-accent-text);
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.camp-friend-card-portrait,
+.camp-friend-portrait,
+.camp-friend-hud-portrait,
+.camp-result-quote-portrait {
+  border-color: var(--friend-accent, var(--camp-brass-px));
+}
+
+.camp-friend-card-name {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: 0.95rem;
+  line-height: 1.1;
+  color: var(--camp-text);
+  text-shadow: var(--camp-title-shadow);
+}
+
+.camp-friend-role {
+  font-family: var(--camp-font-px);
+  font-size: 0.64rem;
+  line-height: 1.2;
+  color: var(--camp-eyebrow);
+}
+
+.camp-friend-gimmick-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  max-width: 100%;
+  min-width: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--camp-text);
+}
+
+.camp-friend-gimmick-line > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camp-friend-summary {
+  margin: 0;
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--camp-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.camp-friend-battle {
+  margin-top: auto;
+  min-height: 44px;
+}
+
+/* --- Friend Briefing --- */
+.camp-friend-brief {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.camp-friend-brief-body {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.camp-friend-brief-text {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.camp-friend-title {
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: var(--camp-eyebrow);
+}
+
+.camp-friend-quote {
+  margin: 0;
+  padding: 8px 10px;
+  background: var(--camp-panel-sub);
+  color: var(--camp-text);
+  border: 2px solid var(--camp-wood-border);
+  border-left: 5px solid var(--friend-accent, var(--camp-brass-px));
+  font-size: 0.8rem;
+  font-style: italic;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.camp-friend-quote p,
+.camp-speech-bubble p {
+  margin: 0;
+}
+
+.camp-friend-gimmick-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.camp-tempo-select {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.camp-tempo-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.camp-tempo-btn {
+  padding: 6px 6px;
+  font-size: 0.68rem;
+  text-align: center;
+}
+
+.camp-exhibition-note {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+/* --- Friend Boss HUD (desktop left card) --- */
+.camp-friend-hud {
+  border-color: var(--friend-accent, var(--camp-boss-border));
+  gap: 7px;
+}
+
+.camp-friend-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.camp-friend-hud-id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.camp-friend-hud-name {
+  font-family: var(--camp-font-px);
+  font-size: 0.92rem;
+  line-height: 1.1;
+  color: var(--camp-text);
+}
+
+.camp-friend-hud-title {
+  font-size: 0.66rem;
+  color: var(--camp-text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.camp-friend-hud-head .camp-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.camp-gm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.camp-gm-hint {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--camp-text-muted);
+}
+
+.camp-boss-status {
+  margin: 0;
+  padding-top: 5px;
+  border-top: 1px dashed var(--camp-wood-border);
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: var(--camp-text-muted);
+}
+
+.camp-speech-bubble {
+  position: relative;
+  margin: 0;
+  padding: 7px 9px;
+  background: #fff8e6;
+  color: #1d1426;
+  border: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  box-shadow: 0 3px 0 var(--camp-ink);
+  font-size: 0.76rem;
+  font-style: italic;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.camp-friend-hud .camp-speech-bubble::before {
+  content: '';
+  position: absolute;
+  top: -8px;
+  left: 18px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom: 8px solid var(--camp-ink);
+}
+
+.camp-hp-track.has-floor {
+  position: relative;
+}
+
+.camp-hp-track.has-floor::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: #38f8ff;
+}
+
+/* --- Gimmick pills & widgets --- */
+.camp-gm-pill,
+.camp-starr-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  padding: 2px 6px;
+  font-family: var(--camp-font-px);
+  font-size: 0.64rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--camp-text);
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  box-shadow: 0 2px 0 var(--camp-shadow-color);
+}
+
+.camp-gm-pill.is-idle { border-style: dashed; color: var(--camp-text-muted); box-shadow: none; }
+.camp-gm-pill.is-good { color: var(--camp-accent-text); background: var(--camp-accent-bg); border-color: var(--camp-accent-text); }
+.camp-gm-pill.is-danger { color: var(--camp-danger); background: var(--camp-danger-bg); border-color: var(--camp-danger-border); }
+.camp-gm-pill.is-clock { color: var(--camp-text); }
+.camp-gm-pill.is-warn { color: #ffd1ea; background: #3d1630; border-color: #f472b6; }
+.camp-gm-pill.is-gold { color: #ffe08a; background: #3a2a08; border-color: #fbbf24; }
+.camp-gm-pill.is-crimson { color: #ffc0cb; background: #3a0f18; border-color: #f43f5e; }
+.camp-gm-pill.is-done { border-style: double; border-width: 3px; }
+.camp-gm-pill.is-hot { color: #ffd9a3; background: #3d1d05; border-color: #fb923c; }
+.camp-gm-pill.is-brass { color: #ffe0a0; background: #33240c; border-color: #e5b85c; }
+.camp-gm-pill.is-architect { color: #b5e2ff; background: #0b2340; border-color: #38bdf8; }
+.camp-gm-pill.is-sovereign { color: #e2d1ff; background: #1f0f3d; border-color: #a78bfa; }
+.camp-gm-pill.is-iron { color: #e1e8f0; background: #1e2630; border-color: #8b9bb0; }
+.camp-gm-pill.is-system { color: #a5fbff; background: #031d24; border-color: #38f8ff; }
+.camp-gm-pill.is-mod { color: #fff0b8; background: #2b2208; border-color: #facc15; }
+.camp-gm-pill.is-wheel { color: #f3d1ff; background: #2a0f38; border-color: #c084fc; }
+.camp-gm-pill.is-next { color: #f3d1ff; background: #2a0f38; border-color: #c084fc; border-style: dashed; }
+.camp-gm-pill.is-mask { color: #cfe6ff; background: #12233a; border-color: #60a5fa; }
+.camp-gm-pill.is-ice { color: #d4f6ff; background: #062538; border-color: #7dd3fc; }
+
+/* Ari: 3-cell glowing Capacitor tube */
+.camp-capacitor {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  background: #14100a;
+  border: 2px solid var(--camp-ink);
+  outline: 1px solid #e5b85c;
+  flex-shrink: 0;
+}
+
+.camp-cap-cell {
+  width: 12px;
+  height: 10px;
+  background: #2a2416;
+  border: 1px solid #5a4a2a;
+}
+
+.camp-cap-cell.is-lit {
+  background: linear-gradient(180deg, #d6fbff 0%, #38bdf8 100%);
+  box-shadow: 0 0 6px #38bdf8;
+}
+
+.camp-capacitor.is-overclock .camp-cap-cell {
+  background: linear-gradient(180deg, #fff3b0 0%, #fb923c 100%);
+  box-shadow: 0 0 8px #fb923c;
+}
+
+/* Dada: Solo Leveling cyan holographic [SYSTEM DIRECTIVE] box */
+.camp-system-box {
+  position: relative;
+  flex: 1 1 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 6px 8px;
+  overflow: hidden;
+  font-family: var(--camp-font-px);
+  color: #d4fdff;
+  background:
+    repeating-linear-gradient(180deg, rgba(56, 248, 255, 0.07) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #06323d 0%, #031a22 100%);
+  border: 2px solid #38f8ff;
+  box-shadow: 0 0 0 2px var(--camp-ink), 0 0 12px rgba(56, 248, 255, 0.35);
+}
+
+.camp-system-kicker { font-size: 0.6rem; letter-spacing: 0.08em; color: #8ff8ff; }
+.camp-system-text { font-size: 0.8rem; line-height: 1.2; color: #effeff; overflow-wrap: anywhere; }
+.camp-system-deadline { font-size: 0.62rem; color: #b8f6fc; }
+
+/* Stefano: Brawl Stars Starr Drop rarity pills */
+.camp-starr-pill.is-rare { color: #a6f7bb; background: #0c2e14; border-color: #22c55e; }
+.camp-starr-pill.is-super { color: #b4d6ff; background: #0b1f3d; border-color: #3b82f6; }
+.camp-starr-pill.is-epic { color: #e8c8ff; background: #250d3d; border-color: #a855f7; }
+.camp-starr-pill.is-mythic { color: #ffc2c8; background: #3d0b12; border-color: #ef4444; }
+.camp-starr-pill.is-legendary {
+  color: #fff3b0;
+  background: linear-gradient(90deg, #3d2a05, #3a0f2a, #0b2a3d, #0c2e14, #3d2a05);
+  background-size: 400% 100%;
+  border-color: #facc15;
+}
+.camp-starr-pill.is-sealed { border-style: dashed; }
+
+/* Ico: 3-segment (6-pip) Overdrive gauge */
+.camp-od-gauge {
+  display: inline-flex;
+  gap: 3px;
+  padding: 2px 3px;
+  background: #1a0d06;
+  border: 2px solid var(--camp-ink);
+  outline: 1px solid #fb923c;
+  flex-shrink: 0;
+}
+
+.camp-od-seg { display: inline-flex; gap: 1px; }
+.camp-od-pip { width: 8px; height: 10px; background: #3a2214; }
+.camp-od-pip.is-lit { background: linear-gradient(180deg, #ffd9a3 0%, #f97316 100%); }
+.camp-od-gauge.is-full .camp-od-pip { background: linear-gradient(180deg, #ffc2c2 0%, #ef4444 100%); }
+
+/* Maty: 4-heart Tempo Meter + Countdown Clock */
+.camp-tempo-hearts {
+  display: inline-flex;
+  gap: 1px;
+  padding: 0 4px;
+  font-size: 0.9rem;
+  line-height: 1.15;
+  color: #d9a0ac;
+  background: #2a0a14;
+  border: 2px solid var(--camp-ink);
+  outline: 1px solid #fb7185;
+  flex-shrink: 0;
+}
+
+.camp-tempo-heart.is-lit { color: #ffa3b5; }
+.camp-tempo-hearts.is-frozen { color: #a9d9e8; background: #062538; outline-color: #7dd3fc; }
+.camp-tempo-hearts.is-frozen .camp-tempo-heart.is-lit { color: #d4f6ff; }
+
+.camp-maty-clock {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 2px 6px;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #e6f4ff;
+  background: #0d1b2a;
+  border: 2px solid #7dd3fc;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.camp-maty-clock.is-low { color: #ffe0ec; background: #3d0a1f; border-color: #fb7185; }
+.camp-maty-clock.is-paused { border-style: dashed; }
+
+/* Rival effective score bonus indicator */
+.camp-rival-bonus {
+  margin-left: 3px;
+  font-size: 0.66em;
+  font-weight: 800;
+  vertical-align: super;
+  line-height: 1;
+}
+
+/* Friend portrait in Rival card */
+.camp-rival-card.is-friend {
+  border-color: var(--friend-accent, var(--camp-wood-border));
+}
+
+/* Signature Unique controls */
+.camp-sleight-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.camp-chaos-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.camp-mobile-skill-btn.camp-chaos-btn {
+  border-color: #c084fc;
+}
+
+/* --- Phone-first compact Friend Boss strip (inside #campaignMobileHud) --- */
+.camp-mobile-hud.is-friend {
+  position: relative;
+  gap: 4px;
+  padding: 5px 7px;
+}
+
+.camp-friend-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px 4px 2px 2px;
+  background: var(--camp-boss-bg);
+  border: 2px solid var(--friend-accent, var(--camp-boss-border));
+  border-radius: 2px;
+}
+
+.camp-friend-strip-portrait {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  background: var(--camp-portrait-bg);
+  outline: 2px solid var(--camp-ink);
+}
+
+.camp-friend-strip-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 38%;
+}
+
+.camp-friend-strip-name {
+  font-family: var(--camp-font-px);
+  font-size: 0.74rem;
+  line-height: 1.1;
+  color: var(--camp-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-friend-strip-stat {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: var(--camp-text);
+  white-space: nowrap;
+}
+
+.camp-hp-track.is-mini {
+  width: 54px;
+  height: 7px;
+  flex-shrink: 1;
+  min-width: 24px;
+  border-width: 1px;
+}
+
+.camp-friend-strip-gm {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+
+.camp-friend-strip-gm .camp-gm-pill,
+.camp-friend-strip-gm .camp-starr-pill {
+  flex-shrink: 1;
+  min-width: 0;
+  padding: 1px 5px;
+  font-size: 0.6rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-friend-strip-gm .camp-maty-clock {
+  min-width: 44px;
+  font-size: 0.74rem;
+  padding: 1px 4px;
+}
+
+.camp-friend-strip-gm .camp-cap-cell { width: 9px; height: 9px; }
+.camp-friend-strip-gm .camp-od-pip { width: 6px; height: 9px; }
+.camp-friend-strip-gm .camp-tempo-hearts { font-size: 0.8rem; padding: 0 3px; }
+
+/* Auto-fading 1-line RPG speech toast (floats below mobile HUD over board edge — never covers Score/Retreat) */
+.camp-speech-toast {
+  position: absolute;
+  top: calc(100% + 5px);
+  left: 6px;
+  right: 6px;
+  z-index: 25;
+  pointer-events: none;
+  padding: 4px 8px;
+  font-size: 0.7rem;
+  font-style: italic;
+  line-height: 1.25;
+  color: #1d1426;
+  background: #fff8e6;
+  border: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  box-shadow: 0 3px 0 var(--camp-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.camp-mhud-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+
+.camp-mhud-line .camp-pill {
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 2px 6px;
+  font-size: 0.64rem;
+}
+
+.camp-mhud-obj {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--camp-text);
+}
+
+#campaignMobileHud .camp-mhud-retreat {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 4px 10px;
+  font-size: 0.66rem;
+}
+
+/* --- Dada Phase 2: non-blocking [SOVEREIGN PROTOCOL] — ARISE overlay toast --- */
+.camp-sovereign-toast {
+  position: fixed;
+  top: 34%;
+  left: 50%;
+  z-index: 40;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 22px;
+  text-align: center;
+  font-family: var(--camp-font-px);
+  color: #e9ddff;
+  background:
+    repeating-linear-gradient(180deg, rgba(167, 139, 250, 0.08) 0 2px, transparent 2px 4px),
+    linear-gradient(180deg, #1c0b38 0%, #07040f 100%);
+  border: 3px solid #a78bfa;
+  outline: 2px solid var(--camp-ink);
+  box-shadow: 0 0 0 4px rgba(56, 248, 255, 0.25), 0 0 28px rgba(139, 92, 246, 0.55), 0 6px 0 var(--camp-ink);
+}
+
+.camp-sovereign-kicker {
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: #8ff8ff;
+}
+
+.camp-sovereign-word {
+  font-size: clamp(1.4rem, 7vw, 2.2rem);
+  letter-spacing: 0.08em;
+  color: #f3ecff;
+  text-shadow: 0 0 10px rgba(167, 139, 250, 0.9), 2px 2px 0 var(--camp-ink);
+}
+
+/* --- Result modal quote --- */
+.camp-result-quote {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+}
+
+.camp-result-quote-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.camp-result-foot {
+  justify-content: center;
+}
+
+/* --- Light theme: soften capsule outlines for parchment --- */
+html[data-theme="light"] .camp-friend-strip {
+  background: var(--camp-panel-sub);
+}
+
+html[data-theme="light"] .camp-speech-bubble,
+html[data-theme="light"] .camp-speech-toast {
+  background: #fffdf5;
+}
+
+/* --- High-contrast theme: crisp white rims on Friend widgets --- */
+html[data-theme="high-contrast"] .camp-gm-pill,
+html[data-theme="high-contrast"] .camp-starr-pill,
+html[data-theme="high-contrast"] .camp-system-box,
+html[data-theme="high-contrast"] .camp-maty-clock,
+html[data-theme="high-contrast"] .camp-friend-strip {
+  border-color: #ffffff;
+}
+
+/* --- Friend animations (all disabled under reduced motion) --- */
+@keyframes campGmPulse {
+  0%, 100% { box-shadow: 0 2px 0 var(--camp-shadow-color); }
+  50% { box-shadow: 0 0 0 2px currentColor, 0 2px 0 var(--camp-shadow-color); }
+}
+
+@keyframes campGmFlash {
+  0%, 100% { transform: none; }
+  50% { transform: translateY(-1px); box-shadow: 0 0 0 2px currentColor, 0 0 10px currentColor; }
+}
+
+@keyframes campSpeechFade {
+  0% { opacity: 0; transform: translateY(-3px); }
+  6% { opacity: 1; transform: none; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@keyframes campStarrPop {
+  0% { transform: scale(0.4) rotate(-6deg); }
+  45% { transform: scale(1.28) rotate(3deg); }
+  70% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+@keyframes campStarrRainbow {
+  from { background-position: 0% 50%; }
+  to { background-position: 100% 50%; }
+}
+
+@keyframes campClockPulse {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.08); }
+}
+
+@keyframes campSovereignIn {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(1.6); filter: blur(2px); }
+  14% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); filter: none; }
+  22% { transform: translate(-50%, -50%) scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translate(-50%, -54%) scale(1); }
+}
+
+@keyframes campHoloScan {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(100%); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-reduced-motion="true"]) .camp-gm-pill.is-pulse { animation: campGmPulse 1s steps(2) infinite; }
+  html:not([data-reduced-motion="true"]) .camp-gm-pill.is-flash { animation: campGmFlash 0.6s steps(2) infinite; }
+  html:not([data-reduced-motion="true"]) .camp-speech-toast { animation: campSpeechFade 3.2s linear forwards; }
+  html:not([data-reduced-motion="true"]) .camp-starr-pill.is-revealing { animation: campStarrPop 0.6s steps(6) both; }
+  html:not([data-reduced-motion="true"]) .camp-starr-pill.is-legendary:not(.is-revealing) { animation: campStarrRainbow 2.4s linear infinite alternate; }
+  html:not([data-reduced-motion="true"]) .camp-maty-clock.is-low:not(.is-paused) { animation: campClockPulse 0.5s steps(2) infinite; }
+  html:not([data-reduced-motion="true"]) .camp-sovereign-toast:not(.is-static) { animation: campSovereignIn 2.6s steps(26) forwards; }
+  html:not([data-reduced-motion="true"]) .camp-od-gauge.is-full { animation: campGmPulse 0.8s steps(2) infinite; }
+  html:not([data-reduced-motion="true"]) .camp-system-box::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(180deg, transparent 0%, rgba(143, 248, 255, 0.16) 50%, transparent 100%);
+    animation: campHoloScan 2.2s steps(11) infinite;
+  }
+}
+
+html[data-reduced-motion="true"] .camp-gm-pill,
+html[data-reduced-motion="true"] .camp-starr-pill,
+html[data-reduced-motion="true"] .camp-speech-toast,
+html[data-reduced-motion="true"] .camp-maty-clock,
+html[data-reduced-motion="true"] .camp-sovereign-toast,
+html[data-reduced-motion="true"] .camp-od-gauge,
+html[data-reduced-motion="true"] .camp-friend-card .px-friend-anim,
+html[data-reduced-motion="true"] .camp-system-box::after {
+  animation: none !important;
+}
+
+/* --- Responsive: tablet & phone --- */
+@media (max-width: 1020px) {
+  /* Board + tray auto-shrink on short phones so strip + board + tray + Skill Dock stay above the fold */
+  html.is-campaign .bb-stage {
+    height: clamp(260px, min(124vw, calc(100dvh - 356px - var(--safe-y, 0px))), 540px);
+    min-height: 260px;
+  }
+
+  .camp-challengers-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .camp-modal {
+    max-height: calc(100dvh - 24px);
+  }
+
+  /* Full-bleed sticky CTA bar: primary buttons always reachable on phone */
+  .camp-modal-foot {
+    bottom: -14px;
+    margin: 0 -14px -14px;
+    padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
+    gap: 8px;
+    flex-wrap: wrap;
+    box-shadow: 0 -4px 0 var(--camp-shadow-color);
+    background: var(--camp-panel-bg);
+  }
+
+  .camp-modal-foot .bb-btn {
+    min-height: 44px;
+    flex: 1 1 auto;
+  }
+
+  #campaignMobileBar .camp-targeting-banner .bb-btn {
+    min-height: 44px;
+  }
+}
+
+@media (max-width: 480px) {
+  .camp-tab-btn {
+    flex: 1 1 56px;
+    gap: 4px;
+    padding: 6px 4px;
+  }
+
+  .camp-tab-btn.is-friends .camp-tab-label-full {
+    display: none;
+  }
+
+  .camp-tab-btn.is-friends .camp-tab-label-short {
+    display: inline;
+  }
+
+  .camp-hub-actions {
+    width: 100%;
+  }
+
+  .camp-hub-actions .bb-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  .camp-friend-card {
+    padding: 8px 6px;
+  }
+
+  .camp-friend-card-name {
+    font-size: 0.86rem;
+  }
+
+  .camp-friend-summary {
+    font-size: 0.66rem;
+  }
+
+  .camp-toggle-pill {
+    flex: 1 1 140px;
+    padding: 6px 8px;
+    font-size: 0.64rem;
+  }
+
+  .camp-tempo-btn {
+    font-size: 0.6rem;
+    padding: 4px;
+  }
+
+  .camp-friend-brief-body {
+    gap: 8px;
+  }
+
+  .camp-friend-quote {
+    font-size: 0.76rem;
+    padding: 6px 8px;
+  }
+
+  .camp-mobile-skill-row,
+  .camp-mobile-dock-actions {
+    grid-template-columns: repeat(auto-fit, minmax(74px, 1fr));
+  }
+
+  .camp-result-quote {
+    gap: 8px;
+  }
+
+  .camp-sovereign-toast {
+    padding: 10px 14px;
+  }
+}

@@ -1,4 +1,5 @@
 pub mod board;
+pub mod campaign;
 pub mod game;
 pub mod pieces;
 pub mod rng;

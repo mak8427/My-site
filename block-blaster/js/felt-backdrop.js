@@ -17,28 +17,61 @@ precision highp float;
 
 uniform vec2 res;
 uniform float t;
+uniform float pxSize;
 uniform vec3 lo, mid, hi;
 
 out vec4 frag;
 
-void main() {
-    vec2 p = (gl_FragCoord.xy - .5 * res) / min(res.x, res.y);
-    p -= vec2(.16 * cos(.61 * t), .11 * sin(.49 * t));
+// Pure-integer 4x4 Bayer ordered dithering threshold in (0, 1)
+float bayer4x4(ivec2 c) {
+    int x = c.x & 3;
+    int y = c.y & 3;
+    int m = (((x ^ y) & 1) << 3)
+          | ((y & 1) << 2)
+          | ((((x ^ y) >> 1) & 1) << 1)
+          | ((y >> 1) & 1);
+    return (float(m) + 0.5) / 16.0;
+}
 
-    float a = 3.1 / (1. + 5. * dot(p, p)) + .23 * sin(.7 * t);
+void main() {
+    float ps = max(1.0, pxSize);
+    vec2 cell = floor(gl_FragCoord.xy / ps);
+    vec2 qFrag = (cell + 0.5) * ps;
+
+    vec2 p = (qFrag - 0.5 * res) / min(res.x, res.y);
+    p -= vec2(0.16 * cos(0.61 * t), 0.11 * sin(0.49 * t));
+
+    float a = 3.1 / (1.0 + 5.0 * dot(p, p)) + 0.23 * sin(0.7 * t);
     vec2 q = mat2(cos(a), sin(a), -sin(a), cos(a)) * p;
 
-    q += .14 * sin(4.2 * q.yx + vec2(.72, -.55) * t + vec2(0., 1.7));
-    q += .055 * sin(8.3 * q.yx - vec2(.43, .62) * t);
+    q += 0.14 * sin(4.2 * q.yx + vec2(0.72, -0.55) * t + vec2(0.0, 1.7));
+    q += 0.055 * sin(8.3 * q.yx - vec2(0.43, 0.62) * t);
 
-    float z = .5
-        + .31 * sin(6.6 * q.x + 3.1 * q.y + t)
-        + .15 * cos(9. * q.y - 2.4 * q.x - .68 * t);
+    float z = 0.5
+        + 0.31 * sin(6.6 * q.x + 3.1 * q.y + t)
+        + 0.15 * cos(9.0 * q.y - 2.4 * q.x - 0.68 * t);
+    z = clamp(z, 0.0, 1.0);
 
-    vec3 c = mix(lo, mid, smoothstep(.08, .57, z));
-    c = mix(c, hi, smoothstep(.62, .95, z));
+    // 4x4 Bayer ordered dithering across discrete 16-bit tonal steps
+    float bayer = bayer4x4(ivec2(cell));
+    float bands = 5.0;
+    float dz = clamp(floor(z * bands + bayer) / bands, 0.0, 1.0);
 
-    frag = vec4(c, 1.);
+    vec3 c = mix(lo, mid, smoothstep(0.06, 0.56, dz));
+    c = mix(c, hi, smoothstep(0.58, 0.96, dz));
+
+    // Warm candlelit tabletop center lift + dithered outer edge vignette
+    vec2 uvNorm = (qFrag / res) * 2.0 - 1.0;
+    float dist = length(uvNorm * vec2(0.92, 1.0));
+    float candleRim = smoothstep(0.95, 0.18, dist) * 0.075;
+    c += vec3(0.22, 0.15, 0.05) * candleRim;
+
+    float vig = smoothstep(1.28, 0.40, dist);
+    float vigDither = clamp(floor(vig * 5.0 + bayer) / 5.0, 0.0, 1.0);
+    vec3 tableEdge = vec3(0.027, 0.043, 0.051);
+    c = mix(tableEdge, c, mix(0.28, 1.0, vigDither));
+
+    frag = vec4(clamp(c, 0.0, 1.0), 1.0);
 }
 `;
 
@@ -122,6 +155,7 @@ export class FeltBackdrop {
         this.vao = gl.createVertexArray();
         this.uRes = gl.getUniformLocation(prog, 'res');
         this.uT = gl.getUniformLocation(prog, 't');
+        this.uPxSize = gl.getUniformLocation(prog, 'pxSize');
         this.uLo = gl.getUniformLocation(prog, 'lo');
         this.uMid = gl.getUniformLocation(prog, 'mid');
         this.uHi = gl.getUniformLocation(prog, 'hi');
@@ -265,6 +299,7 @@ export class FeltBackdrop {
         gl.useProgram(this.program);
         gl.uniform2f(this.uRes, this.canvas.width, this.canvas.height);
         gl.uniform1f(this.uT, this.phase);
+        gl.uniform1f(this.uPxSize, Math.max(2.5, Math.round(this.canvas.width / 260)));
         gl.uniform3fv(this.uLo, this._lo);
         gl.uniform3fv(this.uMid, this._mid);
         gl.uniform3fv(this.uHi, this._hi);

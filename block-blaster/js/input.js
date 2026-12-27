@@ -180,6 +180,29 @@ export class InputController {
             const { x, y } = this._toLocal(e);
             const slot = this._hitSlot(x, y);
 
+            // Campaign active skill targeting mode intercepts board/tray taps cleanly
+            if (st.skillTargeting) {
+                if (st.skillTargeting === 'tray') {
+                    if (slot >= 0 && (st.remainingMask & (1 << slot)) !== 0) {
+                        e.preventDefault();
+                        this.hooks.onSkillTrayTap?.(slot);
+                        return;
+                    }
+                    this.hooks.onSkillCancel?.();
+                    return;
+                }
+                const cell = this.renderer.hitBoardCell?.(x, y);
+                if (cell) {
+                    e.preventDefault();
+                    this.hooks.onSkillBoardTap?.(cell.x, cell.y);
+                    return;
+                }
+                if (slot < 0) {
+                    this.hooks.onSkillCancel?.();
+                }
+                return;
+            }
+
             if (slot >= 0 && (st.remainingMask & (1 << slot)) !== 0) {
                 e.preventDefault();
                 this._canvas().setPointerCapture?.(e.pointerId);
@@ -223,6 +246,18 @@ export class InputController {
         container.addEventListener('pointermove', (e) => {
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
+
+            if (st.skillTargeting) {
+                const { x, y } = this._toLocal(e);
+                if (st.skillTargeting === 'tray') {
+                    const slot = this._hitSlot(x, y);
+                    this.hooks.onSkillTrayHover?.(slot);
+                    return;
+                }
+                const cell = this.renderer.hitBoardCell?.(x, y) || null;
+                this.hooks.onSkillBoardHover?.(cell);
+                return;
+            }
 
             if (this.drag.active && e.pointerId === this.drag.pointerId) {
                 e.preventDefault();
@@ -322,6 +357,11 @@ export class InputController {
                 return;
             }
             if (e.key === 'Escape') {
+                if (st.skillTargeting) {
+                    e.preventDefault();
+                    this.hooks.onSkillCancel?.();
+                    return;
+                }
                 if (this.selectedSlot >= 0 || this.drag.active) {
                     e.preventDefault();
                     this.clearInteraction();
