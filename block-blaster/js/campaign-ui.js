@@ -18,7 +18,8 @@ import {
     SUP,
 } from './campaign-bridge.js';
 import {
-    MONSTERS, computeHeroLevel, getNextPlayableNode, getActiveQuests, resolveMonsterEncounter,
+    MONSTERS, HERO_LEVEL_PERKS, awardHeroXp, buildEndlessFloorNode, computeHeroLevel, computeHeroProgress,
+    getActiveQuests, getEndlessWardenForFloor, getNextPlayableNode, resolveMonsterEncounter,
     BINDER_CAP,
     CHAPTERS,
     CLASSES,
@@ -659,9 +660,11 @@ export function createCampaignController(host) {
     }
 
     function getChapterByTab(tab) {
-        if (tab === 'ch2') return CHAPTERS[1];
-        if (tab === 'ch3') return CHAPTERS[2];
-        if (tab === 'ch4') return CHAPTERS[3];
+        const m = /^ch(\d+)$/.exec(String(tab || ''));
+        if (m) {
+            const idx = Number(m[1]) - 1;
+            if (idx >= 0 && idx < CHAPTERS.length) return CHAPTERS[idx];
+        }
         return CHAPTERS[0];
     }
 
@@ -823,6 +826,7 @@ export function createCampaignController(host) {
         overlayRoot.innerHTML = `
           <div class="camp-root camp-class-screen">
             <div class="camp-hero-banner">
+              <button type="button" id="campBurgerBtn" class="camp-burger-btn camp-burger-float" aria-label="Menu">☰</button>
               <div class="camp-diorama-banner">
                 ${dioramaBanner('tavern_banner', lang === 'it' ? 'Tavolo da gioco della taverna' : 'Tabletop tavern campaign diorama')}
               </div>
@@ -849,74 +853,186 @@ export function createCampaignController(host) {
             });
         });
 
+        overlayRoot.querySelector('#campBurgerBtn')?.addEventListener('click', () => host.openMenu?.());
+
         overlayRoot.querySelector('#campCancelClassSelect')?.addEventListener('click', () => {
             state.selectingClass = false;
             renderHub();
         });
     }
 
-    const numerals = ['I', 'II', 'III', 'IV'];
+    const numerals = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
 
     function renderHubTopBar(lang) {
         const p = state.profile;
+        const prog = computeHeroProgress(p);
         const pip = p.binder.length || p.shards >= 25 || Object.values(p.currencies || {}).some(n => n > 0);
         return `<div class="adventure-bar">
-          <b>${pixelPortrait(p.classId, {size:28})} LV. ${computeHeroLevel(p)}</b>
-          <span title="${esc(ct(lang,'chipsLeft',p.chips,p.maxChips))}">${pixelIcon('ui_chip_life',{size:17})} ${p.chips}/${p.maxChips}</span>
-          <span title="${esc(ct(lang,'shardsLabel',p.shards))}">${pixelIcon('ui_shard',{size:16})} ${p.shards}</span>
-          <button id="campOpenCharBtn" class="${pip ? 'has-news' : ''}">${lang==='it'?'EROE':'HERO'}</button>
-          <button id="campOpenChallengersBtn" data-open-challengers>${lang==='it'?'BOSS':'BOSSES'}</button>
+          <button type="button" id="campBurgerBtn" class="camp-burger-btn" aria-label="Menu">☰</button>
+          <b class="hero-lv-badge" title="XP ${prog.xpInLevel}/${prog.xpNeeded}">
+            ${pixelPortrait(p.classId, {size:28})}
+            <span class="hero-lv-col">
+              <span>LV. ${prog.level}</span>
+              <span class="hero-xp-mini" aria-hidden="true"><i style="width:${prog.pct}%"></i></span>
+            </span>
+          </b>
+          <span title="${esc(ct(lang,'chipsLeft',p.chips,p.maxChips))}">${pixelIcon('ui_chip_life',{size:16})} ${p.chips}/${p.maxChips}</span>
+          <span title="${esc(ct(lang,'shardsLabel',p.shards))}">${pixelIcon('ui_shard',{size:15})} ${p.shards}</span>
+          <button type="button" id="campOpenCharBtn" class="${pip ? 'has-news' : ''}">${lang==='it'?'EROE':'HERO'}</button>
+          <button type="button" id="campOpenChallengersBtn" data-open-challengers>${lang==='it'?'BOSS':'BOSSES'}</button>
         </div>`;
     }
 
     function renderChapterTabs(lang) {
-        return `<div class="act-switch">${[...CHAPTERS,null].map((act,i) => {
-            const id = act ? 'ch'+(i+1) : 'atlas';
+        const claimed = new Set(state.profile?.claimedNodeIds || []);
+        return `<div class="act-switch">${[...CHAPTERS, null].map((act, i) => {
+            const id = act ? `ch${i + 1}` : 'atlas';
             const locked = act && i > state.profile.unlockedChapter;
-            return `<button data-hub-tab="${id}" aria-label="${esc(act ? loc(act.name,lang) : 'Endless Atlas')}" aria-pressed="${id===state.hubTab}" ${locked?'disabled':''}>
-              ${locked?'🔒':''}${act?`<span>${lang==='it'?'ATTO':'ACT'} </span>${numerals[i]}`:'∞'}</button>`;
+            const cleared = act && act.boss?.nodeId && claimed.has(act.boss.nodeId);
+            const cls = [
+                act ? '' : 'is-endless',
+                cleared ? 'is-cleared' : '',
+            ].filter(Boolean).join(' ');
+            const label = act
+                ? `<span aria-hidden="true">${locked ? '🔒' : ''}<span class="act-num">${i + 1}</span><span class="act-roman">${numerals[i]}</span>${cleared ? '<small class="act-chk">✓</small>' : ''}</span>`
+                : '<span aria-hidden="true">∞</span>';
+            const ariaName = act
+                ? `${i + 1} · ${loc(act.name, lang)}`
+                : (lang === 'it' ? 'Dungeon Infinito' : 'Endless Dungeon');
+            return `<button type="button" class="${cls}" data-hub-tab="${id}" aria-label="${esc(ariaName)}" aria-pressed="${id === state.hubTab}" ${locked ? 'disabled' : ''}>${label}</button>`;
         }).join('')}</div>`;
     }
 
-    function adventureName(n,lang) {
-        return esc(loc((MONSTERS[n.monsterId] || FRIENDS[n.friendId]).name,lang));
+    function adventureName(n, lang) {
+        if (n?.friendId && FRIENDS[n.friendId]) return esc(loc(FRIENDS[n.friendId].name, lang));
+        if (n?.name) return esc(loc(n.name, lang));
+        return esc(loc((MONSTERS[n?.monsterId] || FRIENDS[n?.friendId])?.name, lang, ''));
     }
 
-    function renderAdventureWorldMap(act,lang) {
+    function renderAdventureWorldMap(act, lang) {
         const p = state.profile;
-        const {node,allCleared} = getNextPlayableNode(p);
-        const quest = getActiveQuests(p,1)[0];
-        const rewards = getActiveQuests(null,20);
-        const done = n => p.claimedNodeIds.includes(n.id) || isNodeCompleted(n.id);
-        const current = n => !allCleared && node.id===n.id;
-        const points = [[26,88],[74,69],[48,50],[25,29],[69,12]];
-        const trail = act.nodes.slice(1).map((n,i) => {
-            const [x,y] = points[i], [u,v] = points[i+1];
+        const it = lang === 'it';
+        const { node: globalNext, allCleared } = getNextPlayableNode(p);
+        const quest = getActiveQuests(p, 1)[0];
+        const rewards = getActiveQuests(null, 40);
+        const done = (n) => p.claimedNodeIds.includes(n.id) || isNodeCompleted(n.id);
+        const current = (n) => !allCleared && globalNext.id === n.id;
+        const points = [[26, 86], [74, 68], [48, 50], [25, 32], [69, 15]];
+        const trail = act.nodes.slice(1).map((n, i) => {
+            const [x, y] = points[i], [u, v] = points[i + 1];
             const bend = i === 0 || i === 3 ? 26 : -26;
-            const d = `M${x} ${y} C${x+bend} ${y},${u-bend} ${v},${u} ${v}`;
-            return `<path d="${d}"/><path class="${done(n)?'won':current(n)?'live':'future'}" d="${d}"/>`;
+            const d = `M${x} ${y} C${x + bend} ${y},${u - bend} ${v},${u} ${v}`;
+            return `<path d="${d}"/><path class="${done(n) ? 'won' : current(n) ? 'live' : 'future'}" d="${d}"/>`;
         }).join('');
-        const stones = act.nodes.map((n,i) => {
+        const stones = act.nodes.map((n, i) => {
             const f = FRIENDS[n.friendId];
-            const [x,y] = points[i];
-            const reward = rewards.find(q=>q.nodeId===n.id);
-            return `<button data-node-id="${n.id}" style="left:${x}%;top:${y}%" class="world-stone ${f?'royal':''} ${current(n)?'here':''}" ${done(n)||current(n)?'':'disabled'}>
-              ${f?friendPortrait(f,56):pxSprites.pixelMonster(MONSTERS[n.monsterId].spriteKey,{size:52})}
-              <span><b>LV. ${n.levelNum}</b> ${f?friendIcon(f,'skill',15):''}
-              <strong>${adventureName(n,lang)}</strong>
-              <small>${f?`♛ ${n.levelNum===20?(lang==='it'?'FINALE ':'FINAL '):''}BOSS #0${f.seat}`:esc(loc(reward?.rewardText,lang).split(' + ')[0])}</small></span>
-              ${current(n)?`<i>${pixelPortrait(p.classId,{size:30})}</i>`:done(n)?'<em>✓ ★</em>':''}</button>`;
+            const [x, y] = points[i];
+            const reward = rewards.find((q) => q.nodeId === n.id);
+            const roleTag = f
+                ? `♛ ${n.seat === 8 ? (it ? 'FINALE ' : 'FINAL ') : ''}BOSS #0${f.seat}`
+                : n.isSubBoss
+                    ? `⚔ ${esc(loc(n.minionRole, lang) || (it ? 'MINI-BOSS' : 'SUB-BOSS'))}`
+                    : esc(loc(n.minionRole, lang) || loc(reward?.rewardText, lang).split(' + ')[0]);
+            const subHint = !f && reward ? esc(loc(reward.rewardText, lang).split(' + ')[0]) : '';
+            const stoneCls = [
+                'world-stone',
+                f ? 'royal' : (n.isSubBoss ? 'subboss' : ''),
+                current(n) ? 'here' : '',
+            ].filter(Boolean).join(' ');
+            return `<button type="button" data-node-id="${n.id}" style="left:${x}%;top:${y}%" class="${stoneCls}" ${done(n) || current(n) ? '' : 'disabled'}>
+              ${f ? friendPortrait(f, 54) : pxSprites.pixelMonster(MONSTERS[n.monsterId].spriteKey, { size: 48 })}
+              <span><b>LV. ${n.levelNum}</b> ${f ? friendIcon(f, 'skill', 15) : ''}
+              <strong>${adventureName(n, lang)}</strong>
+              <small>${roleTag}${subHint && !n.isSubBoss ? ` · ${subHint}` : (n.isSubBoss && subHint ? ` · ${subHint}` : '')}</small></span>
+              ${current(n) ? `<i>${pixelPortrait(p.classId, { size: 28 })}</i>` : done(n) ? '<em>✓ ★</em>' : ''}</button>`;
         }).join('');
-        const play = allCleared ? (lang==='it'?'Gioca Atlante infinito':'Play Endless Atlas')
-            : node.friendId ? `${lang==='it'?'Sfida':'Fight'} Boss #0${FRIENDS[node.friendId].seat} · ${adventureName(node,lang)}`
-            : `${lang==='it'?'Gioca':'Play'} LV. ${node.levelNum} · ${adventureName(node,lang)}`;
-        return `<div class="quest-line">★ ${lang==='it'?'Missione':'Quest'} · ${esc(loc(quest.text,lang).replace("Il Gran Tavolo","The High Table"))}</div>
-          <div class="camp-world-stage" style="background-image:linear-gradient(#06091b77,transparent 45%,#06091b88),url('${pxSprites.PIXEL_WORLD_BGS[act.worldKey]}')">
+        const play = allCleared
+            ? (it ? 'Gioca Dungeon Infinito ∞' : 'Play Endless Dungeon ∞')
+            : globalNext.friendId
+                ? `${it ? 'Sfida' : 'Fight'} Boss #0${FRIENDS[globalNext.friendId].seat} · ${adventureName(globalNext, lang)}`
+                : `${it ? 'Gioca' : 'Play'} LV. ${globalNext.levelNum} · ${adventureName(globalNext, lang)}`;
+        const actTitle = esc(loc(act.name, lang));
+        const questShort = quest ? esc(loc(quest.text, lang).replace('Il Gran Tavolo', 'The High Table')) : '';
+        return `<div class="camp-world-stage" style="background-image:linear-gradient(#06091b88,transparent 30%,transparent 72%,#06091b99),url('${pxSprites.PIXEL_WORLD_BGS[act.worldKey] || pxSprites.PIXEL_WORLD_BGS.cellar}')">
+          <div class="world-sky-pill" title="${questShort}">
+            <span class="world-act-tag">${actTitle}</span>
+            <span class="world-quest-tag">★ ${questShort}</span>
+          </div>
           <div class="world-route">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${trail}</svg>
-          ${[6,34,58,77,91,46].map((y,i)=>`<div class="wall-fx ${act.props[i%3]}" style="top:${y}%;${i%2?'right':'left'}:1%;animation-delay:-${i*.4}s">${pxSprites.pixelWorldProp(act.props[i%3],{size:28})}</div>`).join('')}
+          ${[12, 36, 58, 76, 90, 48].map((y, i) => `<div class="wall-fx ${act.props[i % 3]}" style="top:${y}%;${i % 2 ? 'right' : 'left'}:1%;animation-delay:-${i * 0.4}s">${pxSprites.pixelWorldProp(act.props[i % 3], { size: 26 })}</div>`).join('')}
           ${stones}</div></div>
-          <button class="bb-btn" id="campQuickPlayBtn">▶ ${play}</button>`;
+          <button type="button" class="bb-btn" id="campQuickPlayBtn">▶ ${play}</button>`;
+    }
+
+    function renderEndlessHub(lang) {
+        const p = state.profile;
+        const it = lang === 'it';
+        const prog = computeHeroProgress(p);
+        const end = p.endless || { floor: 1, bestFloor: 0, streak: 0, totalClears: 0 };
+        const floorNode = buildEndlessFloorNode(p, end.floor);
+        const isWarden = !!floorNode.isEndlessWarden;
+        const wardenFriend = isWarden ? FRIENDS[floorNode.friendId] : null;
+        const mon = !isWarden ? MONSTERS[floorNode.monsterId] : null;
+        const { wardenFloor, friend: nextWarden } = getEndlessWardenForFloor(end.floor);
+        const streakBonusPct = Math.min(100, (end.streak || 0) * 10);
+        const xpEst = Math.round((floorNode.xpReward || 70) * (1 + streakBonusPct / 100));
+        const portraitHtml = isWarden && wardenFriend
+            ? friendPortrait(wardenFriend, 72, friendName(wardenFriend, lang))
+            : pxSprites.pixelMonster(mon?.spriteKey || 'rat', { size: 72 });
+        const nextPerkHtml = prog.nextPerk
+            ? `<span class="camp-pill camp-pill-gold">${it ? 'Prossimo Bonus' : 'Next Perk'} · LV.${prog.nextPerk.level}: ${esc(loc(prog.nextPerk.label, lang))}</span>`
+            : `<span class="camp-pill camp-pill-mint">${it ? 'Tutti i bonus livello sbloccati!' : 'All level perks unlocked!'}</span>`;
+
+        return `
+          <div class="endless-hub">
+            <section class="endless-hero-card">
+              <div class="endless-hero-top">
+                <div class="endless-hero-id">
+                  ${pixelPortrait(p.classId, { size: 42 })}
+                  <div>
+                    <strong>${it ? 'EROE' : 'HERO'} LV. ${prog.level}</strong>
+                    <small class="camp-mono">${prog.xpInLevel} / ${prog.xpNeeded} XP</small>
+                  </div>
+                </div>
+                ${nextPerkHtml}
+              </div>
+              <div class="endless-xp-track" aria-hidden="true"><span style="width:${prog.pct}%"></span></div>
+            </section>
+
+            <section class="endless-floor-card ${isWarden ? 'is-warden' : ''}" style="background-image:linear-gradient(#0b1024c4,#0b1024e6),url('${pxSprites.PIXEL_WORLD_BGS.citadel}')">
+              <div class="endless-floor-badges">
+                <span class="camp-pill ${isWarden ? 'camp-pill-unique' : 'camp-pill-gold'}">∞ ${it ? 'PIANO' : 'FLOOR'} ${end.floor}</span>
+                <span class="camp-pill camp-pill-mint">0 ${it ? 'FICHE' : 'CHIPS'}</span>
+                <span class="camp-pill camp-pill-magic">+${xpEst} XP</span>
+                ${streakBonusPct > 0 ? `<span class="camp-pill camp-pill-gold">🔥 +${streakBonusPct}%</span>` : ''}
+              </div>
+              <div class="endless-foe">
+                <div class="endless-foe-art">${portraitHtml}</div>
+                <div class="endless-foe-info">
+                  <span class="endless-foe-kicker">${isWarden ? (it ? '♛ CUSTODE BOSS OGNI 5 PIANI' : '♛ 5TH-FLOOR BOSS WARDEN') : (it ? '⚔ ONDATA INFINITA · EXP & BOTTINO' : '⚔ ENDLESS WAVE · FARM XP & GEAR')}</span>
+                  <h2>${esc(loc(floorNode.name, lang))}</h2>
+                  <p>${esc(isWarden ? loc(wardenFriend?.gimmickShort, lang) : `${objectiveLabel(floorNode.obj ?? OBJ.SCORE, lang)} · ${it ? 'Livella l’Eroe e trova oggetti Rari!' : 'Level up your Hero & farm Rare/Unique gear!'}`)}</p>
+                </div>
+              </div>
+              <div class="endless-stats-row">
+                <span>🏆 ${it ? 'Record' : 'Best'}: ${it ? 'Piano' : 'Floor'} ${end.bestFloor || 0}</span>
+                <span>♛ ${it ? 'Prossimo Custode' : 'Next Warden'}: ${it ? 'Piano' : 'Floor'} ${wardenFloor} (${esc(friendName(nextWarden, lang))})</span>
+              </div>
+              <div class="endless-cta-row">
+                <button type="button" class="bb-btn bb-btn-primary" id="campEndlessPlayBtn">▶ ${it ? `COMBATTI PIANO ${end.floor}` : `FIGHT FLOOR ${end.floor}`}</button>
+                ${end.floor > 1 ? `<button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campEndlessResetBtn">↺ ${it ? 'Piano 1' : 'Floor 1'}</button>` : ''}
+              </div>
+            </section>
+
+            <details class="camp-atlas-collapse" id="campAtlasCollapse" ${state.atlasDrawerOpen ? 'open' : ''}>
+              <summary>🗺 ${it ? 'Seed Curati Atlante (833 sfide)' : 'Curated Atlas Seeds (833 calibrated seeds)'}</summary>
+              <div class="camp-atlas-collapse-body">
+                ${state.atlasDrawerOpen ? renderAtlasBrowser(lang) : `<p class="camp-muted">${it ? 'Apri per esplorare i seed calibrati dell’Atlante.' : 'Expand to browse calibrated Atlas seeds.'}</p>`}
+              </div>
+            </details>
+          </div>
+        `;
     }
 
     async function ensureAtlasLoaded() {
@@ -1115,29 +1231,46 @@ export function createCampaignController(host) {
           <div class="camp-root adventure">
             ${renderHubTopBar(lang)}
             ${renderChapterTabs(lang)}
-            ${isAtlas ? renderAtlasBrowser(lang) : renderAdventureWorldMap(chapter, lang)}
+            ${isAtlas ? renderEndlessHub(lang) : renderAdventureWorldMap(chapter, lang)}
           </div>
         `;
 
+        overlayRoot.querySelector('#campBurgerBtn')?.addEventListener('click', () => host.openMenu?.());
         overlayRoot.querySelector('#campOpenCharBtn')?.addEventListener('click', () => openCharacterModal('gear'));
         overlayRoot.querySelectorAll('[data-open-challengers]').forEach((btn) => {
             btn.addEventListener('click', () => openChallengersModal());
         });
 
-
         overlayRoot.querySelectorAll('[data-hub-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
                 const tab = btn.getAttribute('data-hub-tab');
                 state.hubTab = tab;
-                if (tab === 'atlas' && !state.atlasEntries) {
-                    ensureAtlasLoaded();
-                } else {
-                    renderHub();
-                }
+                renderHub();
             });
         });
 
         if (isAtlas) {
+            overlayRoot.querySelector('#campEndlessPlayBtn')?.addEventListener('click', () => {
+                const floorNode = buildEndlessFloorNode(state.profile);
+                openBriefingModal(floorNode);
+            });
+            overlayRoot.querySelector('#campEndlessResetBtn')?.addEventListener('click', () => {
+                if (state.profile?.endless) {
+                    state.profile.endless.floor = 1;
+                    state.profile.endless.streak = 0;
+                    persist();
+                    renderHub();
+                }
+            });
+            const atlasDet = overlayRoot.querySelector('#campAtlasCollapse');
+            atlasDet?.addEventListener('toggle', () => {
+                state.atlasDrawerOpen = !!atlasDet.open;
+                if (state.atlasDrawerOpen && !state.atlasEntries) {
+                    ensureAtlasLoaded();
+                } else if (state.atlasDrawerOpen) {
+                    renderHub();
+                }
+            });
             overlayRoot.querySelectorAll('[data-atlas-ch]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     state.atlasChapterFilter = btn.getAttribute('data-atlas-ch');
@@ -1362,8 +1495,10 @@ export function createCampaignController(host) {
         const isTrial = node.type === 'skill_trial';
         const trialSkill = isTrial ? SKILLS[node.trialSkillId] : null;
         const monster = MONSTERS[node.monsterId];
-        const title = monster ? `LV. ${node.levelNum} · ${loc(monster.name,lang)}` : loc(node.name, lang);
-        const reward = getActiveQuests(null,20).find(q=>q.nodeId===node.id);
+        const title = node.isEndless
+            ? loc(node.name, lang)
+            : (monster ? `LV. ${node.levelNum} · ${loc(node.name || monster.name, lang)}` : loc(node.name, lang));
+        const reward = getActiveQuests(null, 40).find((q) => q.nodeId === node.id);
         const optsOpen = document.querySelector('.camp-brief-opts')?.open;
         const friend = node.friendId ? FRIENDS[node.friendId] : null;
         const isExhibition = !!node.isExhibition;
@@ -1399,7 +1534,10 @@ export function createCampaignController(host) {
         const jpLabel = isBossHp
             ? `${esc(ct(lang, 'jackpotTarget'))}: ≤ ${enc.jackpotTarget ?? 24} ${lang === 'it' ? 'mosse' : 'moves'}`
             : `${esc(ct(lang, 'jackpotTarget'))}: ${enc.jackpotTarget ?? 1000}`;
-        const targetPillsHtml = monster ? (state.profile.claimedNodeIds.includes(node.id) ? '' :
+        const targetPillsHtml = node.isEndless
+            ? `<span class="camp-pill camp-pill-mint">0 ${lang === 'it' ? 'FICHE' : 'CHIPS'}</span>
+               <span class="camp-pill camp-pill-magic">+${node.xpReward || 70} XP</span>`
+            : monster ? (state.profile.claimedNodeIds.includes(node.id) ? '' :
             `<span class="camp-pill camp-pill-gold">${esc(loc(reward?.rewardText,lang))}</span>`) : (node.isAtlas && !enc.passTarget)
             ? `<span class="camp-pill camp-pill-gold camp-mono">D ${node.difficulty ?? 50}/100</span>
                <span class="camp-pill camp-pill-magic camp-mono">Δ ${node.skillDelta ?? 0}</span>`
@@ -1424,7 +1562,7 @@ export function createCampaignController(host) {
                 <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
               </div>
 
-              ${monster ? `<div class="monster-intro" style="background-image:linear-gradient(#101025ab,#101025de),url('${pxSprites.PIXEL_WORLD_BGS[CHAPTERS[chapterIndexForNode(node)].worldKey]}')">${pxSprites.pixelMonster(monster.spriteKey,{size:68})} “${esc(loc(monster.taunt,lang))}”</div>` : ''}
+              ${monster ? `<div class="monster-intro" style="background-image:linear-gradient(#101025ab,#101025de),url('${pxSprites.PIXEL_WORLD_BGS[CHAPTERS[chapterIndexForNode(node)]?.worldKey || 'cellar']}')">${pxSprites.pixelMonster(monster.spriteKey,{size:68})} <span>${node.minionRole ? `<b style="display:block;color:#ffe487;font-size:0.74rem;margin-bottom:2px;">${node.isSubBoss ? '⚔ ' : ''}${esc(loc(node.minionRole, lang))}</b>` : ''}“${esc(loc(node.taunt || monster.taunt, lang))}”</span></div>` : ''}
               ${friendHtml}
               ${trialSkill ? `
                 <div class="camp-tarot-box">
@@ -1844,7 +1982,20 @@ export function createCampaignController(host) {
                 }).join('')}
               </div>`;
 
+        const heroProg = computeHeroProgress(state.profile);
+        const perksHtml = HERO_LEVEL_PERKS.slice(0, 6).map((pk) => {
+            const on = heroProg.level >= pk.level;
+            return `<span class="camp-pill ${on ? 'camp-pill-mint' : 'is-muted'} camp-mono">LV.${pk.level} ${esc(loc(pk.label, lang))}${on ? ' ✓' : ''}</span>`;
+        }).join('');
         return `
+          <div class="camp-card camp-card-brass" style="padding:9px 11px;gap:6px;">
+            <div class="camp-row">
+              <strong style="font-size:0.86rem;">${lang === 'it' ? 'EROE' : 'HERO'} LV. ${heroProg.level}</strong>
+              <span class="camp-pill camp-pill-magic camp-mono">${heroProg.xpInLevel} / ${heroProg.xpNeeded} XP</span>
+            </div>
+            <div class="endless-xp-track" aria-hidden="true"><span style="width:${heroProg.pct}%"></span></div>
+            <div class="camp-inline" style="gap:4px;">${perksHtml}</div>
+          </div>
           <div class="camp-attr-grid">${attrCards}</div>
           <span class="bb-label">${esc(t('equippedGear'))}</span>
           <div class="camp-gear-grid">${eqHtml}</div>
@@ -3053,9 +3204,10 @@ export function createCampaignController(host) {
         const monster = MONSTERS[node.monsterId];
         const monsterStrip = (size, withRetreat = false) => {
             const elapsed = performance.now() - state.monsterIntroAt;
-            return `<div class="monster-strip">${pxSprites.pixelMonster(monster.spriteKey,{size})}
-              <b>LV. ${node.levelNum} · ${adventureName(node,lang)}</b>
-              ${!st.placements && elapsed < SPEECH_TOAST_MS ? `<span class="camp-speech-toast" style="animation-delay:-${elapsed}ms">${esc(loc(monster.taunt,lang))}</span>`:''}
+            const titleText = node.isEndless ? `∞ ${adventureName(node, lang)}` : `LV. ${node.levelNum} · ${adventureName(node, lang)}`;
+            return `<div class="monster-strip">${pxSprites.pixelMonster(monster.spriteKey, { size })}
+              <b>${titleText}</b>
+              ${!st.placements && elapsed < SPEECH_TOAST_MS ? `<span class="camp-speech-toast" style="animation-delay:-${elapsed}ms">${esc(loc(node.taunt || monster.taunt, lang))}</span>` : ''}
               ${withRetreat ? mobileRetreat() : ''}</div>`;
         };
         let bossHtml = monster ? monsterStrip(52) : '';
@@ -3606,27 +3758,33 @@ export function createCampaignController(host) {
             renderHub();
             return;
         }
-        const isExhibition = !!state.activeNode?.isExhibition;
+        const isFreeRetreat = !!(state.activeNode?.isExhibition || state.activeNode?.isEndless);
+        const lang = getLang(host);
         state.modal = { type: 'retreat' };
         openModalHtml(`
           <div class="camp-modal-backdrop" id="campModalBackdrop">
             <div class="camp-modal" role="dialog" aria-modal="true" aria-labelledby="campRetreatTitle">
               <h2 class="camp-h2" id="campRetreatTitle">${esc(t('retreat'))}</h2>
-              <p class="camp-muted">${esc(isExhibition ? t('retreatExhibition') : t('retreatConfirm'))}</p>
+              <p class="camp-muted">${esc(isFreeRetreat ? t('retreatExhibition') : t('retreatConfirm'))}</p>
               <div class="camp-row camp-modal-foot">
                 <button type="button" class="bb-btn bb-btn-ghost" id="campRetreatCancel">${esc(t('cancel'))}</button>
+                <button type="button" class="bb-btn bb-btn-secondary" id="campRetreatMenu">☰ ${lang === 'it' ? 'Menu' : 'Menu'}</button>
                 <button type="button" class="bb-btn bb-btn-primary" id="campRetreatOk">${esc(t('retreat'))}</button>
               </div>
             </div>
           </div>
         `, (root) => {
             root.querySelector('#campRetreatCancel')?.addEventListener('click', closeModal);
+            root.querySelector('#campRetreatMenu')?.addEventListener('click', () => {
+                closeModal();
+                host.openMenu?.();
+            });
             root.querySelector('#campModalBackdrop')?.addEventListener('click', (e) => {
                 if (e.target.id === 'campModalBackdrop') closeModal();
             });
             root.querySelector('#campRetreatOk')?.addEventListener('click', () => {
                 closeModal();
-                if (!isExhibition) applyChipLoss();
+                if (!isFreeRetreat) applyChipLoss();
                 renderHub();
             });
         });
@@ -4159,6 +4317,29 @@ export function createCampaignController(host) {
                     }
                     markNodeDone(node.id, true);
                 }
+            } else if (node.isEndless) {
+                host.sound?.playObjective?.();
+                const p = state.profile;
+                const lang = getLang(host);
+                const it = lang === 'it';
+                const end = p.endless || (p.endless = { floor: 1, bestFloor: 0, streak: 0, totalClears: 0 });
+                const floor = node.endlessFloor || end.floor || 1;
+                const mult = 1 + Math.min(1.0, (end.streak || 0) * 0.1);
+                const xpAmt = Math.round((node.xpReward || 70) * mult * (isJackpot ? 1.25 : 1));
+                const xpRes = awardHeroXp(p, xpAmt);
+                const shardGain = Math.round((node.isEndlessWarden ? 35 : 15) * mult);
+                p.shards = (p.shards || 0) + shardGain;
+                end.bestFloor = Math.max(end.bestFloor || 0, floor);
+                end.floor = floor + 1;
+                end.streak = (end.streak || 0) + 1;
+                end.totalClears = (end.totalClears || 0) + 1;
+                p.stats.atlasRuns = (p.stats.atlasRuns || 0) + 1;
+                bonusNotes.push(`+${xpRes.gained} XP`);
+                bonusNotes.push(`+${shardGain} ${it ? 'FRAMMENTI' : 'SHARDS'}`);
+                if (xpRes.leveledUp) {
+                    bonusNotes.push(`${it ? 'LIVELLO SU' : 'LEVEL UP'}! LV. ${xpRes.newLevel}`);
+                    for (const pk of xpRes.newPerks) bonusNotes.push(loc(pk.label, lang));
+                }
             } else {
                 host.sound?.playObjective?.();
                 if (!node.isAtlas) {
@@ -4166,40 +4347,47 @@ export function createCampaignController(host) {
                     const chIdx = chapterIndexForNode(node);
                     const chDef = CHAPTERS[chIdx];
                     const isChapterBoss = chDef?.boss?.nodeId === node.id;
+                    const p = state.profile;
+                    const lang = getLang(host);
+                    const it = lang === 'it';
+                    const xpBase = firstClaim
+                        ? (isChapterBoss ? 180 : node.isSubBoss ? 115 : 80)
+                        : 35;
+                    const xpRes = awardHeroXp(p, xpBase + (isJackpot ? 25 : 0));
+                    bonusNotes.push(`+${xpRes.gained} XP`);
+                    if (xpRes.leveledUp) {
+                        bonusNotes.push(`${it ? 'NUOVO LIVELLO' : 'LEVEL UP'}! LV. ${xpRes.newLevel}`);
+                        for (const pk of xpRes.newPerks) bonusNotes.push(loc(pk.label, lang));
+                    }
                     if (firstClaim && !node.isExhibition && node.levelNum) {
-                        const p = state.profile;
-                        const lang = getLang(host);
-                        const it = lang === 'it';
-                        const {attr, shards, label} = node.questReward || {};
+                        const { attr, shards, label } = node.questReward || {};
                         if (attr && p.attributes[attr] < MAX_ATTR) {
                             p.attributes[attr]++;
-                            bonusNotes.push(loc(label,lang));
+                            bonusNotes.push(loc(label, lang));
                         }
                         if (shards) {
                             p.shards += shards;
-                            bonusNotes.push(`+${shards} ${it?'FRAMMENTI':'SHARDS'}`);
+                            bonusNotes.push(`+${shards} ${it ? 'FRAMMENTI' : 'SHARDS'}`);
                         }
                         const skill = node.unlockSkill;
                         if (skill && !p.ownedSkills.includes(skill)) {
                             p.ownedSkills.push(skill);
                             if (p.secondSkillUnlocked && !p.loadout.skillB) p.loadout.skillB = skill;
-                            bonusNotes.push(`${it?'SBLOCCATA':'UNLOCKED'} · ${loc(SKILLS[skill].name,lang)}!`);
+                            bonusNotes.push(`${it ? 'SBLOCCATA' : 'UNLOCKED'} · ${loc(SKILLS[skill].name, lang)}!`);
                         }
-                        p.heroLevel = computeHeroLevel(p);
-                        bonusNotes.push(`${it?'NUOVO LIVELLO':'LEVEL UP'}! LV. ${p.heroLevel}`);
-                        if (isChapterBoss && chIdx < 3) {
-                            p.unlockedChapter = Math.max(p.unlockedChapter,chIdx+1);
-                            state.hubTab = 'ch'+(chIdx+2);
-                            bonusNotes.push(it ? `Atto ${numerals[chIdx+1]} sbloccato!` : `Act ${numerals[chIdx+1]} unlocked!`);
+                        if (isChapterBoss && chIdx < CHAPTERS.length - 1) {
+                            p.unlockedChapter = Math.max(p.unlockedChapter, chIdx + 1);
+                            state.hubTab = `ch${chIdx + 2}`;
+                            bonusNotes.push(it ? `Atto ${numerals[chIdx + 1]} sbloccato!` : `Act ${numerals[chIdx + 1]} unlocked!`);
                         } else if (isChapterBoss) {
                             p.atlasCrown = true;
-                            bonusNotes.push(it?'Corona Atlante!':'Atlas Crown Earned!');
+                            bonusNotes.push(it ? 'Corona Atlante!' : 'Atlas Crown Earned!');
                         }
                     }
                     if (node.type === 'boss' && !isChapterBoss) {
                         state.profile.stats.bossesDefeated += 1;
                         if (resultFriend) {
-                            bonusNotes.push(getLang(host) === 'it'
+                            bonusNotes.push(it
                                 ? `${friendName(resultFriend, 'it')} sconfitto!`
                                 : `${friendName(resultFriend, 'en')} defeated!`);
                         }
@@ -4208,9 +4396,9 @@ export function createCampaignController(host) {
                         if (!state.profile.completedChapters.includes(chIdx)) {
                             state.profile.completedChapters.push(chIdx);
                         }
-                        if ((chIdx === 0 || node.unlocksSecondSkillSlot || node.unlocksSkillSlotB) && !state.profile.secondSkillUnlocked) {
+                        if ((node.unlocksSecondSkillSlot || node.unlocksSkillSlotB) && !state.profile.secondSkillUnlocked) {
                             state.profile.secondSkillUnlocked = true;
-                            bonusNotes.push(getLang(host) === 'it' ? 'Slot Abilità B Sbloccato!' : 'Active Skill Slot B Unlocked!');
+                            bonusNotes.push(it ? 'Slot Abilità B Sbloccato!' : 'Active Skill Slot B Unlocked!');
                         }
                     }
                 }
@@ -4220,8 +4408,8 @@ export function createCampaignController(host) {
             if (!(node.type === 'skill_trial' && state.activeTrialLevel === 1)) {
                 const encDef = getNodeEncounterDef(node);
                 // Gate one-time guaranteed Boss Uniques, Rival Supports & Trial Skills behind firstClaim;
-                // Replaying an already-cleared non-Atlas node awards a modest shard pouch instead of 3 full loot cards!
-                const allowFullLoot = node.isAtlas || firstClaim;
+                // Endless Dungeon & Atlas award full loot cards to fuel leveling & gearing!
+                const allowFullLoot = node.isAtlas || node.isEndless || firstClaim;
                 if (allowFullLoot) {
                     lootCards = rollLootCards(state.profile, {
                         chapter: encDef.chapter || 1,
@@ -4250,6 +4438,8 @@ export function createCampaignController(host) {
             state.resultSummary = {
                 isWin: true,
                 isJackpot,
+                isEndless: !!node.isEndless,
+                nextEndlessFloor: node.isEndless ? (state.profile?.endless?.floor || 2) : null,
                 isTrialLv1: node.type === 'skill_trial' && state.activeTrialLevel === 1,
                 score: st.score || 0,
                 rivalScore: effRivalScore,
@@ -4262,11 +4452,18 @@ export function createCampaignController(host) {
         } else {
             if (host.sound?.playGameOver) host.sound.playGameOver();
             else host.sound?.playReset?.();
-            const chipRes = applyChipLoss();
+            let chipRes = { reset: false, chipsLeft: state.profile.chips ?? 3 };
+            if (node.isEndless) {
+                if (state.profile.endless) state.profile.endless.streak = 0;
+                persist();
+            } else {
+                chipRes = applyChipLoss();
+            }
             state.resultLoot = [];
             state.resultSummary = {
                 isWin: false,
                 isJackpot: false,
+                isEndless: !!node.isEndless,
                 score: st.score || 0,
                 rivalScore: effRivalScore,
                 rivalBonus,
@@ -4433,7 +4630,9 @@ export function createCampaignController(host) {
                 ${(sum.bonusNotes || []).length > 0 ? `<div class="camp-inline" style="justify-content:center;">${sum.bonusNotes.map((n) => `<span class="camp-pill camp-pill-gold">${esc(n)}</span>`).join('')}</div>` : ''}
                 ${sum.isExhibition
                     ? `<p class="camp-muted">${esc(sum.isWin ? t('exhibitionNoLoot') : t('exhibitionBust'))}</p>`
-                    : (!sum.isWin ? `<p class="camp-muted">${sum.chapterReset ? esc(ct(lang, 'chapterReset')) : esc(ct(lang, 'chipsLeft', sum.chipsLeft, state.profile.maxChips || 3))}</p>` : '')}
+                    : sum.isEndless
+                        ? `<p class="camp-muted">${sum.isWin ? (lang === 'it' ? '0 Fiche usate · Serie Endless attiva!' : '0 Chips used · Endless streak rolling!') : (lang === 'it' ? '0 Fiche perse in Dungeon Infinito. Riprova o potenzia l’Eroe!' : '0 Chips lost in Endless Dungeon. Retry anytime!')}</p>`
+                        : (!sum.isWin ? `<p class="camp-muted">${sum.chapterReset ? esc(ct(lang, 'chapterReset')) : esc(ct(lang, 'chipsLeft', sum.chipsLeft, state.profile.maxChips || 3))}</p>` : '')}
               </div>
 
               ${monster ? `<div class="monster-strip">${pxSprites.pixelMonster(monster.spriteKey,{size:52})}${esc(loc(sum.isWin?monster.defeatLine:monster.taunt,lang))}</div>`:quoteHtml}
@@ -4446,13 +4645,15 @@ export function createCampaignController(host) {
                   <button type="button" class="bb-btn bb-btn-secondary" id="campPickFriendBtn">${esc(t('pickAnotherFriend'))}</button>
                   ${!sum.isWin ? `<button type="button" class="bb-btn bb-btn-ghost" id="campCoachBtn">${esc(ct(lang, 'coachGhostBtn'))}</button>` : ''}
                 ` : `
+                  ${sum.isEndless && sum.isWin ? `<button type="button" class="bb-btn bb-btn-primary" id="campNextEndlessBtn">▶ ${lang === 'it' ? `PIANO ${sum.nextEndlessFloor}` : `FLOOR ${sum.nextEndlessFloor}`}</button>` : ''}
                   ${sum.isTrialLv1 ? `<button type="button" class="bb-btn bb-btn-primary" id="campNextTrialBtn">${pixelIcon('node_trial', { size: 16 })} ${esc(t('nextTrialLevel'))}</button>` : ''}
                   ${!sum.isWin ? `
                     ${!sum.chapterReset ? `<button type="button" class="bb-btn bb-btn-primary" id="campRetryBtn">${esc(t('retryNode'))}</button>` : ''}
-                    <button type="button" class="bb-btn bb-btn-secondary" id="campCoachBtn">${esc(ct(lang, 'coachGhostBtn'))}</button>
+                    ${!sum.isEndless ? `<button type="button" class="bb-btn bb-btn-secondary" id="campGoEndlessBtn">∞ ${lang === 'it' ? 'Allenati (Endless)' : 'Train in Endless'}</button>` : ''}
+                    <button type="button" class="bb-btn bb-btn-ghost" id="campCoachBtn">${esc(ct(lang, 'coachGhostBtn'))}</button>
                   ` : ''}
                 `}
-                <button type="button" class="bb-btn ${sum.isWin && !sum.isTrialLv1 && !sum.isExhibition ? 'bb-btn-primary' : 'bb-btn-ghost'}" id="campBackMapBtn">
+                <button type="button" class="bb-btn ${sum.isWin && !sum.isTrialLv1 && !sum.isExhibition && !sum.isEndless ? 'bb-btn-primary' : 'bb-btn-ghost'}" id="campBackMapBtn">
                   ${esc(t('continueMap'))}
                 </button>
               </div>
@@ -4499,6 +4700,19 @@ export function createCampaignController(host) {
                 });
                 host.sound?.playCardFlip?.(best);
                 syncRevealBtn();
+            });
+            root.querySelector('#campNextEndlessBtn')?.addEventListener('click', () => {
+                for (const c of state.resultLoot) {
+                    if (!c.claimed) claimLootCard(c);
+                }
+                closeModal();
+                const nextFloorNode = buildEndlessFloorNode(state.profile);
+                startEncounter(nextFloorNode);
+            });
+            root.querySelector('#campGoEndlessBtn')?.addEventListener('click', () => {
+                closeModal();
+                state.hubTab = 'atlas';
+                renderHub();
             });
             root.querySelector('#campNextTrialBtn')?.addEventListener('click', () => {
                 state.activeTrialLevel = 2;
@@ -4626,7 +4840,7 @@ export function createCampaignController(host) {
 
         exit() {
             // Closing free-retreat exploit: switching away from an active in-progress Campaign encounter costs 1 Chip!
-            if (state.active && state.view === 'encounter' && !state.encounterResolved && !state.activeNode?.isExhibition && (state.player?.placements || 0) > 0) {
+            if (state.active && state.view === 'encounter' && !state.encounterResolved && !state.activeNode?.isExhibition && !state.activeNode?.isEndless && (state.player?.placements || 0) > 0) {
                 applyChipLoss();
             }
             encounterGen++;

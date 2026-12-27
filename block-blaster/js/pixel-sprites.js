@@ -193,8 +193,11 @@ const monsterUrls = suffix => Object.freeze(Object.fromEntries(
 export const PIXEL_MONSTERS = monsterUrls('');
 export const PIXEL_MONSTER_ANIMS = monsterUrls('_anim');
 export const PIXEL_WORLD_BGS = Object.freeze(Object.fromEntries(
-    ['cellar', 'foundry', 'colosseum', 'citadel'].flatMap((id, i) => {
-        const url = `assets/pixel/world_${i + 1}_${id}.png?v=1`;
+    [
+        ['cellar', 1], ['fortress', 2], ['foundry', 2], ['casino', 4],
+        ['colosseum', 3], ['carnival', 6], ['speedway', 7], ['citadel', 4],
+    ].flatMap(([id, fileNumber], i) => {
+        const url = `assets/pixel/world_${fileNumber}_${id}.png?v=1`;
         return [[i, url], [id, url]];
     }),
 ));

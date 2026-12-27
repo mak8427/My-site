@@ -1681,6 +1681,86 @@ html[data-reduced-motion="true"] .bb-back:active {
   transform: none;
 }
 
+/* Mobile Burger Menu & Slide-Over Drawer */
+.bb-burger-btn {
+  display: none;
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+  justify-content: center;
+  --candy: #394754;
+  --sole: #19232c;
+}
+
+.bb-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(5, 8, 18, 0.72);
+  display: flex;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.bb-drawer {
+  width: min(300px, 84vw);
+  background: var(--surface);
+  border-right: 3px solid var(--px-wood-border);
+  outline: 2px solid var(--px-ink);
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.6);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.bb-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--px-wood-border);
+}
+
+.bb-drawer-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--amber);
+}
+
+.bb-drawer-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.bb-drawer-modes {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.bb-drawer-modes .bb-mode-btn {
+  width: 100%;
+  justify-content: flex-start;
+  padding: 10px 12px;
+  font-size: 0.84rem;
+}
+
+.bb-drawer-actions {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 2px solid var(--px-wood-border);
+}
+
+.bb-drawer-actions a.bb-btn {
+  text-decoration: none;
+  justify-content: center;
+}
+
 /* Mobile Compact HUD & Controls hidden on desktop */
 .bb-mobile-hud, .bb-mobile-controls {
   display: none;
@@ -1688,8 +1768,26 @@ html[data-reduced-motion="true"] .bb-back:active {
 
 @media (max-width: 1020px) {
   .bb-shell {
-    padding: 8px 10px 14px;
-    gap: 8px;
+    padding: 6px 8px 10px;
+    gap: 6px;
+  }
+
+  .bb-burger-btn {
+    display: inline-flex;
+  }
+
+  .bb-topbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .bb-topbar .bb-modes,
+  .bb-topbar .bb-back {
+    display: none;
+  }
+
+  html.is-campaign .bb-topbar {
+    display: none !important;
   }
 
   .bb-btn-label {
@@ -1874,41 +1972,14 @@ html[data-reduced-motion="true"] .bb-back:active {
 
 @media (max-width: 480px) {
   .bb-topbar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
     gap: 6px;
-  }
-
-  .bb-back {
-    min-height: 44px;
-    min-width: 44px;
-    padding: 6px;
-    justify-content: center;
-  }
-
-  .bb-back span {
-    display: none;
   }
 
   .bb-brand h1 {
     font-size: 0.94rem;
-  }
-
-  .bb-modes {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    display: flex;
-    width: 100%;
-    gap: 3px;
-  }
-
-  .bb-mode-btn {
-    flex: 1 1 auto;
-    min-width: 0;
-    padding: 6px 3px;
-    font-size: 0.56rem;
-    letter-spacing: -0.02em;
-    white-space: nowrap;
   }
 
   .bb-modal {

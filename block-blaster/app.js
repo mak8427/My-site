@@ -106,7 +106,7 @@ async function boot() {
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=9';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=10';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -200,7 +200,7 @@ async function boot() {
         return new Promise((resolve) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = 'campaign.css?v=9';
+            link.href = 'campaign.css?v=10';
             link.onload = () => resolve();
             link.onerror = () => {
                 campaignCssLoaded = false;
@@ -270,6 +270,7 @@ async function boot() {
                     },
                     showStageBanner,
                     hideStageBanner,
+                    openMenu: () => openBurgerDrawer(),
                     spawnFloatText: (text, tone) => spawnFloatCallout(text, 50, 34, tone === 'default' ? '' : tone),
                     containers: {
                         overlayRoot: $('campaignOverlayRoot'),
@@ -1860,6 +1861,58 @@ async function boot() {
         openBlitzMode();
     });
 
+    // Mobile Burger Menu Drawer
+    function openBurgerDrawer() {
+        input.clearInteraction();
+        const drawer = $('bbMenuDrawer');
+        if (!drawer) return;
+        document.querySelectorAll('[data-drawer-mode]').forEach((b) => {
+            const act = b.dataset.drawerMode === app.mode;
+            b.classList.toggle('is-active', act);
+            b.setAttribute('aria-pressed', String(act));
+        });
+        drawer.hidden = false;
+        $('btnBurgerMenu')?.setAttribute('aria-expanded', 'true');
+    }
+
+    function closeBurgerDrawer() {
+        const drawer = $('bbMenuDrawer');
+        if (!drawer) return;
+        drawer.hidden = true;
+        $('btnBurgerMenu')?.setAttribute('aria-expanded', 'false');
+    }
+
+    $('btnBurgerMenu')?.addEventListener('click', () => {
+        const drawer = $('bbMenuDrawer');
+        if (drawer && !drawer.hidden) closeBurgerDrawer();
+        else openBurgerDrawer();
+    });
+    $('btnCloseDrawer')?.addEventListener('click', closeBurgerDrawer);
+    $('bbMenuDrawer')?.addEventListener('click', (e) => {
+        if (e.target === $('bbMenuDrawer')) closeBurgerDrawer();
+    });
+    document.querySelectorAll('[data-drawer-mode]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const m = btn.dataset.drawerMode;
+            closeBurgerDrawer();
+            if (m === 'classic') startClassic();
+            else if (m === 'campaign') openCampaignMode();
+            else if (m === 'stages') startStage(app.stageProgress.unlocked || 1);
+            else if (m === 'daily') startDaily();
+            else if (m === 'blitz') openBlitzMode();
+        });
+    });
+    $('drawerBtnLeaderboard')?.addEventListener('click', () => {
+        closeBurgerDrawer();
+        openLb();
+    });
+    $('drawerBtnSettings')?.addEventListener('click', () => {
+        closeBurgerDrawer();
+        input.clearInteraction();
+        $('settingsPopover').hidden = false;
+        $('btnSettings').setAttribute('aria-expanded', 'true');
+    });
+
     // Settings popover
     const syncSettingsUi = () => {
         document.querySelectorAll('#themeSeg button').forEach((b) => {
@@ -1899,6 +1952,11 @@ async function boot() {
     });
     window.addEventListener('keydown', (e) => {
         if (e.key !== 'Escape') return;
+        if ($('bbMenuDrawer') && !$('bbMenuDrawer').hidden) {
+            e.preventDefault();
+            closeBurgerDrawer();
+            return;
+        }
         if (!$('settingsPopover').hidden) {
             e.preventDefault();
             closeSettingsPopover();
