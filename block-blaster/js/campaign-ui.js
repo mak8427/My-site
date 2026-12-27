@@ -1,5 +1,5 @@
 // Lazy-Loaded Campaign UI & Arcane-Casino Controller for Block Blaster.
-// Coordinates Class Select, 7-Row Branching Map, Endless Atlas Browser, Pre-Node Briefing & Wagers,
+// Coordinates Class Select, Adventure World Map, Endless Atlas Browser, Pre-Node Briefing & Wagers,
 // Mastery Drill Shrines, 2-Level Skill Trials, Turn-Locked VS-AI Rival HUD, Boss Telegraphs,
 // Live Support-Modified Skill Targeting, 3D Loot Card Flip, Coach Ghost Replay, and Character/Forge Modal.
 
@@ -18,6 +18,7 @@ import {
     SUP,
 } from './campaign-bridge.js';
 import {
+    MONSTERS, computeHeroLevel, getNextPlayableNode, getActiveQuests, resolveMonsterEncounter,
     BINDER_CAP,
     CHAPTERS,
     CLASSES,
@@ -338,10 +339,10 @@ const UI_TEXT = {
         vaultRelics: 'Reliquie Caveau',
         traysToSpin: 'set al giro',
         traysToShift: 'set al cambio',
-        friendsTabFull: 'GRAN TAVOLO',
+        friendsTabFull: 'THE HIGH TABLE',
         friendsTabShort: 'BOSS',
         friendsTable: 'SFIDA BOSS',
-        challengersTitle: 'IL GRAN TAVOLO',
+        challengersTitle: 'THE HIGH TABLE',
         exhibitionToggle: '0 FICHE',
         balancedToggle: 'MAZZO LV.3',
         battle: 'Sfida',
@@ -630,7 +631,7 @@ export function createCampaignController(host) {
         dropPopAt: 0, // Stefano Starr Drop reveal pop timestamp
     };
 
-    let mapResizeObserver = null;
+
     let coachBarEl = null;
     let modalKeyHandler = null;
     let bossLiveEl = null;
@@ -677,12 +678,9 @@ export function createCampaignController(host) {
         return Boolean(state.profile.completedRunNodes?.includes(nodeId));
     }
 
-    function isNodeAvailable(chapter, node) {
-        if (!chapter || !node) return false;
-        if (isNodeCompleted(node.id)) return true;
-        const incoming = chapter.nodes.filter((n) => (n.next || []).includes(node.id));
-        if (incoming.length === 0) return true; // Row 0 root
-        return incoming.some((parent) => isNodeCompleted(parent.id));
+    function isNodeAvailable(node) {
+        return !!node && (state.profile.claimedNodeIds.includes(node.id) ||
+            getNextPlayableNode(state.profile).node.id === node.id);
     }
 
     function markNodeDone(nodeId, claimOneTime = false) {
@@ -787,54 +785,6 @@ export function createCampaignController(host) {
     // SVG Branching Map Edges
     // =========================================================================
 
-    function teardownMapObserver() {
-        if (mapResizeObserver) {
-            mapResizeObserver.disconnect();
-            mapResizeObserver = null;
-        }
-    }
-
-    function redrawMapEdges(chapter) {
-        const board = overlayRoot.querySelector('.camp-map-board');
-        const svg = overlayRoot.querySelector('.camp-map-svg');
-        if (!board || !svg || !chapter) return;
-
-        const rect = board.getBoundingClientRect();
-        if (rect.width <= 0 || rect.height <= 0) return;
-        svg.setAttribute('viewBox', `0 0 ${rect.width} ${rect.height}`);
-
-        const byId = new Map(chapter.nodes.map((n) => [n.id, n]));
-        const paths = [];
-        for (const node of chapter.nodes) {
-            const srcEl = board.querySelector(`[data-node-id="${CSS.escape(node.id)}"]`);
-            if (!srcEl) continue;
-            const sr = srcEl.getBoundingClientRect();
-            const x1 = sr.left - rect.left + sr.width * 0.5;
-            const y1 = sr.bottom - rect.top;
-
-            for (const cid of node.next || []) {
-                const dstEl = board.querySelector(`[data-node-id="${CSS.escape(cid)}"]`);
-                const dstNode = byId.get(cid);
-                if (!dstEl || !dstNode) continue;
-                const dr = dstEl.getBoundingClientRect();
-                const x2 = dr.left - rect.left + dr.width * 0.5;
-                const y2 = dr.top - rect.top;
-                const midY = (y1 + y2) * 0.5;
-                const bothDone = isNodeCompleted(node.id) && isNodeCompleted(cid);
-                const avail = !bothDone && isNodeCompleted(node.id) && isNodeAvailable(chapter, dstNode);
-                const cls = bothDone ? 'camp-map-edge is-done' : avail ? 'camp-map-edge is-avail' : 'camp-map-edge';
-                paths.push(
-                    `<path class="${cls}" d="M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${x1.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${midY.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}" />`,
-                );
-            }
-        }
-        svg.innerHTML = paths.join('');
-    }
-
-    // =========================================================================
-    // 1. Class Select & 2. Hub (Chapter Map + Endless Atlas)
-    // =========================================================================
-
     function renderClassSelect() {
         const lang = getLang(host);
         const canCancel = !!state.profile;
@@ -905,191 +855,68 @@ export function createCampaignController(host) {
         });
     }
 
-    function renderHubTopBar(lang) {
-        const cls = CLASSES[state.profile?.classId] || CLASSES.croupier;
-        const chips = state.profile?.chips ?? 3;
-        const maxChips = state.profile?.maxChips ?? 3;
-        const shards = state.profile?.shards ?? 0;
-        const chipTokens = Array.from({ length: maxChips }, (_, i) =>
-            pixelIcon(i < chips ? 'ui_chip_life' : 'ui_chip_empty', { size: 20, cls: i < chips ? 'is-filled' : 'is-empty' }),
-        ).join('');
-        const chipsText = lang === 'it' ? `Fiche ${chips}/${maxChips}` : `Chips ${chips}/${maxChips}`;
+    const numerals = ['I', 'II', 'III', 'IV'];
 
-        return `
-          <div class="camp-hub-bar">
-            <div class="camp-hub-identity">
-              <span class="camp-pill camp-pill-gold camp-class-badge">
-                ${pixelPortrait(cls.id, { size: 28, cls: 'camp-mini-portrait', alt: loc(cls.name, lang) })}
-                <span>${esc(loc(cls.name, lang))}</span>
-              </span>
-              <div class="camp-chips-group" role="img" aria-label="${esc(ct(lang, 'chipsLeft', chips, maxChips))}">
-                ${chipTokens}
-                <span class="camp-mono" style="font-size:0.78rem;font-weight:800;">${esc(chipsText)}</span>
-              </div>
-              <span class="camp-pill camp-pill-mint camp-mono">${pixelIcon('ui_shard', { size: 18 })} ${esc(ct(lang, 'shardsLabel', shards))}</span>
-            </div>
-            <div class="camp-inline camp-hub-actions">
-              <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm camp-friends-btn" id="campOpenChallengersBtn" data-open-challengers>${friendIcon(FRIENDS.dada, 'map', 18) || pixelIcon('node_boss', { size: 18 })} ${esc(t('friendsTable'))}</button>
-              <button type="button" class="bb-btn bb-btn-primary bb-btn-sm" id="campOpenCharBtn">${pixelIcon('node_forge', { size: 18 })} ${esc(t('characterForge'))}</button>
-              <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campNewClassBtn">${esc(t('newClass'))}</button>
-            </div>
-          </div>
-        `;
+    function renderHubTopBar(lang) {
+        const p = state.profile;
+        const pip = p.binder.length || p.shards >= 25 || Object.values(p.currencies || {}).some(n => n > 0);
+        return `<div class="adventure-bar">
+          <b>${pixelPortrait(p.classId, {size:28})} LV. ${computeHeroLevel(p)}</b>
+          <span title="${esc(ct(lang,'chipsLeft',p.chips,p.maxChips))}">${pixelIcon('ui_chip_life',{size:17})} ${p.chips}/${p.maxChips}</span>
+          <span title="${esc(ct(lang,'shardsLabel',p.shards))}">${pixelIcon('ui_shard',{size:16})} ${p.shards}</span>
+          <button id="campOpenCharBtn" class="${pip ? 'has-news' : ''}">${lang==='it'?'EROE':'HERO'}</button>
+          <button id="campOpenChallengersBtn" data-open-challengers>${lang==='it'?'BOSS':'BOSSES'}</button>
+        </div>`;
     }
 
     function renderChapterTabs(lang) {
-        const unlocked = state.profile?.unlockedChapter ?? 0;
-        const tabs = [
-            { id: 'ch1', label: `${t('chapterShort')} 1`, unlocked: true, icon: '' },
-            { id: 'ch2', label: `${t('chapterShort')} 2`, unlocked: unlocked >= 1, icon: '' },
-            { id: 'ch3', label: `${t('chapterShort')} 3`, unlocked: unlocked >= 2, icon: '' },
-            // Chapter IV · The High Table is ALWAYS unlocked (compact label on narrow phones).
-            { id: 'ch4', label: t('friendsTabFull'), short: t('friendsTabShort'), unlocked: true, icon: friendIcon(FRIENDS.maty, 'map', 18), isFriends: true },
-            { id: 'atlas', label: ct(lang, 'tabAtlas'), unlocked: true, icon: pixelIcon('node_atlas', { size: 18 }) },
-        ];
-        return `
-          <div class="camp-chapter-tabs" role="tablist" aria-label="Campaign chapters">
-            ${tabs.map((tab) => `
-              <button type="button"
-                role="tab"
-                class="camp-tab-btn ${state.hubTab === tab.id ? 'is-active' : ''} ${tab.isFriends ? 'is-friends' : ''}"
-                aria-selected="${state.hubTab === tab.id ? 'true' : 'false'}"
-                data-hub-tab="${tab.id}"
-                ${tab.unlocked ? '' : 'disabled'}>
-                ${tab.unlocked ? tab.icon : pixelIcon('ui_lock', { size: 16 })}
-                ${tab.short
-                    ? `<span class="camp-tab-label-full">${esc(tab.label)}</span><span class="camp-tab-label-short">${esc(tab.short)}</span>`
-                    : `<span>${esc(tab.label)}</span>`}
-              </button>
-            `).join('')}
-          </div>
-        `;
+        return `<div class="act-switch">${[...CHAPTERS,null].map((act,i) => {
+            const id = act ? 'ch'+(i+1) : 'atlas';
+            const locked = act && i > state.profile.unlockedChapter;
+            return `<button data-hub-tab="${id}" aria-label="${esc(act ? loc(act.name,lang) : 'Endless Atlas')}" aria-pressed="${id===state.hubTab}" ${locked?'disabled':''}>
+              ${locked?'🔒':''}${act?`<span>${lang==='it'?'ATTO':'ACT'} </span>${numerals[i]}`:'∞'}</button>`;
+        }).join('')}</div>`;
     }
 
-    function renderBossBanner(chapter, lang) {
-        const boss = chapter.boss;
-        const assets = bossAssetsForChapter(chapter.chapterNum);
-        const rewardText = loc(boss.reward, lang);
-        const isFriends = chapter.chapterNum === 4;
-        const portraitHtml = isFriends
-            ? friendPortrait(assets.friend, 64, loc(boss.name, lang))
-            : pixelPortrait(assets.portrait, { size: 64, alt: loc(boss.name, lang) });
-        return `
-          <section class="camp-boss-banner ${isFriends ? 'is-friends' : ''}" aria-label="${esc(loc(boss.name, lang))}">
-            <div class="camp-diorama-banner camp-boss-diorama">
-              ${dioramaBanner(assets.banner, loc(boss.name, lang))}
-            </div>
-            <div class="camp-boss-banner-body">
-              <div class="camp-boss-banner-left">
-                <div class="camp-portrait-frame camp-boss-portrait">
-                  ${portraitHtml}
-                </div>
-                <div class="camp-boss-meta">
-                  <span class="camp-boss-eyebrow">${esc(loc(chapter.name, lang))} · ${esc(loc(boss.title, lang))}</span>
-                  <h2 class="camp-boss-title">${esc(loc(boss.name, lang))}</h2>
-                  <p class="camp-boss-desc">${esc(loc(boss.mechanic, lang))}</p>
-                </div>
-              </div>
-              <div class="camp-inline camp-boss-banner-actions">
-                <span class="camp-pill camp-pill-unique">${pixelIcon('ui_crown', { size: 16 })} ${esc(t('bossGuaranteed'))}: ${esc(rewardText)}</span>
-                ${isFriends ? `<button type="button" class="bb-btn bb-btn-primary bb-btn-sm camp-friends-btn" id="campOpenChallengersBannerBtn" data-open-challengers>${friendIcon(FRIENDS.dada, 'skill', 18)} ${esc(t('friendsTable'))}</button>` : ''}
-              </div>
-            </div>
-          </section>
-        `;
+    function adventureName(n,lang) {
+        return esc(loc((MONSTERS[n.monsterId] || FRIENDS[n.friendId]).name,lang));
     }
 
-    function renderChapterMap(chapter, lang) {
-        if (chapter.isGauntlet) {
-            const it = lang === 'it';
-            return `<section class="boss-ladder">
-              <h2 class="camp-h2">${it ? 'Torneo Boss' : 'Boss Gauntlet'}</h2>
-              ${chapter.nodes.map(node => {
-                const f = FRIENDS[node.friendId];
-                const done = isNodeCompleted(node.id);
-                const open = isNodeAvailable(chapter, node);
-                const hp = node.encounter.bossHp;
-                const final = f.seat === 8;
-                return `<button type="button" class="boss-rung ${final ? 'throne' : ''}"
-                    style="--friend-accent:${esc(f.accent)}" data-node-id="${esc(node.id)}"
-                    ${!open ? 'disabled' : done ? '' : 'aria-current="step"'}>
-                  ${final ? `<span class="throne-art">${dioramaBanner('dada_citadel_banner', it ? 'Cittadella' : 'Citadel')}</span>` : ''}
-                  <b>0${f.seat}</b>${friendPortrait(f, 48)}
-                  <span><strong>${esc(friendName(f, lang))} ${final ? (it ? '★ Boss finale' : '★ Final boss') : ''}</strong>
-                    <small>${esc(loc(f.gimmickName, lang))}</small></span>
-                  <span>${done ? `<em>${esc(t('defeated'))}</em>` : hp ? hp.toLocaleString(lang) + (it ? ' PV' : ' HP') : it ? 'VS IA' : 'VS AI'}
-                    ${open ? '' : pixelIcon('ui_lock', {size: 14})}</span>
-                </button>`;
-              }).join('')}
-            </section>`;
-        }
-        const rowsMap = new Map();
-        for (const n of chapter.nodes) {
-            const r = n.row ?? 0;
-            if (!rowsMap.has(r)) rowsMap.set(r, []);
-            rowsMap.get(r).push(n);
-        }
-        const sortedRows = Array.from(rowsMap.entries()).sort((a, b) => a[0] - b[0]);
-
-        const rowsHtml = sortedRows.map(([rowIdx, rowNodes]) => `
-          <div class="camp-map-row" data-map-row="${rowIdx}">
-            ${rowNodes.map((node) => {
-                const done = isNodeCompleted(node.id);
-                const avail = isNodeAvailable(chapter, node);
-                const isBoss = node.type === 'boss';
-                const stCls = done ? 'is-completed' : avail ? 'is-available' : 'is-locked';
-                const kindCls = `is-kind-${node.type || 'objective'}`;
-                const statusBadge = done
-                    ? pixelIcon('ui_check', { size: 16 })
-                    : avail
-                        ? pixelIcon('ui_play', { size: 16 })
-                        : pixelIcon('ui_lock', { size: 16 });
-                const title = loc(node.name, lang);
-                const nodeFriend = node.friendId ? FRIENDS[node.friendId] : null;
-                let sub = '';
-                if (nodeFriend) {
-                    sub = loc(nodeFriend.gimmickName, lang);
-                } else if (node.type === 'drill') {
-                    sub = lang === 'it' ? '+1 Attributo · 1×' : '+1 Attribute · 1×';
-                } else if (node.type === 'skill_trial') {
-                    const sk = SKILLS[node.trialSkillId];
-                    sub = sk ? loc(sk.name, lang) : 'Skill Gem';
-                } else if (node.type === 'forge') {
-                    sub = lang === 'it' ? 'Forgia & Raccoglitore' : 'Craft & Binder';
-                } else if (node.rivalTitle) {
-                    sub = loc(node.rivalTitle, lang);
-                } else if (node.encounter) {
-                    sub = `${objectiveLabel(node.encounter.objectiveKind, lang)} · ${node.encounter.passTarget}`;
-                }
-
-                return `
-                  <button type="button"
-                    class="camp-node-btn ${stCls} ${kindCls} ${isBoss ? 'is-boss' : ''} ${nodeFriend ? 'is-friend' : ''}"
-                    data-node-id="${esc(node.id)}"
-                    ${nodeFriend ? `style="--friend-accent:${esc(nodeFriend.accent)};"` : ''}
-                    ${avail ? '' : 'disabled'}>
-                    <span class="camp-node-icon ${nodeFriend ? 'is-friend-portrait' : ''}" aria-hidden="true">${nodeFriend ? (friendPortrait(nodeFriend, 36) || nodeIcon(node, 28)) : nodeIcon(node, 28)}</span>
-                    <span class="camp-node-body">
-                      <span class="camp-node-kind">${esc(nodeTypeLabel(node, lang))}</span>
-                      <span class="camp-node-title">${esc(title)}</span>
-                      <span class="camp-node-sub">${esc(sub)}</span>
-                    </span>
-                    <span class="camp-node-status" aria-hidden="true">${statusBadge}</span>
-                  </button>
-                `;
-            }).join('')}
-          </div>
-        `).join('');
-
-        return `
-          ${renderBossBanner(chapter, lang)}
-          <div class="camp-map-wrap">
-            <div class="camp-map-board">
-              <svg class="camp-map-svg" aria-hidden="true"></svg>
-              ${rowsHtml}
-            </div>
-          </div>
-        `;
+    function renderAdventureWorldMap(act,lang) {
+        const p = state.profile;
+        const {node,allCleared} = getNextPlayableNode(p);
+        const quest = getActiveQuests(p,1)[0];
+        const rewards = getActiveQuests(null,20);
+        const done = n => p.claimedNodeIds.includes(n.id) || isNodeCompleted(n.id);
+        const current = n => !allCleared && node.id===n.id;
+        const points = [[26,88],[74,69],[48,50],[25,29],[69,12]];
+        const trail = act.nodes.slice(1).map((n,i) => {
+            const [x,y] = points[i], [u,v] = points[i+1];
+            const bend = i === 0 || i === 3 ? 26 : -26;
+            const d = `M${x} ${y} C${x+bend} ${y},${u-bend} ${v},${u} ${v}`;
+            return `<path d="${d}"/><path class="${done(n)?'won':current(n)?'live':'future'}" d="${d}"/>`;
+        }).join('');
+        const stones = act.nodes.map((n,i) => {
+            const f = FRIENDS[n.friendId];
+            const [x,y] = points[i];
+            const reward = rewards.find(q=>q.nodeId===n.id);
+            return `<button data-node-id="${n.id}" style="left:${x}%;top:${y}%" class="world-stone ${f?'royal':''} ${current(n)?'here':''}" ${done(n)||current(n)?'':'disabled'}>
+              ${f?friendPortrait(f,56):pxSprites.pixelMonster(MONSTERS[n.monsterId].spriteKey,{size:52})}
+              <span><b>LV. ${n.levelNum}</b> ${f?friendIcon(f,'skill',15):''}
+              <strong>${adventureName(n,lang)}</strong>
+              <small>${f?`♛ ${n.levelNum===20?(lang==='it'?'FINALE ':'FINAL '):''}BOSS #0${f.seat}`:esc(loc(reward?.rewardText,lang).split(' + ')[0])}</small></span>
+              ${current(n)?`<i>${pixelPortrait(p.classId,{size:30})}</i>`:done(n)?'<em>✓ ★</em>':''}</button>`;
+        }).join('');
+        const play = allCleared ? (lang==='it'?'Gioca Atlante infinito':'Play Endless Atlas')
+            : node.friendId ? `${lang==='it'?'Sfida':'Fight'} Boss #0${FRIENDS[node.friendId].seat} · ${adventureName(node,lang)}`
+            : `${lang==='it'?'Gioca':'Play'} LV. ${node.levelNum} · ${adventureName(node,lang)}`;
+        return `<div class="quest-line">★ ${lang==='it'?'Missione':'Quest'} · ${esc(loc(quest.text,lang).replace("Il Gran Tavolo","The High Table"))}</div>
+          <div class="camp-world-stage" style="background-image:linear-gradient(#06091b77,transparent 45%,#06091b88),url('${pxSprites.PIXEL_WORLD_BGS[act.worldKey]}')">
+          <div class="world-route">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${trail}</svg>
+          ${[6,34,58,77,91,46].map((y,i)=>`<div class="wall-fx ${act.props[i%3]}" style="top:${y}%;${i%2?'right':'left'}:1%;animation-delay:-${i*.4}s">${pxSprites.pixelWorldProp(act.props[i%3],{size:28})}</div>`).join('')}
+          ${stones}</div></div>
+          <button class="bb-btn" id="campQuickPlayBtn">▶ ${play}</button>`;
     }
 
     async function ensureAtlasLoaded() {
@@ -1266,7 +1093,7 @@ export function createCampaignController(host) {
     function renderHub() {
         encounterGen++;
         state.rivalBusy = false;
-        teardownMapObserver();
+
         stopMatyTimer();
         clearSovereignToast();
         removeBossLiveRegion();
@@ -1285,10 +1112,10 @@ export function createCampaignController(host) {
         state.activeChapterIndex = chapter.index;
 
         overlayRoot.innerHTML = `
-          <div class="camp-root">
+          <div class="camp-root adventure">
             ${renderHubTopBar(lang)}
             ${renderChapterTabs(lang)}
-            ${isAtlas ? renderAtlasBrowser(lang) : renderChapterMap(chapter, lang)}
+            ${isAtlas ? renderAtlasBrowser(lang) : renderAdventureWorldMap(chapter, lang)}
           </div>
         `;
 
@@ -1296,7 +1123,7 @@ export function createCampaignController(host) {
         overlayRoot.querySelectorAll('[data-open-challengers]').forEach((btn) => {
             btn.addEventListener('click', () => openChallengersModal());
         });
-        overlayRoot.querySelector('#campNewClassBtn')?.addEventListener('click', openNewClassModal);
+
 
         overlayRoot.querySelectorAll('[data-hub-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -1371,12 +1198,11 @@ export function createCampaignController(host) {
                     handleMapNodeClick(node);
                 });
             });
-            requestAnimationFrame(() => redrawMapEdges(chapter));
-            const mapBoard = overlayRoot.querySelector('.camp-map-board');
-            if (mapBoard && typeof ResizeObserver === 'function') {
-                mapResizeObserver = new ResizeObserver(() => redrawMapEdges(chapter));
-                mapResizeObserver.observe(mapBoard);
-            }
+            overlayRoot.querySelector('#campQuickPlayBtn').onclick = () => {
+                const next = getNextPlayableNode(state.profile);
+                if (next.allCleared) overlayRoot.querySelector('[data-hub-tab="atlas"]').click();
+                else openBriefingModal(next.node);
+            };
         }
     }
 
@@ -1496,6 +1322,7 @@ export function createCampaignController(host) {
 
     function getNodeEncounterDef(node) {
         if (!node) return {};
+        if (node.type === "monster") return resolveMonsterEncounter(node,state.profile);
         if (node.type === 'skill_trial' && Array.isArray(node.levels)) {
             return node.levels[state.activeTrialLevel === 2 ? 1 : 0] || node.levels[0];
         }
@@ -1534,7 +1361,10 @@ export function createCampaignController(host) {
 
         const isTrial = node.type === 'skill_trial';
         const trialSkill = isTrial ? SKILLS[node.trialSkillId] : null;
-        const title = loc(node.name, lang);
+        const monster = MONSTERS[node.monsterId];
+        const title = monster ? `LV. ${node.levelNum} · ${loc(monster.name,lang)}` : loc(node.name, lang);
+        const reward = getActiveQuests(null,20).find(q=>q.nodeId===node.id);
+        const optsOpen = document.querySelector('.camp-brief-opts')?.open;
         const friend = node.friendId ? FRIENDS[node.friendId] : null;
         const isExhibition = !!node.isExhibition;
         const isMaty = (enc.bossKind ?? friend?.bossKind) === BOSS.MATY;
@@ -1569,7 +1399,8 @@ export function createCampaignController(host) {
         const jpLabel = isBossHp
             ? `${esc(ct(lang, 'jackpotTarget'))}: ≤ ${enc.jackpotTarget ?? 24} ${lang === 'it' ? 'mosse' : 'moves'}`
             : `${esc(ct(lang, 'jackpotTarget'))}: ${enc.jackpotTarget ?? 1000}`;
-        const targetPillsHtml = (node.isAtlas && !enc.passTarget)
+        const targetPillsHtml = monster ? (state.profile.claimedNodeIds.includes(node.id) ? '' :
+            `<span class="camp-pill camp-pill-gold">${esc(loc(reward?.rewardText,lang))}</span>`) : (node.isAtlas && !enc.passTarget)
             ? `<span class="camp-pill camp-pill-gold camp-mono">D ${node.difficulty ?? 50}/100</span>
                <span class="camp-pill camp-pill-magic camp-mono">Δ ${node.skillDelta ?? 0}</span>`
             : `<span class="camp-pill camp-mono">${esc(ct(lang, 'passTarget'))}: ${enc.passTarget ?? 500}</span>
@@ -1593,6 +1424,7 @@ export function createCampaignController(host) {
                 <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
               </div>
 
+              ${monster ? `<div class="monster-intro" style="background-image:linear-gradient(#101025ab,#101025de),url('${pxSprites.PIXEL_WORLD_BGS[CHAPTERS[chapterIndexForNode(node)].worldKey]}')">${pxSprites.pixelMonster(monster.spriteKey,{size:68})} “${esc(loc(monster.taunt,lang))}”</div>` : ''}
               ${friendHtml}
               ${trialSkill ? `
                 <div class="camp-tarot-box">
@@ -1607,6 +1439,7 @@ export function createCampaignController(host) {
                 ${targetPillsHtml}
               </div>
 
+              ${isExhibition?'':`<details class="camp-brief-opts" ${optsOpen?'open':''}><summary>⚙ ${lang==='it'?'Scommesse opzionali (+Bottino)':'Optional Wagers (+Loot)'}</summary>`}
               ${allCharms.length > 0 && !isExhibition ? `
                 <label class="bb-field">
                   <span class="bb-sublabel">${esc(t('quickCharm'))}</span>
@@ -1630,12 +1463,12 @@ export function createCampaignController(host) {
                   <span class="camp-pill ${bonusPct > 0 ? 'camp-pill-gold' : ''} camp-mono">${esc(t('lootBonus'))}: +${bonusPct}%</span>
                 </div>
                 <div class="camp-wager-grid">${wagerCardsHtml}</div>
-              </div>
+              </div></details>
               `}
 
               <div class="camp-row camp-modal-foot" style="margin-top:4px;">
                 <button type="button" class="bb-btn bb-btn-ghost" id="campBriefCancel">${esc(t('cancel'))}</button>
-                <button type="button" class="bb-btn bb-btn-primary" id="campBriefStart">${pixelIcon('ui_play', { size: 16 })} ${esc(t('startEncounter'))}</button>
+                <button type="button" class="bb-btn bb-btn-primary" id="campBriefStart">▶ ${lang==='it'?'GIOCA':'PLAY'}</button>
               </div>
             </div>
           </div>
@@ -1737,13 +1570,13 @@ export function createCampaignController(host) {
     }
 
     function openChallengersModal() {
+        state.exhibitionMode = true;
         state.modal = { type: 'challengers' };
         renderChallengersModal();
     }
 
     function renderChallengersModal() {
         const lang = getLang(host);
-        const ch4 = CHAPTERS[3];
         const claimed = state.profile?.claimedNodeIds || [];
         const exhibition = !!state.exhibitionMode;
         const balanced = !!state.balancedDeck;
@@ -1752,7 +1585,7 @@ export function createCampaignController(host) {
             const node = getFriendNode(f.id);
             const name = friendName(f, lang);
             const beaten = claimed.includes(f.nodeId);
-            const canBattle = !!node && (exhibition || isNodeAvailable(ch4, node));
+            const canBattle = !!node && (exhibition || isNodeAvailable(node));
             return `
               <article class="camp-friend-card ${beaten ? 'is-defeated' : ''}" style="--friend-accent:${esc(f.accent)};">
                 <strong class="seat-stripe">#0${f.seat} ${f.seat === 8 ? pixelIcon('ui_crown', { size: 16 }) + (lang === 'it' ? ' FINALE' : ' FINAL') : ''}</strong>
@@ -1819,11 +1652,11 @@ export function createCampaignController(host) {
         const node = getFriendNode(friendId);
         if (!node) return;
         const exhibition = !!state.exhibitionMode;
-        if (!exhibition && !isNodeAvailable(CHAPTERS[3], node)) return;
+        if (!exhibition && !isNodeAvailable(node)) return;
         const launchNode = exhibition
             ? { ...node, isExhibition: true, balancedDeck: !!state.balancedDeck, defaultWagerIds: [] }
             : node;
-        if (!exhibition) state.activeChapterIndex = 3;
+        if (!exhibition) state.activeChapterIndex = chapterIndexForNode(node);
         host.sound?.playCardFlip?.('rare');
         closeModal();
         openBriefingModal(launchNode);
@@ -2209,12 +2042,14 @@ export function createCampaignController(host) {
               </div>
               <div style="display:flex;flex-direction:column;gap:12px;">${tabBody}</div>
               <div class="camp-row camp-modal-foot camp-char-foot">
+                <button class="bb-btn bb-btn-secondary" id="campNewClassBtn">${esc(t("newClass"))}</button>
                 <button type="button" class="bb-btn bb-btn-ghost" id="campCharCloseFoot">${esc(t('close'))}</button>
               </div>
             </div>
           </div>
         `, (root) => {
             root.querySelector('#campModalClose')?.addEventListener('click', closeModal);
+            root.querySelector('#campNewClassBtn').onclick = openNewClassModal;
             root.querySelector('#campCharCloseFoot')?.addEventListener('click', closeModal);
             root.querySelector('#campModalBackdrop')?.addEventListener('click', (e) => {
                 if (e.target.id === 'campModalBackdrop') closeModal();
@@ -2355,7 +2190,7 @@ export function createCampaignController(host) {
 
     function startEncounter(node) {
         encounterGen++;
-        teardownMapObserver();
+
         clearCoachGhost();
         stopMatyTimer();
         clearSovereignToast();
@@ -2377,6 +2212,7 @@ export function createCampaignController(host) {
         if (node.isExhibition) state.activeWagerIds = [];
 
         const baseEnc = getNodeEncounterDef(node);
+        if (node.type === 'monster') baseEnc.seed = (baseEnc.seed ^ crypto.getRandomValues(new Uint32Array(1))[0]) >>> 0 || 1;
         const cls = CLASSES[state.profile?.classId] || CLASSES.croupier;
         let wagerFlags = 0;
         state.activeWagerIds.forEach((wid, idx) => {
@@ -2416,7 +2252,7 @@ export function createCampaignController(host) {
         }
 
         const initRes = bridge.initEncounter(encCfg, buildCfg, {
-            useProcedural: Boolean(node.useProcedural || node.isAtlas),
+            useProcedural: Boolean(baseEnc.useProcedural || node.useProcedural || node.isAtlas),
             withRival,
         });
         state.player = initRes.player;
@@ -2435,6 +2271,13 @@ export function createCampaignController(host) {
         host.renderer?.resize?.();
         syncBoardView();
 
+        if (node.type === 'monster') {
+            state.monsterIntroAt = performance.now();
+            clearTimeout(speechTimer);
+            speechTimer = setTimeout(() => {
+                document.querySelectorAll('.monster-strip .camp-speech-toast').forEach(el => el.remove());
+            }, SPEECH_TOAST_MS);
+        }
         const lang = getLang(host);
         if (encCfg.bossKind && encCfg.bossKind !== BOSS.NONE) {
             host.sound?.playBossWarning?.();
@@ -3207,7 +3050,15 @@ export function createCampaignController(host) {
             .join('');
 
         // Boss telegraph banner
-        let bossHtml = '';
+        const monster = MONSTERS[node.monsterId];
+        const monsterStrip = (size, withRetreat = false) => {
+            const elapsed = performance.now() - state.monsterIntroAt;
+            return `<div class="monster-strip">${pxSprites.pixelMonster(monster.spriteKey,{size})}
+              <b>LV. ${node.levelNum} · ${adventureName(node,lang)}</b>
+              ${!st.placements && elapsed < SPEECH_TOAST_MS ? `<span class="camp-speech-toast" style="animation-delay:-${elapsed}ms">${esc(loc(monster.taunt,lang))}</span>`:''}
+              ${withRetreat ? mobileRetreat() : ''}</div>`;
+        };
+        let bossHtml = monster ? monsterStrip(52) : '';
         if (st.bossKind === BOSS.PIT_BOSS) {
             const remRelics = Math.max(0, (st.relicsInitial || 3) - (st.relicsCleared || 0));
             bossHtml = `
@@ -3618,14 +3469,14 @@ export function createCampaignController(host) {
         }
 
         // Compact Mobile Top HUD
-        if (mobileHudEl && isFriendBossKind(st.bossKind)) {
+        if (mobileHudEl && (monster || isFriendBossKind(st.bossKind))) {
             // Phone-first Friend Boss layout: 1 tight strip (portrait · HP/Rival · gimmick) + 1 stat row + 6px bar.
             const objShort = passedTowardJackpot
                 ? `${pixelIcon('ui_check', { size: 12 })} ${st.objectiveValue}/${st.jackpotTarget}`
                 : `${prog.cur}/${prog.pass}`;
             mobileHudEl.innerHTML = `
               <div class="camp-mobile-hud is-friend">
-                ${renderFriendStrip(st, lang)}
+                ${monster ? monsterStrip(38, true) : renderFriendStrip(st, lang)}
                 <div class="camp-mhud-line">
                   <span class="score-pair"><b>PTS ${st.score || 0}</b> × <b>MULT ${fmtMult(st.multQuarter)}</b></span>
                   <span class="camp-pill camp-mono">${movesLeft} ${lang === 'it' ? 'mosse' : 'moves'}</span>
@@ -4314,8 +4165,37 @@ export function createCampaignController(host) {
                     markNodeDone(node.id, true);
                     const chIdx = chapterIndexForNode(node);
                     const chDef = CHAPTERS[chIdx];
-                    // Chapter IV has 8 boss nodes — only the chapter's final boss (Dada) completes the chapter.
-                    const isChapterBoss = !chDef?.boss?.nodeId || chDef.boss.nodeId === node.id;
+                    const isChapterBoss = chDef?.boss?.nodeId === node.id;
+                    if (firstClaim && !node.isExhibition && node.levelNum) {
+                        const p = state.profile;
+                        const lang = getLang(host);
+                        const it = lang === 'it';
+                        const {attr, shards, label} = node.questReward || {};
+                        if (attr && p.attributes[attr] < MAX_ATTR) {
+                            p.attributes[attr]++;
+                            bonusNotes.push(loc(label,lang));
+                        }
+                        if (shards) {
+                            p.shards += shards;
+                            bonusNotes.push(`+${shards} ${it?'FRAMMENTI':'SHARDS'}`);
+                        }
+                        const skill = node.unlockSkill;
+                        if (skill && !p.ownedSkills.includes(skill)) {
+                            p.ownedSkills.push(skill);
+                            if (p.secondSkillUnlocked && !p.loadout.skillB) p.loadout.skillB = skill;
+                            bonusNotes.push(`${it?'SBLOCCATA':'UNLOCKED'} · ${loc(SKILLS[skill].name,lang)}!`);
+                        }
+                        p.heroLevel = computeHeroLevel(p);
+                        bonusNotes.push(`${it?'NUOVO LIVELLO':'LEVEL UP'}! LV. ${p.heroLevel}`);
+                        if (isChapterBoss && chIdx < 3) {
+                            p.unlockedChapter = Math.max(p.unlockedChapter,chIdx+1);
+                            state.hubTab = 'ch'+(chIdx+2);
+                            bonusNotes.push(it ? `Atto ${numerals[chIdx+1]} sbloccato!` : `Act ${numerals[chIdx+1]} unlocked!`);
+                        } else if (isChapterBoss) {
+                            p.atlasCrown = true;
+                            bonusNotes.push(it?'Corona Atlante!':'Atlas Crown Earned!');
+                        }
+                    }
                     if (node.type === 'boss' && !isChapterBoss) {
                         state.profile.stats.bossesDefeated += 1;
                         if (resultFriend) {
@@ -4328,24 +4208,7 @@ export function createCampaignController(host) {
                         if (!state.profile.completedChapters.includes(chIdx)) {
                             state.profile.completedChapters.push(chIdx);
                         }
-                        if (chIdx === 0) {
-                            state.profile.unlockedChapter = Math.max(state.profile.unlockedChapter, 1);
-                            bonusNotes.push('Chapter II Unlocked!');
-                        } else if (chIdx === 1) {
-                            state.profile.unlockedChapter = Math.max(state.profile.unlockedChapter, 2);
-                            bonusNotes.push('Chapter III Unlocked!');
-                        } else if (chIdx === 3) {
-                            bonusNotes.push(getLang(host) === 'it' ? 'Gran Tavolo conquistato!' : 'High Table conquered!');
-                            if (node.unlocksAtlasCrown && !state.profile.atlasCrown) {
-                                state.profile.atlasCrown = true;
-                                bonusNotes.push('Atlas Crown Earned!');
-                            }
-                        } else {
-                            state.profile.atlasCrown = true;
-                            bonusNotes.push('Atlas Crown Earned!');
-                        }
-                        // Gate Skill Slot B strictly on node metadata (Ch. 2 Roulette Queen, per V2 Blueprint!)
-                        if ((node.unlocksSecondSkillSlot || node.unlocksSkillSlotB) && !state.profile.secondSkillUnlocked) {
+                        if ((chIdx === 0 || node.unlocksSecondSkillSlot || node.unlocksSkillSlotB) && !state.profile.secondSkillUnlocked) {
                             state.profile.secondSkillUnlocked = true;
                             bonusNotes.push(getLang(host) === 'it' ? 'Slot Abilità B Sbloccato!' : 'Active Skill Slot B Unlocked!');
                         }
@@ -4500,6 +4363,7 @@ export function createCampaignController(host) {
                 ? (sum.isJackpot ? ct(lang, 'outcomeJackpot') : ct(lang, 'outcomePassed'))
                 : ct(lang, 'outcomeFailed');
         const unflipped = state.resultLoot.filter((c) => !c.flipped).length;
+        const monster = MONSTERS[state.activeNode?.monsterId];
         const rFriend = sum.friendId ? FRIENDS[sum.friendId] : null;
         const rFriendName = friendName(rFriend, lang);
         const quoteText = rFriend ? loc(rFriend.dialogue?.[sum.isWin ? 'defeat' : 'victory'], lang) : '';
@@ -4572,7 +4436,7 @@ export function createCampaignController(host) {
                     : (!sum.isWin ? `<p class="camp-muted">${sum.chapterReset ? esc(ct(lang, 'chapterReset')) : esc(ct(lang, 'chipsLeft', sum.chipsLeft, state.profile.maxChips || 3))}</p>` : '')}
               </div>
 
-              ${quoteHtml}
+              ${monster ? `<div class="monster-strip">${pxSprites.pixelMonster(monster.spriteKey,{size:52})}${esc(loc(sum.isWin?monster.defeatLine:monster.taunt,lang))}</div>`:quoteHtml}
 
               ${lootHtml}
 
@@ -4651,7 +4515,7 @@ export function createCampaignController(host) {
             });
             root.querySelector('#campPickFriendBtn')?.addEventListener('click', () => {
                 closeModal();
-                state.hubTab = 'ch4';
+                state.hubTab = 'ch'+(getNextPlayableNode(state.profile).actIndex+1);
                 renderHub();
                 openChallengersModal();
             });
@@ -4754,6 +4618,7 @@ export function createCampaignController(host) {
         enter() {
             state.active = true;
             state.profile = loadCampaignProfile();
+            state.hubTab = "ch"+(getNextPlayableNode(state.profile).actIndex+1);
             state.selectingClass = !state.profile;
             closeModal();
             renderHub();
@@ -4777,7 +4642,7 @@ export function createCampaignController(host) {
             stageBannerTimer = 0;
             state.bossSpeech = null;
             removeBossLiveRegion();
-            teardownMapObserver();
+
             clearCoachGhost();
             closeModal();
             clearEncounterHud();

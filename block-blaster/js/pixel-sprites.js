@@ -106,8 +106,12 @@ function ensureStripAnimation() {
         @keyframes bb-friend-fx { to { background-position-x: var(--bb-fx-end) } }
         @media (prefers-reduced-motion: no-preference) {
             html:not([data-reduced-motion="true"]) .px-banner-anim,
+            html:not([data-reduced-motion="true"]) .px-monster-anim,
             html:not([data-reduced-motion="true"]) .px-friend-anim {
                 animation: bb-pixel-banner 1.1s steps(2) infinite;
+            }
+            html:not([data-reduced-motion="true"]) .px-prop-anim {
+                animation: bb-friend-fx .8s steps(2) infinite;
             }
             html:not([data-reduced-motion="true"]) .px-friend-fx {
                 animation: bb-friend-fx .56s steps(4) forwards;
@@ -180,4 +184,53 @@ export function pixelFriendEffect(id, { size = 48, animated = true, loop = false
     if (animated) ensureStripAnimation();
     const classes = animated ? 'px-friend-fx' + (loop ? ' px-friend-fx-loop' : '') : 'px-friend-still';
     return friendTile(row, 0, FRIEND_FX_URL, px, classes, cls, alt, `--bb-fx-end:${-4 * px}px`);
+}
+
+const monsterIds = 'rat slime goblin skeleton mimic myconid beholder orc imp wraith wyrm golem'.split(' ');
+const monsterUrls = suffix => Object.freeze(Object.fromEntries(
+    monsterIds.map(id => [id, `assets/pixel/mon_${id}${suffix}.png?v=1`]),
+));
+export const PIXEL_MONSTERS = monsterUrls('');
+export const PIXEL_MONSTER_ANIMS = monsterUrls('_anim');
+export const PIXEL_WORLD_BGS = Object.freeze(Object.fromEntries(
+    ['cellar', 'foundry', 'colosseum', 'citadel'].flatMap((id, i) => {
+        const url = `assets/pixel/world_${i + 1}_${id}.png?v=1`;
+        return [[i, url], [id, url]];
+    }),
+));
+
+export const WORLD_PROPS_URL = 'assets/pixel/world_props_24.png?v=1';
+const propIds = 'torch gear steam ember rune shadow chest quest'.split(' ');
+export const PIXEL_PROP_MAP = Object.freeze(Object.fromEntries(
+    propIds.map((id, row) => [`prop_${id}`, Object.freeze([0, row])]),
+));
+
+export function pixelMonster(id, { size = 48, animated = true, cls = '', alt = '' } = {}) {
+    const key = String(id).replace(/^mon_/, '');
+    if (!Object.hasOwn(PIXEL_MONSTERS, key)) return '';
+    const px = pixels(size, 48);
+    const classes = `px-monster${cls ? ' ' + encode(cls) : ''}`;
+    if (!animated) {
+        return `<img class="${classes}" src="${PIXEL_MONSTERS[key]}" width="${px}" height="${px}" ` +
+            `alt="${encode(alt)}" style="image-rendering:pixelated">`;
+    }
+    ensureStripAnimation();
+    const label = alt ? `role="img" aria-label="${encode(alt)}"` : 'aria-hidden="true"';
+    const style = `display:inline-block;vertical-align:middle;flex-shrink:0;width:${px}px;height:${px}px;` +
+        `background-image:url('${PIXEL_MONSTER_ANIMS[key]}');background-size:200% 100%;` +
+        'background-repeat:no-repeat;background-position:0 0;image-rendering:pixelated';
+    return `<span class="${classes} px-monster-anim" ${label} style="${style}"></span>`;
+}
+
+export function pixelWorldProp(id, { size = 24, animated = true, cls = '' } = {}) {
+    const key = `prop_${String(id).replace(/^prop_/, '')}`;
+    if (!Object.hasOwn(PIXEL_PROP_MAP, key)) return '';
+    const [, row] = PIXEL_PROP_MAP[key];
+    const px = pixels(size, 24);
+    if (animated) ensureStripAnimation();
+    const classes = `px-prop${animated ? ' px-prop-anim' : ''}${cls ? ' ' + encode(cls) : ''}`;
+    const style = `display:inline-block;vertical-align:middle;flex-shrink:0;width:${px}px;height:${px}px;` +
+        `background-image:url('${WORLD_PROPS_URL}');background-size:200% ${propIds.length * 100}%;` +
+        `background-position:0 ${-row * px}px;--bb-fx-end:200%;background-repeat:no-repeat;image-rendering:pixelated`;
+    return `<span class="${classes}" aria-hidden="true" style="${style}"></span>`;
 }

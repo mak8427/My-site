@@ -1058,1003 +1058,316 @@ export const MASTERY_DRILLS = Object.freeze({
 });
 
 // ---------------------------------------------------------------------------
-// 8. Three Complete Chapters (7-Row Branching Maps, 13–14 Nodes Each)
+// 8a. 12 D&D Adventure Monsters Registry (Act I–IV Procedural Encounters)
 // ---------------------------------------------------------------------------
-export const CHAPTERS = Object.freeze([
-    // ========================= CHAPTER 1 =========================
+export const MONSTERS = Object.freeze({
+    // Act I — Tavern Cellar
+    rat: {
+        id: 'rat',
+        act: 1,
+        spriteKey: 'rat',
+        accent: '#b48a60',
+        name: { en: 'Giant Cellar Rat', it: 'Ratto Gigante della Cantina' },
+        title: { en: 'Cellar Scavenger · Act I', it: 'Predone di Cantina · Atto I' },
+        taunt: {
+            en: 'Squeak! Keep your hands off the barrel stash!',
+            it: 'Squitt! Giù le mani dalle botti della cantina!',
+        },
+        defeatLine: {
+            en: 'Scuttled back beneath the cellar floorboards.',
+            it: 'Scappato sotto le assi del pavimento.',
+        },
+    },
+    slime: {
+        id: 'slime',
+        act: 1,
+        spriteKey: 'slime',
+        accent: '#4ade80',
+        name: { en: 'Gelatinous Slime', it: 'Melma Gelatinosa' },
+        title: { en: 'Ooze Cube · Act I', it: 'Cubo Acido · Atto I' },
+        taunt: {
+            en: 'Blorp… every stray tile dissolves straight into me.',
+            it: 'Blorp… ogni tessera storta si scioglie dentro di me.',
+        },
+        defeatLine: {
+            en: 'Sliced clean into harmless emerald puddles.',
+            it: 'Tagliata in innocue pozze di smeraldo.',
+        },
+    },
+    goblin: {
+        id: 'goblin',
+        act: 1,
+        spriteKey: 'goblin',
+        accent: '#84cc16',
+        name: { en: 'Goblin Cutpurse', it: 'Goblin Tagliaborse' },
+        title: { en: 'Back-Alley Trickster · Act I', it: 'Briccone dei Vicoli · Atto I' },
+        taunt: {
+            en: 'Heheh! Shiny chips! Drop your streak and hand ’em over!',
+            it: 'Eheh! Fiche lucide! Perdi la serie e sganciale!',
+        },
+        defeatLine: {
+            en: 'Dropped his loot pouch and bolted up the stairs!',
+            it: 'Ha mollato il sacco del bottino ed è scappato!',
+        },
+    },
+    // Act II — Brass Foundry
+    skeleton: {
+        id: 'skeleton',
+        act: 2,
+        spriteKey: 'skeleton',
+        accent: '#cbd5e1',
+        name: { en: 'Skeleton Guard', it: 'Guardia Scheletrica' },
+        title: { en: 'Foundry Sentinel · Act II', it: 'Sentinella della Fonderia · Atto II' },
+        taunt: {
+            en: 'Clack-clack! None cross this foundry without a Cross-Clear!',
+            it: 'Clack-clack! Nessuno passa senza una pulizia a Croce!',
+        },
+        defeatLine: {
+            en: 'Rattled into a neat pile of brass-pinned bones.',
+            it: 'Crollato in un mucchio ordinato di ossa e ingranaggi.',
+        },
+    },
+    mimic: {
+        id: 'mimic',
+        act: 2,
+        spriteKey: 'mimic',
+        accent: '#f59e0b',
+        name: { en: 'Tavern Mimic', it: 'Mimic della Taverna' },
+        title: { en: 'Toothy Treasure Chest · Act II', it: 'Forziere Dentato · Atto II' },
+        taunt: {
+            en: 'CHOMP! Thought those Vault Relics were free loot, hero?',
+            it: 'GNAM! Credevi fossero Reliquie gratis, eroe?',
+        },
+        defeatLine: {
+            en: 'Spat out a gleaming Rare treasure and slammed shut!',
+            it: 'Ha sputato un tesoro Raro e si è richiuso di colpo!',
+        },
+    },
+    myconid: {
+        id: 'myconid',
+        act: 2,
+        spriteKey: 'myconid',
+        accent: '#a855f7',
+        name: { en: 'Myconid Sporeling', it: 'Spora Miconide' },
+        title: { en: 'Glowing Fungus Mystic · Act II', it: 'Mistico Fungino · Atto II' },
+        taunt: {
+            en: 'Breathe the spores… watch your open lanes bloom over.',
+            it: 'Respira le spore… guarda i tuoi varchi fiorire.',
+        },
+        defeatLine: {
+            en: 'Dissolved in a puff of luminous violet dust.',
+            it: 'Dissolto in una nuvola di polvere viola luminosa.',
+        },
+    },
+    // Act III — Crimson Arena
+    beholder: {
+        id: 'beholder',
+        act: 3,
+        spriteKey: 'beholder',
+        accent: '#e879f9',
+        name: { en: 'Beholder Eye', it: 'Occhio Beholder' },
+        title: { en: 'All-Seeing Tyrant · Act III', it: 'Tiranno Onniveggente · Atto III' },
+        taunt: {
+            en: 'Ten eyes on your grid. Crack my Relics if you dare!',
+            it: 'Dieci occhi sulla plancia. Spezza le mie Reliquie, se osi!',
+        },
+        defeatLine: {
+            en: 'Blinked furiously and drifted out of the arena.',
+            it: 'Ha sbattuto le palpebre furioso ed è fluttuato via.',
+        },
+    },
+    orc: {
+        id: 'orc',
+        act: 3,
+        spriteKey: 'orc',
+        accent: '#ef4444',
+        name: { en: 'Orc Berserker', it: 'Orco Berserker' },
+        title: { en: 'Pit Crusher · Act III', it: 'Spaccatore dell’Arena · Atto III' },
+        taunt: {
+            en: 'WAAAGH! Big clears only! Tiny moves get SMASHED!',
+            it: 'WAAAGH! Solo grandi linee! Le mosse piccole si SPACCANO!',
+        },
+        defeatLine: {
+            en: 'Saluted your combo with a splintered greataxe.',
+            it: 'Ha salutato la tua combo con l’ascia spezzata.',
+        },
+    },
+    imp: {
+        id: 'imp',
+        act: 3,
+        spriteKey: 'imp',
+        accent: '#fb7185',
+        name: { en: 'Chaos Imp', it: 'Imp del Caos' },
+        title: { en: 'Cinder Prankster · Act III', it: 'Briccone di Brace · Atto III' },
+        taunt: {
+            en: 'Teehee! Try keeping that streak lit in my sparks!',
+            it: 'Ihih! Prova a tenere accesa la serie tra le mie scintille!',
+        },
+        defeatLine: {
+            en: 'Vanished in a whiff of brimstone and confetti.',
+            it: 'Svanito in uno sbuffo di zolfo e coriandoli.',
+        },
+    },
+    // Act IV — Sovereign Citadel
+    wraith: {
+        id: 'wraith',
+        act: 4,
+        spriteKey: 'wraith',
+        accent: '#818cf8',
+        name: { en: 'Shadow Wraith', it: 'Spettro d’Ombra' },
+        title: { en: 'Citadel Phantom · Act IV', it: 'Fantasma della Cittadella · Atto IV' },
+        taunt: {
+            en: 'Cold lanes… sharp intersections… can your steel cut shadow?',
+            it: 'Linee gelide… incroci netti… la tua lama taglia l’ombra?',
+        },
+        defeatLine: {
+            en: 'Banished by a blinding cross-clear flash.',
+            it: 'Scacciato dal lampo di una pulizia a croce.',
+        },
+    },
+    wyrm: {
+        id: 'wyrm',
+        act: 4,
+        spriteKey: 'wyrm',
+        accent: '#f97316',
+        name: { en: 'Young Red Wyrm', it: 'Giovane Drago Rosso' },
+        title: { en: 'Ember Hoard Guardian · Act IV', it: 'Guardiano del Tesoro · Atto IV' },
+        taunt: {
+            en: 'RAWR! Earn my hoard with scorching points, mortal!',
+            it: 'RAWR! Guadagnati il mio tesoro a suon di punti, mortale!',
+        },
+        defeatLine: {
+            en: 'Bowed its horned crest and yielded a Unique relic.',
+            it: 'Ha chinato la cresta cedendo una reliquia Unica.',
+        },
+    },
+    golem: {
+        id: 'golem',
+        act: 4,
+        spriteKey: 'golem',
+        accent: '#38bdf8',
+        name: { en: 'Iron Golem', it: 'Golem di Ferro' },
+        title: { en: 'Architect’s Gatekeeper · Act IV', it: 'Guardiano dell’Architetto · Atto IV' },
+        taunt: {
+            en: 'CLANG. ONLY MASTERS OF PURE LINES MAY FACE DADA.',
+            it: 'CLANG. SOLO I MAESTRI DELLE LINEE AFFRONTANO DADA.',
+        },
+        defeatLine: {
+            en: 'The iron gates ground open toward the Sovereign Throne.',
+            it: 'I cancelli di ferro si aprono verso il Trono Sovrano.',
+        },
+    },
+});
+
+export const MONSTER_LIST = Object.freeze(Object.values(MONSTERS));
+
+// ---------------------------------------------------------------------------
+// 8. Unified 4-Act, 20-Level D&D Adventure Path (Single Source of Truth)
+//    All 8 Real Bosses appear in STRICT ORDER:
+//    01 Isa -> 02 Caua -> 03 Ari -> 04 Stefano -> 05 Ico -> 06 Ferdi -> 07 Maty -> 08 Dada
+// ---------------------------------------------------------------------------
+export const ADVENTURE_ACTS = Object.freeze([
+    // ========================= ACT I · TAVERN CELLAR (Lv. 1–5) =========================
     {
-        id: 'ch1',
+        id: 'act1',
         index: 0,
+        actNum: 1,
         chapterNum: 1,
-        name: { en: 'Chapter I · The Velvet Ante', it: 'Capitolo I · Il Panno di Velluto' },
-        subtitle: { en: 'Fundamentals, Relics & Your First Rival', it: 'Fondamentali, Reliquie e il Primo Rivale' },
+        worldKey: 'cellar',
+        props: ['prop_torch', 'prop_chest', 'prop_quest'],
+        name: { en: 'Act I · Tavern Cellar', it: 'Atto I · Cantina della Taverna' },
+        shortName: { en: 'Tavern Cellar', it: 'Cantina della Taverna' },
+        subtitle: {
+            en: 'Lv. 1–5 · Cellar Monsters, Boss #01 Isa & Act Boss Caua',
+            it: 'Lv. 1–5 · Mostri di Cantina, Boss #01 Isa & Boss Atto Caua',
+        },
         boss: {
-            nodeId: 'ch1_r6_boss',
-            bossKind: BOSS.PIT_BOSS,
-            name: { en: 'The Pit Boss', it: 'Il Capo Sala' },
-            title: { en: 'Vault Keeper · VS-AI + 3 Relics', it: 'Custode del Caveau · VS-IA + 3 Reliquie' },
+            nodeId: 'act1_lv5_caua',
+            bossKind: BOSS.CAWA,
+            friendId: 'caua',
+            name: { en: 'Caua · Mind of a Thousand Branches', it: 'Caua · Mente dalle Mille Varianti' },
+            title: { en: 'Act I Boss #02 · Grandmaster Duel', it: 'Boss Atto I #02 · Duello Gran Maestro' },
             mechanic: {
-                en: 'Turn-locked mirror duel over 10 trays with 3 Sealed Vault Relics & Contested Pot lines.',
-                it: 'Duello a turni su 10 set con 3 Reliquie Sigillate e linee del Piatto Conteso.',
+                en: 'Forked Gambit: Gold row denies Checkmate while Crimson col baits +400 pts.',
+                it: 'Gambetto a Forchetta: Riga Oro nega lo Scacco, Colonna Cremisi tenta +400 pt.',
             },
             reward: {
-                en: 'Guaranteed Unique Relic + Chapter II Unlock',
-                it: 'Oggetto Unico Garantito + Sblocco Capitolo II',
+                en: 'Caua’s Gambit Lens + 2nd Active Skill Slot',
+                it: 'Lente del Gambetto di Caua + 2° Slot Abilità',
             },
         },
         nodes: [
-            // Row 0 — Entry
+            // Lv. 1 — Giant Cellar Rat
             {
-                id: 'ch1_r0_entry',
+                id: 'act1_lv1_rat',
+                levelNum: 1,
                 row: 0,
                 col: 1,
-                type: 'objective',
-                name: { en: 'Opening Deal', it: 'Prima Mano' },
-                next: ['ch1_r1_lines', 'ch1_r1_streak'],
+                type: 'monster',
+                monsterId: 'rat',
+                useProcedural: true,
+                obj: OBJ.SCORE,
+                chapter: 1,
+                baseSeed: 0xA10101,
+                name: { en: 'Lv. 1 · Cellar Rat', it: 'Lv. 1 · Ratto di Cantina' },
+                questReward: {
+                    attr: 'insight',
+                    shards: 20,
+                    label: { en: '+1 Insight', it: '+1 Intuito' },
+                },
+                label: '+1 Insight',
+                next: ['act1_lv2_slime'],
                 encounter: {
-                    seed: 0x10101,
+                    seed: 0xA10101,
                     chapter: 1,
                     objectiveKind: OBJ.SCORE,
-                    passTarget: 900,
-                    jackpotTarget: 1500,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '........', '........',
-                    ]),
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
                 },
             },
-            // Row 1 — Branch (2 choices)
+            // Lv. 2 — Gelatinous Slime
             {
-                id: 'ch1_r1_lines',
+                id: 'act1_lv2_slime',
+                levelNum: 2,
                 row: 1,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Clean Sweep', it: 'Tavolo Pulito' },
-                next: ['ch1_r2_drill', 'ch1_r2_relics'],
+                col: 1,
+                type: 'monster',
+                monsterId: 'slime',
+                useProcedural: true,
+                obj: OBJ.LINES,
+                chapter: 1,
+                baseSeed: 0xA10202,
+                name: { en: 'Lv. 2 · Gelatinous Slime', it: 'Lv. 2 · Melma Gelatinosa' },
+                unlockSkill: 'chisel',
+                guaranteedRarity: 'magic',
+                next: ['act1_lv3_isa'],
                 encounter: {
-                    seed: 0x10201,
+                    seed: 0xA10202,
                     chapter: 1,
                     objectiveKind: OBJ.LINES,
-                    passTarget: 5,
-                    jackpotTarget: 8,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '........', '........',
-                    ]),
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
                 },
             },
+            // Lv. 3 — BOSS #01 · ISA
             {
-                id: 'ch1_r1_streak',
-                row: 1,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Hot Hand', it: 'Mano Calda' },
-                next: ['ch1_r2_relics', 'ch1_r2_trial'],
-                encounter: {
-                    seed: 0x10202,
-                    chapter: 1,
-                    objectiveKind: OBJ.STREAK,
-                    passTarget: 3,
-                    jackpotTarget: 5,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '##.##.##', '##.##.##',
-                    ]),
-                },
-            },
-            // Row 2 — 3 choices: Drill Shrine, Relic Hunt, Skill Trial
-            {
-                id: 'ch1_r2_drill',
+                id: 'act1_lv3_isa',
+                levelNum: 3,
                 row: 2,
-                col: 0,
-                type: 'drill',
-                name: { en: 'Dealer’s Shrine', it: 'Altare del Mazziere' },
-                next: ['ch1_r3_cross', 'ch1_r3_forge'],
-                drillSeed: 0x10301,
-            },
-            {
-                id: 'ch1_r2_relics',
-                row: 2,
-                col: 1,
-                type: 'objective',
-                name: { en: 'Brass Seals', it: 'Sigilli d’Ottone' },
-                next: ['ch1_r3_cross', 'ch1_r3_forge'],
-                encounter: {
-                    seed: 0x10302,
-                    chapter: 1,
-                    objectiveKind: OBJ.RELICS,
-                    passTarget: 3,
-                    jackpotTarget: 3,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '........', '..R..R..', '........',
-                        '........', '....R...', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch1_r2_trial',
-                row: 2,
-                col: 2,
-                type: 'skill_trial',
-                name: { en: 'Chisel Gauntlet', it: 'Prova dello Scalpello' },
-                trialSkillId: 'chisel',
-                next: ['ch1_r3_forge', 'ch1_r3_allclear'],
-                levels: [
-                    {
-                        label: { en: 'Trial I · Carve the Lane', it: 'Prova I · Apri il Varco' },
-                        seed: 0x10311,
-                        chapter: 1,
-                        objectiveKind: OBJ.LINES,
-                        passTarget: 3,
-                        jackpotTarget: 5,
-                        maxPlacements: 18,
-                        ...layout([
-                            '........', '.#....#.', '.#....#.', '.#....#.',
-                            '.#....#.', '........', '........', '........',
-                        ]),
-                    },
-                    {
-                        label: { en: 'Trial II · Surgical Mastery', it: 'Prova II · Maestria Chirurgica' },
-                        seed: 0x10312,
-                        chapter: 1,
-                        objectiveKind: OBJ.SCORE,
-                        passTarget: 1200,
-                        jackpotTarget: 1800,
-                        maxPlacements: 24,
-                        ...layout([
-                            '##....##', '##....##', '........', '...##...',
-                            '...##...', '........', '##....##', '##....##',
-                        ]),
-                    },
-                ],
-            },
-            // Row 3 — Cross-Clears, Forge/Vault, Constructive All Clear
-            {
-                id: 'ch1_r3_cross',
-                row: 3,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Crossfire Felt', it: 'Fuoco Incrociato' },
-                next: ['ch1_r4_rival', 'ch1_r4_score'],
-                encounter: {
-                    seed: 0x10401,
-                    chapter: 1,
-                    objectiveKind: OBJ.CROSS,
-                    passTarget: 1,
-                    jackpotTarget: 2,
-                    maxPlacements: 24,
-                    ...layout([
-                        '...#....', '...#....', '........', '###..###',
-                        '...#....', '...#....', '...#....', '...#....',
-                    ]),
-                },
-            },
-            {
-                id: 'ch1_r3_forge',
-                row: 3,
-                col: 1,
-                type: 'forge',
-                name: { en: 'Gilded Vault', it: 'Caveau Dorato' },
-                next: ['ch1_r4_rival', 'ch1_r4_score'],
-            },
-            {
-                id: 'ch1_r3_allclear',
-                row: 3,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Clean Slate', it: 'Tabula Rasa' },
-                next: ['ch1_r4_score'],
-                encounter: {
-                    seed: 0x10403,
-                    chapter: 1,
-                    objectiveKind: OBJ.ALL_CLEAR,
-                    passTarget: 1,
-                    jackpotTarget: 1,
-                    maxPlacements: 18,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '........', '..######',
-                    ]),
-                },
-            },
-            // Row 4 — VS-AI Rival (guaranteed Support Gem!) & High-Stakes Objective
-            {
-                id: 'ch1_r4_rival',
-                row: 4,
-                col: 0,
-                type: 'rival',
-                name: { en: 'Rival · The Shark', it: 'Rivale · Lo Squalo' },
-                guaranteedSupport: true,
-                aiPersonality: AI.GREEDY,
-                aiBeamWidth: 6,
-                aiDepth: 2,
-                rivalTitle: { en: 'Greedy Clearer · Contested Pot', it: 'Avido · Piatto Conteso' },
-                next: ['ch1_r5_vault', 'ch1_r5_lines'],
-                encounter: {
-                    seed: 0x10501,
-                    chapter: 1,
-                    objectiveKind: OBJ.RIVAL_RACE,
-                    passTarget: 1200,
-                    jackpotTarget: 2000,
-                    maxPlacements: 24,
-                    contestedPotEnabled: true,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch1_r4_score',
-                row: 4,
-                col: 2,
-                type: 'objective',
-                name: { en: 'High Stakes', it: 'Posta Alta' },
-                next: ['ch1_r5_vault', 'ch1_r5_lines'],
-                encounter: {
-                    seed: 0x10502,
-                    chapter: 1,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 1400,
-                    jackpotTarget: 2200,
-                    maxPlacements: 30,
-                    ...layout([
-                        '##......', '.##.....', '..##....', '...##...',
-                        '....##..', '.....##.', '........', '........',
-                    ]),
-                },
-            },
-            // Row 5 — Pre-Boss Prep
-            {
-                id: 'ch1_r5_vault',
-                row: 5,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Vault Ante', it: 'Anticamera del Caveau' },
-                next: ['ch1_r6_boss'],
-                encounter: {
-                    seed: 0x10601,
-                    chapter: 1,
-                    objectiveKind: OBJ.RELICS,
-                    passTarget: 4,
-                    jackpotTarget: 4,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '..R..R..', '........', '........',
-                        '........', '........', '..R..R..', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch1_r5_lines',
-                row: 5,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Final Warm-Up', it: 'Ultimo Riscaldamento' },
-                next: ['ch1_r6_boss'],
-                encounter: {
-                    seed: 0x10602,
-                    chapter: 1,
-                    objectiveKind: OBJ.LINES,
-                    passTarget: 7,
-                    jackpotTarget: 10,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '.#....#.', '.#....#.', '.#....#.',
-                        '.#....#.', '.#....#.', '........', '........',
-                    ]),
-                },
-            },
-            // Row 6 — Chapter 1 Boss: The Pit Boss
-            {
-                id: 'ch1_r6_boss',
-                row: 6,
-                col: 1,
-                type: 'boss',
-                name: { en: 'The Pit Boss', it: 'Il Capo Sala' },
-                guaranteedRarity: 'unique',
-                aiPersonality: AI.RELIC,
-                aiBeamWidth: 8,
-                aiDepth: 2,
-                next: [],
-                encounter: {
-                    seed: 0x10777,
-                    chapter: 1,
-                    objectiveKind: OBJ.RIVAL_RACE,
-                    bossKind: BOSS.PIT_BOSS,
-                    passTarget: 1800,
-                    jackpotTarget: 2800,
-                    maxPlacements: 30,
-                    contestedPotEnabled: true,
-                    ...layout([
-                        '........', '........', '..R..R..', '........',
-                        '........', '....R...', '........', '........',
-                    ]),
-                },
-            },
-        ],
-    },
-
-    // ========================= CHAPTER 2 =========================
-    {
-        id: 'ch2',
-        index: 1,
-        chapterNum: 2,
-        name: { en: 'Chapter II · The Brass Roulette', it: 'Capitolo II · La Roulette d’Ottone' },
-        subtitle: { en: 'Targeting, Hot Quadrants & Second Active Slot', it: 'Precisione, Quadranti Caldi & Secondo Slot' },
-        boss: {
-            nodeId: 'ch2_r6_boss',
-            bossKind: BOSS.ROULETTE_QUEEN,
-            name: { en: 'The Roulette Queen', it: 'La Regina della Roulette' },
-            title: { en: 'Asymmetric Boss · 3,200 HP', it: 'Boss Asimmetrico · 3.200 PV' },
-            mechanic: {
-                en: '3,200 Boss HP over 12 trays. Brass wheel rotates a 4×4 Hot Quadrant every 2 trays for 2× Boss Damage.',
-                it: '3.200 PV in 12 set. La ruota ruota un Quadrante Caldo 4×4 ogni 2 set per 2× Danni Boss.',
-            },
-            reward: {
-                en: 'Unlocks 2nd Active Skill Slot + Guaranteed Unique',
-                it: 'Sblocca il 2° Slot Abilità Attiva + Unico Garantito',
-            },
-        },
-        nodes: [
-            // Row 0
-            {
-                id: 'ch2_r0_entry',
-                row: 0,
-                col: 1,
-                type: 'objective',
-                name: { en: 'Spin the Wheel', it: 'Gira la Ruota' },
-                next: ['ch2_r1_cross', 'ch2_r1_relics'],
-                encounter: {
-                    seed: 0x20101,
-                    chapter: 2,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 1600,
-                    jackpotTarget: 2400,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '........', '........',
-                    ]),
-                },
-            },
-            // Row 1
-            {
-                id: 'ch2_r1_cross',
-                row: 1,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Brass Spokes', it: 'Raggi d’Ottone' },
-                next: ['ch2_r2_drill', 'ch2_r2_streak'],
-                encounter: {
-                    seed: 0x20201,
-                    chapter: 2,
-                    objectiveKind: OBJ.CROSS,
-                    passTarget: 1,
-                    jackpotTarget: 3,
-                    maxPlacements: 24,
-                    ...layout([
-                        '...#....', '...#....', '........', '###..###',
-                        '...#....', '...#....', '...#....', '...#....',
-                    ]),
-                },
-            },
-            {
-                id: 'ch2_r1_relics',
-                row: 1,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Gilded Vaults', it: 'Scrigni Dorati' },
-                next: ['ch2_r2_streak', 'ch2_r2_trial'],
-                encounter: {
-                    seed: 0x20202,
-                    chapter: 2,
-                    objectiveKind: OBJ.RELICS,
-                    passTarget: 4,
-                    jackpotTarget: 4,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '.R....R.', '........', '........',
-                        '........', '........', '.R....R.', '........',
-                    ]),
-                },
-            },
-            // Row 2 — Drill, Streak, Skill Trial (Exchange)
-            {
-                id: 'ch2_r2_drill',
-                row: 2,
-                col: 0,
-                type: 'drill',
-                name: { en: 'Roulette Shrine', it: 'Altare della Roulette' },
-                next: ['ch2_r3_lines', 'ch2_r3_forge'],
-                drillSeed: 0x20301,
-            },
-            {
-                id: 'ch2_r2_streak',
-                row: 2,
-                col: 1,
-                type: 'objective',
-                name: { en: 'Red & Black Run', it: 'Serie Rosso & Nero' },
-                next: ['ch2_r3_lines', 'ch2_r3_forge'],
-                encounter: {
-                    seed: 0x20302,
-                    chapter: 2,
-                    objectiveKind: OBJ.STREAK,
-                    passTarget: 4,
-                    jackpotTarget: 6,
-                    maxPlacements: 27,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '##.##.##', '##.##.##',
-                    ]),
-                },
-            },
-            {
-                id: 'ch2_r2_trial',
-                row: 2,
-                col: 2,
-                type: 'skill_trial',
-                name: { en: 'Exchange Gauntlet', it: 'Prova dello Scambio' },
-                trialSkillId: 'exchange',
-                next: ['ch2_r3_forge', 'ch2_r3_allclear'],
-                levels: [
-                    {
-                        label: { en: 'Trial I · Sleight of Tray', it: 'Prova I · Cambio Mano' },
-                        seed: 0x20311,
-                        chapter: 2,
-                        objectiveKind: OBJ.LINES,
-                        passTarget: 5,
-                        jackpotTarget: 8,
-                        maxPlacements: 21,
-                        ...layout([
-                            '........', '.######.', '.#....#.', '.#....#.',
-                            '.#....#.', '.#....#.', '.######.', '........',
-                        ]),
-                    },
-                    {
-                        label: { en: 'Trial II · Future Tempo', it: 'Prova II · Ritmo Futuro' },
-                        seed: 0x20312,
-                        chapter: 2,
-                        objectiveKind: OBJ.SCORE,
-                        passTarget: 1900,
-                        jackpotTarget: 2800,
-                        maxPlacements: 27,
-                        ...layout([
-                            '##....##', '##....##', '........', '........',
-                            '........', '........', '##....##', '##....##',
-                        ]),
-                    },
-                ],
-            },
-            // Row 3
-            {
-                id: 'ch2_r3_lines',
-                row: 3,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Croupier’s Cascade', it: 'Cascata del Croupier' },
-                next: ['ch2_r4_rival', 'ch2_r4_score'],
-                encounter: {
-                    seed: 0x20401,
-                    chapter: 2,
-                    objectiveKind: OBJ.LINES,
-                    passTarget: 8,
-                    jackpotTarget: 11,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '.#....#.', '.#....#.', '.#....#.',
-                        '.#....#.', '.#....#.', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch2_r3_forge',
-                row: 3,
-                col: 1,
-                type: 'forge',
-                name: { en: 'Brass Foundry', it: 'Fonderia d’Ottone' },
-                next: ['ch2_r4_rival', 'ch2_r4_score'],
-            },
-            {
-                id: 'ch2_r3_allclear',
-                row: 3,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Zero Pocket', it: 'Casella Zero' },
-                next: ['ch2_r4_score'],
-                encounter: {
-                    seed: 0x20403,
-                    chapter: 2,
-                    objectiveKind: OBJ.ALL_CLEAR,
-                    passTarget: 1,
-                    jackpotTarget: 1,
-                    maxPlacements: 18,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '........', '######..',
-                    ]),
-                },
-            },
-            // Row 4 — Rival (Combo Hoarder) & Score
-            {
-                id: 'ch2_r4_rival',
-                row: 4,
-                col: 0,
-                type: 'rival',
-                name: { en: 'Rival · The Spinner', it: 'Rivale · Il Croupier Nero' },
-                guaranteedSupport: true,
-                aiPersonality: AI.COMBO,
-                aiBeamWidth: 10,
-                aiDepth: 2,
-                rivalTitle: { en: 'Combo Hoarder · Contested Pot', it: 'Accumulatore Serie · Piatto Conteso' },
-                next: ['ch2_r5_cross', 'ch2_r5_relics'],
-                encounter: {
-                    seed: 0x20501,
-                    chapter: 2,
-                    objectiveKind: OBJ.RIVAL_RACE,
-                    passTarget: 1800,
-                    jackpotTarget: 2800,
-                    maxPlacements: 27,
-                    contestedPotEnabled: true,
-                    ...layout([
-                        '##....##', '##....##', '........', '........',
-                        '........', '........', '##....##', '##....##',
-                    ]),
-                },
-            },
-            {
-                id: 'ch2_r4_score',
-                row: 4,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Double Zero', it: 'Doppio Zero' },
-                next: ['ch2_r5_cross', 'ch2_r5_relics'],
-                encounter: {
-                    seed: 0x20502,
-                    chapter: 2,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 2100,
-                    jackpotTarget: 3200,
-                    maxPlacements: 30,
-                    ...layout([
-                        '##......', '.##.....', '..##....', '...##...',
-                        '....##..', '.....##.', '......##', '........',
-                    ]),
-                },
-            },
-            // Row 5
-            {
-                id: 'ch2_r5_cross',
-                row: 5,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Queen’s Gambit', it: 'Gambetto della Regina' },
-                next: ['ch2_r6_boss'],
-                encounter: {
-                    seed: 0x20601,
-                    chapter: 2,
-                    objectiveKind: OBJ.CROSS,
-                    passTarget: 2,
-                    jackpotTarget: 3,
-                    maxPlacements: 27,
-                    ...layout([
-                        '...#....', '...#....', '........', '###..###',
-                        '...#....', '...#....', '...#....', '...#....',
-                    ]),
-                },
-            },
-            {
-                id: 'ch2_r5_relics',
-                row: 5,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Crown Jewels', it: 'Gioielli della Corona' },
-                next: ['ch2_r6_boss'],
-                encounter: {
-                    seed: 0x20602,
-                    chapter: 2,
-                    objectiveKind: OBJ.RELICS,
-                    passTarget: 5,
-                    jackpotTarget: 5,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '..R..R..', '........', '...R....',
-                        '........', '..R..R..', '........', '........',
-                    ]),
-                },
-            },
-            // Row 6 — Chapter 2 Boss: The Roulette Queen
-            {
-                id: 'ch2_r6_boss',
-                row: 6,
-                col: 1,
-                type: 'boss',
-                name: { en: 'The Roulette Queen', it: 'La Regina della Roulette' },
-                guaranteedRarity: 'unique',
-                unlocksSecondSkillSlot: true,
-                next: [],
-                encounter: {
-                    seed: 0x20777,
-                    chapter: 2,
-                    objectiveKind: OBJ.BOSS_HP,
-                    bossKind: BOSS.ROULETTE_QUEEN,
-                    bossHp: 3200,
-                    passTarget: 3200,
-                    jackpotTarget: 24, // Finish within 24 placements for Jackpot!
-                    maxPlacements: 36,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '........', '........',
-                    ]),
-                },
-            },
-        ],
-    },
-
-    // ========================= CHAPTER 3 =========================
-    {
-        id: 'ch3',
-        index: 2,
-        chapterNum: 3,
-        name: { en: 'Chapter III · The Mirror Parlor', it: 'Capitolo III · Il Salone degli Specchi' },
-        subtitle: { en: 'Full Build Mastery, Shifting Rules & Endless Atlas', it: 'Maestria Completa, Regole Mutevoli & Atlante' },
-        boss: {
-            nodeId: 'ch3_r6_boss',
-            bossKind: BOSS.MIRROR_DEALER,
-            name: { en: 'The Mirror Dealer', it: 'Il Mazziere Specchio' },
-            title: { en: 'Expert Beam VS-AI · Shifting Mods', it: 'IA Esperta · Modificatori Mutevoli' },
-            mechanic: {
-                en: 'Expert Beam Rival on the exact seeded tray stream + telegraphed Map Modifier shift every 3 trays + Contested Pot.',
-                it: 'Rivale IA esperto sugli stessi pezzi + cambio Modificatore ogni 3 set + Piatto Conteso.',
-            },
-            reward: {
-                en: 'Guaranteed Unique + Endless Atlas Mastery Crown',
-                it: 'Unico Garantito + Corona Maestria Atlante Infinito',
-            },
-        },
-        nodes: [
-            // Row 0
-            {
-                id: 'ch3_r0_entry',
-                row: 0,
-                col: 1,
-                type: 'objective',
-                name: { en: 'Hall of Glass', it: 'Sala di Vetro' },
-                next: ['ch3_r1_score', 'ch3_r1_streak'],
-                encounter: {
-                    seed: 0x30101,
-                    chapter: 3,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 2200,
-                    jackpotTarget: 3400,
-                    maxPlacements: 30,
-                    ...layout([
-                        '##....##', '##....##', '........', '........',
-                        '........', '........', '##....##', '##....##',
-                    ]),
-                },
-            },
-            // Row 1
-            {
-                id: 'ch3_r1_score',
-                row: 1,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Silver Ledger', it: 'Registro d’Argento' },
-                next: ['ch3_r2_drill', 'ch3_r2_relics'],
-                encounter: {
-                    seed: 0x30201,
-                    chapter: 3,
-                    objectiveKind: OBJ.LINES,
-                    passTarget: 9,
-                    jackpotTarget: 13,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '.#....#.', '.#....#.', '.#....#.',
-                        '.#....#.', '.#....#.', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch3_r1_streak',
-                row: 1,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Unbroken Chain', it: 'Catena Spezzata Mai' },
-                next: ['ch3_r2_relics', 'ch3_r2_trial'],
-                encounter: {
-                    seed: 0x30202,
-                    chapter: 3,
-                    objectiveKind: OBJ.STREAK,
-                    passTarget: 5,
-                    jackpotTarget: 7,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '##.##.##', '........',
-                    ]),
-                },
-            },
-            // Row 2 — Drill, Relics, Skill Trial (Midas Mark)
-            {
-                id: 'ch3_r2_drill',
-                row: 2,
-                col: 0,
-                type: 'drill',
-                name: { en: 'Mirror Shrine', it: 'Altare dello Specchio' },
-                next: ['ch3_r3_cross', 'ch3_r3_forge'],
-                drillSeed: 0x30301,
-            },
-            {
-                id: 'ch3_r2_relics',
-                row: 2,
-                col: 1,
-                type: 'objective',
-                name: { en: 'Shattered Seals', it: 'Sigilli Infranti' },
-                next: ['ch3_r3_cross', 'ch3_r3_forge'],
-                encounter: {
-                    seed: 0x30302,
-                    chapter: 3,
-                    objectiveKind: OBJ.RELICS,
-                    passTarget: 5,
-                    jackpotTarget: 5,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '.R....R.', '........', '...R....',
-                        '........', '.R....R.', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch3_r2_trial',
-                row: 2,
-                col: 2,
-                type: 'skill_trial',
-                name: { en: 'Midas Gauntlet', it: 'Prova di Mida' },
-                trialSkillId: 'midas',
-                next: ['ch3_r3_forge', 'ch3_r3_allclear'],
-                levels: [
-                    {
-                        label: { en: 'Trial I · Touch of Gold', it: 'Prova I · Tocco d’Oro' },
-                        seed: 0x30311,
-                        chapter: 3,
-                        objectiveKind: OBJ.LINES,
-                        passTarget: 6,
-                        jackpotTarget: 9,
-                        maxPlacements: 24,
-                        ...layout([
-                            '........', '........', '..####..', '..#..#..',
-                            '..#..#..', '..####..', '........', '........',
-                        ]),
-                    },
-                    {
-                        label: { en: 'Trial II · Alchemy Engine', it: 'Prova II · Motore Alchemico' },
-                        seed: 0x30312,
-                        chapter: 3,
-                        objectiveKind: OBJ.SCORE,
-                        passTarget: 2600,
-                        jackpotTarget: 3800,
-                        maxPlacements: 30,
-                        ...layout([
-                            '...#....', '...#....', '........', '###..###',
-                            '...#....', '...#....', '...#....', '...#....',
-                        ]),
-                    },
-                ],
-            },
-            // Row 3
-            {
-                id: 'ch3_r3_cross',
-                row: 3,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Prism Intersection', it: 'Incrocio Prismatico' },
-                next: ['ch3_r4_rival', 'ch3_r4_score'],
-                encounter: {
-                    seed: 0x30401,
-                    chapter: 3,
-                    objectiveKind: OBJ.CROSS,
-                    passTarget: 2,
-                    jackpotTarget: 4,
-                    maxPlacements: 27,
-                    ...layout([
-                        '...#....', '...#....', '........', '###..###',
-                        '...#....', '...#....', '...#....', '...#....',
-                    ]),
-                },
-            },
-            {
-                id: 'ch3_r3_forge',
-                row: 3,
-                col: 1,
-                type: 'forge',
-                name: { en: 'Parlor Treasury', it: 'Tesoreria del Salone' },
-                next: ['ch3_r4_rival', 'ch3_r4_score'],
-            },
-            {
-                id: 'ch3_r3_allclear',
-                row: 3,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Crystal Void', it: 'Vuoto di Cristallo' },
-                next: ['ch3_r4_score'],
-                encounter: {
-                    seed: 0x30403,
-                    chapter: 3,
-                    objectiveKind: OBJ.ALL_CLEAR,
-                    passTarget: 1,
-                    jackpotTarget: 1,
-                    maxPlacements: 18,
-                    ...layout([
-                        '........', '........', '........', '........',
-                        '........', '........', '........', '.######.',
-                    ]),
-                },
-            },
-            // Row 4 — Rival (Space Preserver) & High Score
-            {
-                id: 'ch3_r4_rival',
-                row: 4,
-                col: 0,
-                type: 'rival',
-                name: { en: 'Rival · The Architect', it: 'Rivale · L’Architetto' },
-                guaranteedSupport: true,
-                aiPersonality: AI.SPACE,
-                aiBeamWidth: 14,
-                aiDepth: 3,
-                rivalTitle: { en: 'Space Preserver · Contested Pot', it: 'Custode Spazio · Piatto Conteso' },
-                next: ['ch3_r5_gauntlet', 'ch3_r5_score'],
-                encounter: {
-                    seed: 0x30501,
-                    chapter: 3,
-                    objectiveKind: OBJ.RIVAL_RACE,
-                    passTarget: 2400,
-                    jackpotTarget: 3600,
-                    maxPlacements: 30,
-                    contestedPotEnabled: true,
-                    ...layout([
-                        '........', '.#....#.', '.#....#.', '.#....#.',
-                        '.#....#.', '........', '........', '........',
-                    ]),
-                },
-            },
-            {
-                id: 'ch3_r4_score',
-                row: 4,
-                col: 2,
-                type: 'objective',
-                name: { en: 'Grand Ante', it: 'Grande Ante' },
-                next: ['ch3_r5_gauntlet', 'ch3_r5_score'],
-                encounter: {
-                    seed: 0x30502,
-                    chapter: 3,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 2800,
-                    jackpotTarget: 4200,
-                    maxPlacements: 30,
-                    wagerFlags: WAGER.ALT_CURRENT,
-                    ...layout([
-                        '##......', '.##.....', '..##....', '...##...',
-                        '....##..', '.....##.', '......##', '........',
-                    ]),
-                },
-            },
-            // Row 5
-            {
-                id: 'ch3_r5_gauntlet',
-                row: 5,
-                col: 0,
-                type: 'objective',
-                name: { en: 'Dealer’s Threshold', it: 'Soglia del Mazziere' },
-                next: ['ch3_r6_boss'],
-                encounter: {
-                    seed: 0x30601,
-                    chapter: 3,
-                    objectiveKind: OBJ.LINES,
-                    passTarget: 10,
-                    jackpotTarget: 14,
-                    maxPlacements: 30,
-                    ...layout([
-                        '##....##', '##....##', '........', '...##...',
-                        '...##...', '........', '##....##', '##....##',
-                    ]),
-                },
-            },
-            {
-                id: 'ch3_r5_score',
-                row: 5,
-                col: 2,
-                type: 'objective',
-                name: { en: 'House Edge', it: 'Vantaggio del Banco' },
-                next: ['ch3_r6_boss'],
-                encounter: {
-                    seed: 0x30602,
-                    chapter: 3,
-                    objectiveKind: OBJ.SCORE,
-                    passTarget: 3000,
-                    jackpotTarget: 4400,
-                    maxPlacements: 30,
-                    ...layout([
-                        '........', '.######.', '.#....#.', '.#....#.',
-                        '.#....#.', '.#....#.', '.######.', '........',
-                    ]),
-                },
-            },
-            // Row 6 — Chapter 3 Boss: The Mirror Dealer
-            {
-                id: 'ch3_r6_boss',
-                row: 6,
-                col: 1,
-                type: 'boss',
-                name: { en: 'The Mirror Dealer', it: 'Il Mazziere Specchio' },
-                guaranteedRarity: 'unique',
-                unlocksAtlasCrown: true,
-                aiPersonality: AI.COMBO,
-                aiBeamWidth: 16,
-                aiDepth: 3,
-                next: [],
-                encounter: {
-                    seed: 0x30777,
-                    chapter: 3,
-                    objectiveKind: OBJ.RIVAL_RACE,
-                    bossKind: BOSS.MIRROR_DEALER,
-                    passTarget: 2800,
-                    jackpotTarget: 4200,
-                    maxPlacements: 30,
-                    contestedPotEnabled: true,
-                    ...layout([
-                        '........', '........', '........', '...##...',
-                        '...##...', '........', '........', '........',
-                    ]),
-                },
-            },
-        ],
-    },
-
-    // ========================= CHAPTER 4: THE HIGH TABLE (8-BOSS GAUNTLET) =========================
-    {
-        id: 'ch4',
-        index: 3,
-        chapterNum: 4,
-        alwaysUnlocked: true,
-        isGauntlet: true,
-        name: { en: 'Chapter IV · The High Table', it: 'Capitolo IV · Il Gran Tavolo' },
-        subtitle: { en: '8-Seat Boss Gauntlet · Defeat All 8 in Order', it: 'Torneo a 8 Seggi · Sconfiggili Tutti in Ordine' },
-        boss: {
-            nodeId: 'ch4_s8_dada',
-            bossKind: BOSS.DADA,
-            friendId: 'dada',
-            name: { en: 'Dada · System Architect', it: 'Dada · Architetto del Sistema' },
-            title: { en: 'Seat VIII · Final Boss · 6,000 HP', it: 'Seggio VIII · Boss Finale · 6.000 PV' },
-            mechanic: {
-                en: '[SYSTEM DIRECTIVES], Iron Seals & Phase 2 ARISE.',
-                it: '[DIRETTIVE DI SISTEMA], Sigilli di Ferro & ALZATEVI.',
-            },
-            reward: {
-                en: 'System Interface (Mythic Unique)',
-                it: 'Interfaccia di Sistema (Unico Mitico)',
-            },
-        },
-        nodes: [
-            // Seat I — Isa
-            {
-                id: 'ch4_s1_isa',
-                row: 0,
                 col: 1,
                 seat: 1,
                 type: 'boss',
                 friendId: 'isa',
-                name: { en: 'I · Isa', it: 'I · Isa' },
+                isMidBoss: true,
+                name: { en: 'Lv. 3 · Boss #01 Isa', it: 'Lv. 3 · Boss #01 Isa' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'sleight_glove',
                 aiPersonality: AI.GREEDY,
                 aiBeamWidth: 10,
                 aiDepth: 2,
-                next: ['ch4_s2_caua'],
+                next: ['act1_lv4_goblin'],
                 encounter: {
                     seed: 0x4F0201,
                     chapter: 3,
@@ -2070,21 +1383,52 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat II — Caua
+            // Lv. 4 — Goblin Cutpurse
             {
-                id: 'ch4_s2_caua',
-                row: 1,
+                id: 'act1_lv4_goblin',
+                levelNum: 4,
+                row: 3,
+                col: 1,
+                type: 'monster',
+                monsterId: 'goblin',
+                useProcedural: true,
+                obj: OBJ.STREAK,
+                chapter: 1,
+                baseSeed: 0xA10404,
+                name: { en: 'Lv. 4 · Goblin Cutpurse', it: 'Lv. 4 · Goblin Tagliaborse' },
+                questReward: {
+                    attr: 'resolve',
+                    shards: 25,
+                    label: { en: '+1 Resolve', it: '+1 Tenacia' },
+                },
+                guaranteedSupport: true,
+                next: ['act1_lv5_caua'],
+                encounter: {
+                    seed: 0xA10404,
+                    chapter: 1,
+                    objectiveKind: OBJ.STREAK,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 5 — ACT I BOSS #02 · CAUA
+            {
+                id: 'act1_lv5_caua',
+                levelNum: 5,
+                row: 4,
                 col: 1,
                 seat: 2,
                 type: 'boss',
                 friendId: 'caua',
-                name: { en: 'II · Caua', it: 'II · Caua' },
+                name: { en: 'Lv. 5 · Act I Boss · Caua', it: 'Lv. 5 · Boss Atto I · Caua' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'gambit_lens',
+                unlocksSecondSkillSlot: true,
                 aiPersonality: AI.GAMBIT,
                 aiBeamWidth: 32,
                 aiDepth: 3,
-                next: ['ch4_s3_ari'],
+                next: [],
                 encounter: {
                     seed: 0x4F0301,
                     chapter: 3,
@@ -2100,18 +1444,106 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat III — Ari
+        ],
+    },
+
+    // ========================= ACT II · BRASS FOUNDRY (Lv. 6–10) =========================
+    {
+        id: 'act2',
+        index: 1,
+        actNum: 2,
+        chapterNum: 2,
+        worldKey: 'foundry',
+        props: ['prop_gear', 'prop_steam', 'prop_chest'],
+        name: { en: 'Act II · Brass Foundry', it: 'Atto II · Fonderia d’Ottone' },
+        shortName: { en: 'Brass Foundry', it: 'Fonderia d’Ottone' },
+        subtitle: {
+            en: 'Lv. 6–10 · Clockwork Monsters, Boss #03 Ari & Act Boss Stefano',
+            it: 'Lv. 6–10 · Mostri a Molla, Boss #03 Ari & Boss Atto Stefano',
+        },
+        boss: {
+            nodeId: 'act2_lv10_stefano',
+            bossKind: BOSS.STEFANO,
+            friendId: 'stefano',
+            name: { en: 'Stefano · High Roller of Starr Park', it: 'Stefano · High Roller di Starr Park' },
+            title: { en: 'Act II Boss #04 · Starr Drop Duel', it: 'Boss Atto II #04 · Duello Starr Drop' },
+            mechanic: {
+                en: 'Escalating Starr Drops every 2 trays from Rare up to Legendary!',
+                it: 'Starr Drop crescenti ogni 2 set da Raro fino a Leggendario!',
+            },
+            reward: {
+                en: 'Stefano’s Starr Keychain + Act III Unlock',
+                it: 'Portachiavi Starr di Stefano + Sblocco Atto III',
+            },
+        },
+        nodes: [
+            // Lv. 6 — Skeleton Guard
             {
-                id: 'ch4_s3_ari',
+                id: 'act2_lv6_skeleton',
+                levelNum: 6,
+                row: 0,
+                col: 1,
+                type: 'monster',
+                monsterId: 'skeleton',
+                useProcedural: true,
+                obj: OBJ.CROSS,
+                chapter: 2,
+                baseSeed: 0xA20606,
+                name: { en: 'Lv. 6 · Skeleton Guard', it: 'Lv. 6 · Guardia Scheletrica' },
+                questReward: {
+                    attr: 'focus',
+                    shards: 25,
+                    label: { en: '+1 Focus', it: '+1 Concentrazione' },
+                },
+                next: ['act2_lv7_mimic'],
+                encounter: {
+                    seed: 0xA20606,
+                    chapter: 2,
+                    objectiveKind: OBJ.CROSS,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 7 — Tavern Mimic
+            {
+                id: 'act2_lv7_mimic',
+                levelNum: 7,
+                row: 1,
+                col: 1,
+                type: 'monster',
+                monsterId: 'mimic',
+                useProcedural: true,
+                obj: OBJ.RELICS,
+                chapter: 2,
+                baseSeed: 0xA20707,
+                name: { en: 'Lv. 7 · Tavern Mimic', it: 'Lv. 7 · Mimic della Taverna' },
+                guaranteedRarity: 'rare',
+                guaranteedSupport: true,
+                next: ['act2_lv8_ari'],
+                encounter: {
+                    seed: 0xA20707,
+                    chapter: 2,
+                    objectiveKind: OBJ.RELICS,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 8 — BOSS #03 · ARI
+            {
+                id: 'act2_lv8_ari',
+                levelNum: 8,
                 row: 2,
                 col: 1,
                 seat: 3,
                 type: 'boss',
                 friendId: 'ari',
-                name: { en: 'III · Ari', it: 'III · Ari' },
+                isMidBoss: true,
+                name: { en: 'Lv. 8 · Boss #03 Ari', it: 'Lv. 8 · Boss #03 Ari' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'capacitor_core',
-                next: ['ch4_s4_stefano'],
+                next: ['act2_lv9_myconid'],
                 encounter: {
                     seed: 0x4F0401,
                     chapter: 3,
@@ -2127,21 +1559,51 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat IV — Stefano
+            // Lv. 9 — Myconid Sporeling
             {
-                id: 'ch4_s4_stefano',
+                id: 'act2_lv9_myconid',
+                levelNum: 9,
                 row: 3,
+                col: 1,
+                type: 'monster',
+                monsterId: 'myconid',
+                useProcedural: true,
+                obj: OBJ.LINES,
+                chapter: 2,
+                baseSeed: 0xA20909,
+                name: { en: 'Lv. 9 · Myconid Sporeling', it: 'Lv. 9 · Spora Miconide' },
+                unlockSkill: 'exchange',
+                questReward: {
+                    attr: 'insight',
+                    shards: 30,
+                    label: { en: '+1 Insight', it: '+1 Intuito' },
+                },
+                next: ['act2_lv10_stefano'],
+                encounter: {
+                    seed: 0xA20909,
+                    chapter: 2,
+                    objectiveKind: OBJ.LINES,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 10 — ACT II BOSS #04 · STEFANO
+            {
+                id: 'act2_lv10_stefano',
+                levelNum: 10,
+                row: 4,
                 col: 1,
                 seat: 4,
                 type: 'boss',
                 friendId: 'stefano',
-                name: { en: 'IV · Stefano', it: 'IV · Stefano' },
+                name: { en: 'Lv. 10 · Act II Boss · Stefano', it: 'Lv. 10 · Boss Atto II · Stefano' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'starr_keychain',
                 aiPersonality: AI.COMBO,
                 aiBeamWidth: 12,
                 aiDepth: 2,
-                next: ['ch4_s5_ico'],
+                next: [],
                 encounter: {
                     seed: 0x4F0501,
                     chapter: 3,
@@ -2157,18 +1619,107 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat V — Ico
+        ],
+    },
+
+    // ========================= ACT III · CRIMSON ARENA (Lv. 11–15) =========================
+    {
+        id: 'act3',
+        index: 2,
+        actNum: 3,
+        chapterNum: 3,
+        worldKey: 'colosseum',
+        props: ['prop_ember', 'prop_torch', 'prop_quest'],
+        name: { en: 'Act III · Crimson Arena', it: 'Atto III · Arena Cremisi' },
+        shortName: { en: 'Crimson Arena', it: 'Arena Cremisi' },
+        subtitle: {
+            en: 'Lv. 11–15 · Arena Beasts, Boss #05 Ico & Act Boss Ferdi',
+            it: 'Lv. 11–15 · Bestie dell’Arena, Boss #05 Ico & Boss Atto Ferdi',
+        },
+        boss: {
+            nodeId: 'act3_lv15_ferdi',
+            bossKind: BOSS.FERDI,
+            friendId: 'ferdi',
+            name: { en: 'Ferdi · Agent of Glorious Chaos', it: 'Ferdi · Agente del Caos Glorioso' },
+            title: { en: 'Act III Boss #06 · Chaos Wheel Duel', it: 'Boss Atto III #06 · Duello Caos' },
+            mechanic: {
+                en: 'Spins the Chaos Wheel every tray and swaps AI personalities mid-duel!',
+                it: 'Gira la Ruota del Caos a ogni set e cambia maschera IA a metà duello!',
+            },
+            reward: {
+                en: 'Ferdi’s Chaos Die + Act IV Unlock',
+                it: 'Dado del Caos di Ferdi + Sblocco Atto IV',
+            },
+        },
+        nodes: [
+            // Lv. 11 — Beholder Eye
             {
-                id: 'ch4_s5_ico',
-                row: 4,
+                id: 'act3_lv11_beholder',
+                levelNum: 11,
+                row: 0,
+                col: 1,
+                type: 'monster',
+                monsterId: 'beholder',
+                useProcedural: true,
+                obj: OBJ.RELICS,
+                chapter: 3,
+                baseSeed: 0xA31111,
+                name: { en: 'Lv. 11 · Beholder Eye', it: 'Lv. 11 · Occhio Beholder' },
+                questReward: {
+                    attr: 'resolve',
+                    shards: 30,
+                    label: { en: '+1 Resolve', it: '+1 Tenacia' },
+                },
+                guaranteedSupport: true,
+                next: ['act3_lv12_orc'],
+                encounter: {
+                    seed: 0xA31111,
+                    chapter: 3,
+                    objectiveKind: OBJ.RELICS,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 12 — Orc Berserker
+            {
+                id: 'act3_lv12_orc',
+                levelNum: 12,
+                row: 1,
+                col: 1,
+                type: 'monster',
+                monsterId: 'orc',
+                useProcedural: true,
+                obj: OBJ.SCORE,
+                chapter: 3,
+                baseSeed: 0xA31212,
+                name: { en: 'Lv. 12 · Orc Berserker', it: 'Lv. 12 · Orco Berserker' },
+                unlockSkill: 'midas',
+                guaranteedRarity: 'rare',
+                next: ['act3_lv13_ico'],
+                encounter: {
+                    seed: 0xA31212,
+                    chapter: 3,
+                    objectiveKind: OBJ.SCORE,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 13 — BOSS #05 · ICO
+            {
+                id: 'act3_lv13_ico',
+                levelNum: 13,
+                row: 2,
                 col: 1,
                 seat: 5,
                 type: 'boss',
                 friendId: 'ico',
-                name: { en: 'V · Ico', it: 'V · Ico' },
+                isMidBoss: true,
+                name: { en: 'Lv. 13 · Boss #05 Ico', it: 'Lv. 13 · Boss #05 Ico' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'colossus_knuckle',
-                next: ['ch4_s6_ferdi'],
+                next: ['act3_lv14_imp'],
                 encounter: {
                     seed: 0x4F0901,
                     chapter: 3,
@@ -2184,21 +1735,51 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat VI — Ferdi
+            // Lv. 14 — Chaos Imp
             {
-                id: 'ch4_s6_ferdi',
-                row: 5,
+                id: 'act3_lv14_imp',
+                levelNum: 14,
+                row: 3,
+                col: 1,
+                type: 'monster',
+                monsterId: 'imp',
+                useProcedural: true,
+                obj: OBJ.STREAK,
+                chapter: 3,
+                baseSeed: 0xA31414,
+                name: { en: 'Lv. 14 · Chaos Imp', it: 'Lv. 14 · Imp del Caos' },
+                questReward: {
+                    attr: 'focus',
+                    shards: 35,
+                    label: { en: '+1 Focus', it: '+1 Concentrazione' },
+                },
+                guaranteedSupport: true,
+                next: ['act3_lv15_ferdi'],
+                encounter: {
+                    seed: 0xA31414,
+                    chapter: 3,
+                    objectiveKind: OBJ.STREAK,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 15 — ACT III BOSS #06 · FERDI
+            {
+                id: 'act3_lv15_ferdi',
+                levelNum: 15,
+                row: 4,
                 col: 1,
                 seat: 6,
                 type: 'boss',
                 friendId: 'ferdi',
-                name: { en: 'VI · Ferdi', it: 'VI · Ferdi' },
+                name: { en: 'Lv. 15 · Act III Boss · Ferdi', it: 'Lv. 15 · Boss Atto III · Ferdi' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'chaos_die',
                 aiPersonality: AI.GREEDY,
                 aiBeamWidth: 8,
                 aiDepth: 2,
-                next: ['ch4_s7_maty'],
+                next: [],
                 encounter: {
                     seed: 0x4F0F01,
                     chapter: 3,
@@ -2214,21 +1795,114 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat VII — Maty
+        ],
+    },
+
+    // ========================= ACT IV · SOVEREIGN CITADEL (Lv. 16–20) =========================
+    {
+        id: 'act4',
+        index: 3,
+        actNum: 4,
+        chapterNum: 4,
+        worldKey: 'citadel',
+        props: ['prop_rune', 'prop_shadow', 'prop_quest'],
+        name: { en: 'Act IV · Sovereign Citadel', it: 'Atto IV · Cittadella Sovrana' },
+        shortName: { en: 'Sovereign Citadel', it: 'Cittadella Sovrana' },
+        subtitle: {
+            en: 'Lv. 16–20 · Citadel Guardians, Boss #07 Maty & Final Boss Dada',
+            it: 'Lv. 16–20 · Guardiani, Boss #07 Maty & Boss Finale Dada',
+        },
+        boss: {
+            nodeId: 'act4_lv20_dada',
+            bossKind: BOSS.DADA,
+            friendId: 'dada',
+            name: { en: 'Dada · System Architect', it: 'Dada · Architetto del Sistema' },
+            title: { en: 'Final Boss #08 · 6,000 HP · 2 Phases', it: 'Boss Finale #08 · 6.000 PV · 2 Fasi' },
+            mechanic: {
+                en: '[SYSTEM DIRECTIVES], Iron Seals & Phase 2 ARISE.',
+                it: '[DIRETTIVE DI SISTEMA], Sigilli di Ferro & ALZATEVI.',
+            },
+            reward: {
+                en: 'System Interface (Mythic Unique) + Atlas Crown',
+                it: 'Interfaccia di Sistema (Unico Mitico) + Corona Atlante',
+            },
+        },
+        nodes: [
+            // Lv. 16 — Shadow Wraith
             {
-                id: 'ch4_s7_maty',
-                row: 6,
+                id: 'act4_lv16_wraith',
+                levelNum: 16,
+                row: 0,
+                col: 1,
+                type: 'monster',
+                monsterId: 'wraith',
+                useProcedural: true,
+                obj: OBJ.CROSS,
+                chapter: 3,
+                baseSeed: 0xA41616,
+                name: { en: 'Lv. 16 · Shadow Wraith', it: 'Lv. 16 · Spettro d’Ombra' },
+                questReward: {
+                    attr: 'insight',
+                    shards: 35,
+                    label: { en: '+1 Insight', it: '+1 Intuito' },
+                },
+                guaranteedRarity: 'rare',
+                next: ['act4_lv17_wyrm'],
+                encounter: {
+                    seed: 0xA41616,
+                    chapter: 3,
+                    objectiveKind: OBJ.CROSS,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 17 — Young Red Wyrm
+            {
+                id: 'act4_lv17_wyrm',
+                levelNum: 17,
+                row: 1,
+                col: 1,
+                type: 'monster',
+                monsterId: 'wyrm',
+                useProcedural: true,
+                obj: OBJ.SCORE,
+                chapter: 3,
+                baseSeed: 0xA41717,
+                name: { en: 'Lv. 17 · Young Red Wyrm', it: 'Lv. 17 · Giovane Drago Rosso' },
+                questReward: {
+                    attr: 'resolve',
+                    shards: 40,
+                    label: { en: '+1 Resolve', it: '+1 Tenacia' },
+                },
+                guaranteedRarity: 'unique',
+                next: ['act4_lv18_maty'],
+                encounter: {
+                    seed: 0xA41717,
+                    chapter: 3,
+                    objectiveKind: OBJ.SCORE,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 18 — BOSS #07 · MATY
+            {
+                id: 'act4_lv18_maty',
+                levelNum: 18,
+                row: 2,
                 col: 1,
                 seat: 7,
                 type: 'boss',
                 friendId: 'maty',
-                name: { en: 'VII · Maty', it: 'VII · Maty' },
+                isMidBoss: true,
+                name: { en: 'Lv. 18 · Boss #07 Maty', it: 'Lv. 18 · Boss #07 Maty' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'sugar_cube',
                 aiPersonality: AI.COMBO,
                 aiBeamWidth: 6,
                 aiDepth: 1,
-                next: ['ch4_s8_dada'],
+                next: ['act4_lv19_golem'],
                 encounter: {
                     seed: 0x4F0A01,
                     chapter: 3,
@@ -2245,15 +1919,45 @@ export const CHAPTERS = Object.freeze([
                     ]),
                 },
             },
-            // Seat VIII — Dada (FINAL BOSS, 2 Phases)
+            // Lv. 19 — Iron Golem
             {
-                id: 'ch4_s8_dada',
-                row: 7,
+                id: 'act4_lv19_golem',
+                levelNum: 19,
+                row: 3,
+                col: 1,
+                type: 'monster',
+                monsterId: 'golem',
+                useProcedural: true,
+                obj: OBJ.LINES,
+                chapter: 3,
+                baseSeed: 0xA41919,
+                name: { en: 'Lv. 19 · Iron Golem', it: 'Lv. 19 · Golem di Ferro' },
+                questReward: {
+                    attr: 'focus',
+                    shards: 45,
+                    label: { en: '+1 Focus', it: '+1 Concentrazione' },
+                },
+                guaranteedSupport: true,
+                next: ['act4_lv20_dada'],
+                encounter: {
+                    seed: 0xA41919,
+                    chapter: 3,
+                    objectiveKind: OBJ.LINES,
+                    passTarget: 0,
+                    jackpotTarget: 0,
+                    maxPlacements: 0,
+                },
+            },
+            // Lv. 20 — FINAL BOSS #08 · DADA (6,000 HP · 2 Phases)
+            {
+                id: 'act4_lv20_dada',
+                levelNum: 20,
+                row: 4,
                 col: 1,
                 seat: 8,
                 type: 'boss',
                 friendId: 'dada',
-                name: { en: 'VIII · Dada', it: 'VIII · Dada' },
+                name: { en: 'Lv. 20 · Final Boss · Dada', it: 'Lv. 20 · Boss Finale · Dada' },
                 guaranteedRarity: 'unique',
                 guaranteedUniqueId: 'system_interface',
                 unlocksAtlasCrown: true,
@@ -2277,6 +1981,15 @@ export const CHAPTERS = Object.freeze([
     },
 ]);
 
+// Single source of truth: CHAPTERS points directly to ADVENTURE_ACTS
+export const CHAPTERS = ADVENTURE_ACTS;
+
+export const ADVENTURE_LEVELS = Object.freeze(
+    ADVENTURE_ACTS.flatMap((act) =>
+        act.nodes.map((node) => Object.freeze({ actIndex: act.index, actNum: act.actNum, levelNum: node.levelNum, node })),
+    ),
+);
+
 // ---------------------------------------------------------------------------
 // 8b. The High Table — 8-Seat Boss Roster (Strict Order 1 -> 8), Dialogue & Specs
 // ---------------------------------------------------------------------------
@@ -2286,7 +1999,7 @@ export const FRIENDS = Object.freeze({
         seat: 1,
         roman: 'I',
         spriteKey: 'isa',
-        nodeId: 'ch4_s1_isa',
+        nodeId: 'act1_lv3_isa',
         portraitId: 'friend_isa',
         bannerId: 'isa_parlor_banner',
         bossKind: BOSS.ISA,
@@ -2328,7 +2041,7 @@ export const FRIENDS = Object.freeze({
         seat: 2,
         roman: 'II',
         spriteKey: 'cawa',
-        nodeId: 'ch4_s2_caua',
+        nodeId: 'act1_lv5_caua',
         portraitId: 'friend_cawa',
         bannerId: 'cawa_gambit_banner',
         bossKind: BOSS.CAWA,
@@ -2370,7 +2083,7 @@ export const FRIENDS = Object.freeze({
         seat: 3,
         roman: 'III',
         spriteKey: 'ari',
-        nodeId: 'ch4_s3_ari',
+        nodeId: 'act2_lv8_ari',
         portraitId: 'friend_ari',
         bannerId: 'ari_workshop_banner',
         bossKind: BOSS.ARI,
@@ -2412,7 +2125,7 @@ export const FRIENDS = Object.freeze({
         seat: 4,
         roman: 'IV',
         spriteKey: 'stefano',
-        nodeId: 'ch4_s4_stefano',
+        nodeId: 'act2_lv10_stefano',
         portraitId: 'friend_stefano',
         bannerId: 'stefano_arena_banner',
         bossKind: BOSS.STEFANO,
@@ -2454,7 +2167,7 @@ export const FRIENDS = Object.freeze({
         seat: 5,
         roman: 'V',
         spriteKey: 'ico',
-        nodeId: 'ch4_s5_ico',
+        nodeId: 'act3_lv13_ico',
         portraitId: 'friend_ico',
         bannerId: 'ico_colosseum_banner',
         bossKind: BOSS.ICO,
@@ -2496,7 +2209,7 @@ export const FRIENDS = Object.freeze({
         seat: 6,
         roman: 'VI',
         spriteKey: 'ferdi',
-        nodeId: 'ch4_s6_ferdi',
+        nodeId: 'act3_lv15_ferdi',
         portraitId: 'friend_ferdi',
         bannerId: 'ferdi_arcade_banner',
         bossKind: BOSS.FERDI,
@@ -2538,7 +2251,7 @@ export const FRIENDS = Object.freeze({
         seat: 7,
         roman: 'VII',
         spriteKey: 'maty',
-        nodeId: 'ch4_s7_maty',
+        nodeId: 'act4_lv18_maty',
         portraitId: 'friend_maty',
         bannerId: 'maty_rush_banner',
         bossKind: BOSS.MATY,
@@ -2580,7 +2293,7 @@ export const FRIENDS = Object.freeze({
         seat: 8,
         roman: 'VIII',
         spriteKey: 'dada',
-        nodeId: 'ch4_s8_dada',
+        nodeId: 'act4_lv20_dada',
         portraitId: 'friend_dada',
         bannerId: 'dada_citadel_banner',
         bossKind: BOSS.DADA,
@@ -2641,13 +2354,240 @@ export const FRIEND_BY_BOSS_KIND = Object.freeze(
 export function getFriendNode(friendId) {
     const friend = FRIENDS[friendId] || (friendId === 'cawa' ? FRIENDS.caua : null);
     if (!friend) return null;
-    return getChapterNode(3, friend.nodeId);
+    for (let i = 0; i < CHAPTERS.length; i++) {
+        const found = getChapterNode(i, friend.nodeId);
+        if (found) return found;
+    }
+    return null;
 }
 
 export function getChapterNode(chapterIndex, nodeId) {
     const ch = CHAPTERS[chapterIndex];
     if (!ch) return null;
     return ch.nodes.find((n) => n.id === nodeId) || null;
+}
+
+export function getAdventureNodeById(nodeId) {
+    if (!nodeId) return null;
+    for (let actIndex = 0; actIndex < ADVENTURE_ACTS.length; actIndex++) {
+        const act = ADVENTURE_ACTS[actIndex];
+        const node = act.nodes.find((n) => n.id === nodeId);
+        if (node) return { actIndex, act, node };
+    }
+    return null;
+}
+
+/**
+ * Resolve an Adventure node into a concrete WASM EncounterConfig.
+ * Monster levels mix `node.baseSeed` with `profile.runSeed` and enable Rust's
+ * calibrated procedural generator (`useProcedural: true`, `passTarget/jackpotTarget/maxPlacements = 0`)
+ * so every run gets fresh, guaranteed-solvable boards between the 8 real Bosses.
+ */
+export function resolveMonsterEncounter(node, profile = null) {
+    if (!node) return null;
+    if (node.type !== 'monster') {
+        return {
+            ...(node.encounter || {}),
+            useProcedural: Boolean(node.useProcedural),
+        };
+    }
+    const baseSeed = ((node.baseSeed ?? node.encounter?.seed ?? ((node.levelNum || 1) * 0x10101)) >>> 0) || 0x10101;
+    const runSeed = ((profile?.runSeed ?? 1) >>> 0) || 1;
+    const mixed = (baseSeed ^ Math.imul(runSeed, 0x9e3779b1)) >>> 0;
+    const seed = mixed || baseSeed;
+    return {
+        ...(node.encounter || {}),
+        seed,
+        baseSeed,
+        chapter: node.chapter ?? node.encounter?.chapter ?? 1,
+        objectiveKind: node.obj ?? node.encounter?.objectiveKind ?? OBJ.SCORE,
+        passTarget: 0,
+        jackpotTarget: 0,
+        maxPlacements: 0,
+        bossKind: BOSS.NONE,
+        bossHp: 0,
+        useProcedural: true,
+    };
+}
+
+/**
+ * Compute Hero Level from first-time Adventure level clears (Lv. 1 -> Lv. 21).
+ */
+export function computeHeroLevel(profile) {
+    if (!profile) return 1;
+    const claimed = new Set(Array.isArray(profile.claimedNodeIds) ? profile.claimedNodeIds : []);
+    let clearedCount = 0;
+    for (const entry of ADVENTURE_LEVELS) {
+        if (claimed.has(entry.node.id)) clearedCount++;
+    }
+    return 1 + clearedCount;
+}
+
+/**
+ * Return `{ actIndex, act, node, levelNum, allCleared }` for the player's exact next
+ * uncompleted Adventure level across Acts I–IV so the UI can show one glowing PLAY LV. X CTA.
+ */
+export function getNextPlayableNode(profile) {
+    const cleared = new Set([
+        ...(Array.isArray(profile?.claimedNodeIds) ? profile.claimedNodeIds : []),
+        ...(Array.isArray(profile?.completedRunNodes) ? profile.completedRunNodes : []),
+    ]);
+    for (let actIndex = 0; actIndex < ADVENTURE_ACTS.length; actIndex++) {
+        const act = ADVENTURE_ACTS[actIndex];
+        for (const node of act.nodes) {
+            if (!cleared.has(node.id)) {
+                return {
+                    actIndex,
+                    act,
+                    node,
+                    levelNum: node.levelNum,
+                    allCleared: false,
+                };
+            }
+        }
+    }
+    const lastActIndex = ADVENTURE_ACTS.length - 1;
+    const lastAct = ADVENTURE_ACTS[lastActIndex];
+    const lastNode = lastAct.nodes[lastAct.nodes.length - 1];
+    return {
+        actIndex: lastActIndex,
+        act: lastAct,
+        node: lastNode,
+        levelNum: lastNode.levelNum,
+        allCleared: true,
+    };
+}
+
+const ATTR_QUEST_LABELS = Object.freeze({
+    insight: { en: '+1 Insight', it: '+1 Intuito' },
+    resolve: { en: '+1 Resolve', it: '+1 Tenacia' },
+    focus: { en: '+1 Focus', it: '+1 Concentrazione' },
+});
+
+function formatNodeQuestReward(node) {
+    const partsEn = [];
+    const partsIt = [];
+    let type = 'loot';
+
+    if (node.type === 'boss') {
+        type = 'boss';
+        const uniq = node.guaranteedUniqueId ? UNIQUES[node.guaranteedUniqueId] : null;
+        if (uniq) {
+            partsEn.push(uniq.name.en);
+            partsIt.push(uniq.name.it);
+        }
+        if (node.unlocksSecondSkillSlot) {
+            partsEn.push('2nd Skill Slot');
+            partsIt.push('2° Slot Abilità');
+        }
+        if (node.unlocksAtlasCrown) {
+            partsEn.push('Atlas Crown');
+            partsIt.push('Corona Atlante');
+        }
+    } else {
+        if (node.unlockSkill && SKILLS[node.unlockSkill]) {
+            type = 'skill';
+            const sk = SKILLS[node.unlockSkill];
+            partsEn.push(`Unlock ${sk.name.en}`);
+            partsIt.push(`Sblocca ${sk.name.it}`);
+        }
+        if (node.questReward?.attr && ATTR_QUEST_LABELS[node.questReward.attr]) {
+            if (type === 'loot') type = 'attribute';
+            const lbl = ATTR_QUEST_LABELS[node.questReward.attr];
+            partsEn.push(lbl.en);
+            partsIt.push(lbl.it);
+        }
+        if (node.guaranteedRarity === 'unique') {
+            partsEn.push('Unique Gear');
+            partsIt.push('Oggetto Unico');
+        } else if (node.guaranteedRarity === 'rare' && partsEn.length === 0) {
+            partsEn.push('Rare Gear');
+            partsIt.push('Oggetto Raro');
+        }
+        if (node.guaranteedSupport && partsEn.length < 2) {
+            partsEn.push('Support Gem');
+            partsIt.push('Gemma Supporto');
+        }
+        if (partsEn.length === 0 && node.questReward?.shards) {
+            partsEn.push(`+${node.questReward.shards} Shards`);
+            partsIt.push(`+${node.questReward.shards} Frammenti`);
+        }
+    }
+
+    return {
+        type,
+        en: partsEn.join(' + ') || 'Hero Loot',
+        it: partsIt.join(' + ') || 'Bottino Eroe',
+    };
+}
+
+/**
+ * Return 2–3 crisp, actionable upcoming progression milestones so players always
+ * know WHY they are playing the next level.
+ */
+export function getActiveQuests(profile, maxCount = 3) {
+    const cleared = new Set([
+        ...(Array.isArray(profile?.claimedNodeIds) ? profile.claimedNodeIds : []),
+        ...(Array.isArray(profile?.completedRunNodes) ? profile.completedRunNodes : []),
+    ]);
+    const quests = [];
+    for (const entry of ADVENTURE_LEVELS) {
+        const { actIndex, node } = entry;
+        if (cleared.has(node.id)) continue;
+
+        let targetEn;
+        let targetIt;
+        if (node.type === 'boss') {
+            const friend = FRIENDS[node.friendId];
+            const seatStr = String(node.seat || friend?.seat || '').padStart(2, '0');
+            const bossNameEn = friend?.name?.en || node.name.en;
+            const bossNameIt = friend?.name?.it || node.name.it;
+            targetEn = `Boss #${seatStr} ${bossNameEn}`;
+            targetIt = `Boss #${seatStr} ${bossNameIt}`;
+        } else {
+            const mon = MONSTERS[node.monsterId];
+            targetEn = mon?.name?.en || node.name.en;
+            targetIt = mon?.name?.it || node.name.it;
+        }
+
+        const reward = formatNodeQuestReward(node);
+        quests.push({
+            id: `quest_${node.id}`,
+            nodeId: node.id,
+            actIndex,
+            levelNum: node.levelNum,
+            type: reward.type,
+            isCurrent: quests.length === 0,
+            completed: false,
+            targetName: { en: targetEn, it: targetIt },
+            rewardText: { en: reward.en, it: reward.it },
+            text: {
+                en: `Lv. ${node.levelNum}: Beat ${targetEn} → ${reward.en}`,
+                it: `Lv. ${node.levelNum}: Batti ${targetIt} → ${reward.it}`,
+            },
+        });
+        if (quests.length >= maxCount) break;
+    }
+
+    if (quests.length === 0) {
+        quests.push({
+            id: 'quest_mastery_complete',
+            nodeId: 'act4_lv20_dada',
+            actIndex: 3,
+            levelNum: 20,
+            type: 'boss',
+            isCurrent: true,
+            completed: true,
+            targetName: { en: 'The High Table', it: 'Il Gran Tavolo' },
+            rewardText: { en: 'Endless Atlas & Rematches', it: 'Atlante Infinito & Rivincite' },
+            text: {
+                en: 'Adventure Complete! Rematch The High Table or conquer Endless Atlas.',
+                it: 'Avventura Completata! Sfida Il Gran Tavolo o conquista l’Atlante Infinito.',
+            },
+        });
+    }
+
+    return quests;
 }
 
 // ---------------------------------------------------------------------------
@@ -2664,11 +2604,30 @@ function safeStorage() {
     return null;
 }
 
+function generateRunSeed() {
+    let s = 0;
+    try {
+        if (typeof globalThis.crypto?.getRandomValues === 'function') {
+            const buf = new Uint32Array(1);
+            globalThis.crypto.getRandomValues(buf);
+            s = buf[0] >>> 0;
+        }
+    } catch {
+        // ignore
+    }
+    if (!s) {
+        s = ((Math.floor(Math.random() * 0xffffffff) ^ Date.now()) >>> 0) || 0x1337c0de;
+    }
+    return s;
+}
+
 export function createNewCampaignProfile(classId = 'croupier') {
     const cls = CLASSES[classId] || CLASSES.croupier;
     const profile = {
         version: 2,
         classId: cls.id,
+        heroLevel: 1,
+        runSeed: generateRunSeed(),
         chapterIndex: 0,
         unlockedChapter: 0,
         chips: MAX_CHIPS,
@@ -2725,29 +2684,33 @@ const VALID_CHAPTER_NODE_IDS = new Set(
 );
 
 const LEGACY_CH4_FRIEND_NODE_MAP = Object.freeze({
-    isa: 'ch4_s1_isa',
-    caua: 'ch4_s2_caua',
-    cawa: 'ch4_s2_caua',
-    ari: 'ch4_s3_ari',
-    stefano: 'ch4_s4_stefano',
-    ico: 'ch4_s5_ico',
-    ferdi: 'ch4_s6_ferdi',
-    maty: 'ch4_s7_maty',
-    dada: 'ch4_s8_dada',
-    boss: 'ch4_s8_dada',
+    isa: 'act1_lv3_isa',
+    caua: 'act1_lv5_caua',
+    cawa: 'act1_lv5_caua',
+    ari: 'act2_lv8_ari',
+    stefano: 'act2_lv10_stefano',
+    ico: 'act3_lv13_ico',
+    ferdi: 'act3_lv15_ferdi',
+    maty: 'act4_lv18_maty',
+    dada: 'act4_lv20_dada',
+    boss: 'act4_lv20_dada',
 });
 
 function normalizeCampaignNodeId(nodeId) {
     if (typeof nodeId !== 'string' || !nodeId) return null;
     if (VALID_CHAPTER_NODE_IDS.has(nodeId)) return nodeId;
-    if (nodeId.startsWith('ch4_')) {
-        const lower = nodeId.toLowerCase();
+    const lower = nodeId.toLowerCase();
+    if (lower.startsWith('ch4_')) {
         for (const [token, mapped] of Object.entries(LEGACY_CH4_FRIEND_NODE_MAP)) {
             if (lower.endsWith(`_${token}`)) return mapped;
         }
         return null;
     }
-    return nodeId;
+    // Drop retired pre-adventure ch1/ch2/ch3 node IDs cleanly so pointers never dangle
+    if (/^ch[1-3]_/.test(lower)) {
+        return null;
+    }
+    return null;
 }
 
 function normalizeNodeIdList(list) {
@@ -2875,6 +2838,27 @@ export function loadCampaignProfile() {
         for (const it of parsed.binder) maxUid = Math.max(maxUid, extractItemUidNumber(it));
         for (const slot of GEAR_SLOT_KEYS) maxUid = Math.max(maxUid, extractItemUidNumber(parsed.equipped[slot]));
         parsed.nextItemUid = Math.max(Number(parsed.nextItemUid) || 1, maxUid + 1);
+        parsed.runSeed = (Number(parsed.runSeed) >>> 0) || generateRunSeed();
+        const computedHeroLv = computeHeroLevel(parsed);
+        parsed.heroLevel = Math.max(Number(parsed.heroLevel) || 1, computedHeroLv);
+        // Sync unlocked acts & milestone flags if migrated boss clears exist
+        const maxActIdx = CHAPTERS.length - 1;
+        let unlocked = Math.max(0, Math.min(maxActIdx, Number(parsed.unlockedChapter) || 0));
+        if (parsed.claimedNodeIds.includes('act1_lv5_caua')) {
+            unlocked = Math.max(unlocked, 1);
+            parsed.secondSkillUnlocked = true;
+        }
+        if (parsed.claimedNodeIds.includes('act2_lv10_stefano')) {
+            unlocked = Math.max(unlocked, 2);
+        }
+        if (parsed.claimedNodeIds.includes('act3_lv15_ferdi')) {
+            unlocked = Math.max(unlocked, 3);
+        }
+        if (parsed.claimedNodeIds.includes('act4_lv20_dada')) {
+            parsed.atlasCrown = true;
+        }
+        parsed.unlockedChapter = unlocked;
+        parsed.chapterIndex = Math.max(0, Math.min(maxActIdx, Number(parsed.chapterIndex) || 0));
         return parsed;
     } catch {
         return null;
@@ -2911,6 +2895,7 @@ export function resetChapterRun(profile) {
     profile.chips = profile.maxChips ?? MAX_CHIPS;
     profile.currentNodeId = null;
     profile.completedRunNodes = [];
+    profile.runSeed = generateRunSeed();
     saveCampaignProfile(profile);
     return profile;
 }
@@ -3978,12 +3963,21 @@ export const CAMPAIGN_I18N = Object.freeze({
         wagerSlots: (used, max) => `${used}/${max} Wagers`,
         startEncounter: 'Play Encounter',
         nodeObjective: 'Objective',
+        nodeMonster: 'Monster',
+        nodeMidBoss: 'Mid-Boss',
+        nodeActBoss: 'Act Boss',
         nodeDrill: 'Mastery Drill',
         nodeSkillTrial: 'Skill Trial',
         nodeForge: 'Forge / Vault',
         nodeRival: 'VS-AI Rival',
-        nodeBoss: 'Chapter Boss',
-        stickyBossBanner: 'Chapter Boss',
+        nodeBoss: 'Act Boss',
+        stickyBossBanner: 'Act Boss',
+        highTableTitle: 'The High Table',
+        adventureTitle: 'Adventure Map',
+        playLevelBtn: (n) => `▶ PLAY LV. ${n}`,
+        heroLevelLabel: (n) => `Hero Lv. ${n}`,
+        questsTitle: 'Active Quests',
+        actProgress: (done, total) => `${done}/${total} Cleared`,
         contestedPot: 'Contested Pot',
         potClaimedYou: 'You claimed the Contested Pot (+250)!',
         potClaimedRival: 'Rival claimed the Contested Pot!',
@@ -4052,12 +4046,21 @@ export const CAMPAIGN_I18N = Object.freeze({
         wagerSlots: (used, max) => `${used}/${max} Azzardi`,
         startEncounter: 'Gioca Incontro',
         nodeObjective: 'Obiettivo',
+        nodeMonster: 'Mostro',
+        nodeMidBoss: 'Mini-Boss',
+        nodeActBoss: 'Boss Atto',
         nodeDrill: 'Prova Maestria',
         nodeSkillTrial: 'Prova Abilità',
         nodeForge: 'Forgia / Caveau',
         nodeRival: 'Rivale VS-IA',
-        nodeBoss: 'Boss Capitolo',
-        stickyBossBanner: 'Boss del Capitolo',
+        nodeBoss: 'Boss Atto',
+        stickyBossBanner: 'Boss dell’Atto',
+        highTableTitle: 'Il Gran Tavolo',
+        adventureTitle: 'Mappa Avventura',
+        playLevelBtn: (n) => `▶ GIOCA LV. ${n}`,
+        heroLevelLabel: (n) => `Eroe Lv. ${n}`,
+        questsTitle: 'Missioni Attive',
+        actProgress: (done, total) => `${done}/${total} Completati`,
         contestedPot: 'Piatto Conteso',
         potClaimedYou: 'Hai preso il Piatto Conteso (+250)!',
         potClaimedRival: 'Il Rivale ha preso il Piatto Conteso!',

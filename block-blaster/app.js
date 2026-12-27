@@ -106,7 +106,7 @@ async function boot() {
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=8';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=9';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -200,7 +200,7 @@ async function boot() {
         return new Promise((resolve) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = 'campaign.css?v=8';
+            link.href = 'campaign.css?v=9';
             link.onload = () => resolve();
             link.onerror = () => {
                 campaignCssLoaded = false;
