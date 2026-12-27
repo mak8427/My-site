@@ -106,7 +106,7 @@ async function boot() {
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=6';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=8';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -135,6 +135,7 @@ async function boot() {
         bounties: new RunBountyTracker(),
         stageId: 1,
         stageStats: { multi: 0, cross: 0 },
+        stageStatsHistory: [],
         stageWon: false,
         stageStarsEarned: 0,
         stageProgress: loadStageProgress(),
@@ -188,6 +189,10 @@ async function boot() {
     let campaignCtrl = null;
     let campaignLoadPromise = null;
     let campaignCssLoaded = false;
+    let campaignOpenSeq = 0;
+    let sessionSeq = 0;
+    let miniLbSeq = 0;
+    let fullLbSeq = 0;
 
     function ensureCampaignStylesheet() {
         if (campaignCssLoaded) return Promise.resolve();
@@ -195,9 +200,13 @@ async function boot() {
         return new Promise((resolve) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = 'campaign.css?v=7';
+            link.href = 'campaign.css?v=8';
             link.onload = () => resolve();
-            link.onerror = () => resolve();
+            link.onerror = () => {
+                campaignCssLoaded = false;
+                link.remove();
+                resolve();
+            };
             document.head.appendChild(link);
         });
     }
@@ -228,7 +237,15 @@ async function boot() {
             $('stagesPanel').hidden = true;
             $('soloRightPanel').hidden = true;
             $('blitzPanel').hidden = true;
-            requestAnimationFrame(() => renderer.resize());
+            requestAnimationFrame(() => {
+                renderer.resize();
+                input.invalidateRect();
+            });
+        } else if (!active) {
+            requestAnimationFrame(() => {
+                renderer.resize();
+                input.invalidateRect();
+            });
         }
     }
 
@@ -269,7 +286,10 @@ async function boot() {
                     },
                 });
                 return campaignCtrl;
-            })();
+            })().catch((err) => {
+                campaignLoadPromise = null;
+                throw err;
+            });
         }
         return campaignLoadPromise;
     }
@@ -279,6 +299,8 @@ async function boot() {
         if (app.mode === 'campaign' && campaignCtrl && campaignCtrl.getDebugState?.().view === 'encounter') {
             return;
         }
+        const seq = ++campaignOpenSeq;
+        sessionSeq++;
         stopWitness();
         stopBlitzTick();
         if (blitzClient.roomCode) blitzClient.leaveRoom();
@@ -291,7 +313,7 @@ async function boot() {
         setCampaignLayout(true, 'hub');
         input.clearInteraction();
         const ctrl = await ensureCampaignController();
-        if (app.mode !== 'campaign') return;
+        if (app.mode !== 'campaign' || seq !== campaignOpenSeq) return;
         ctrl.enter();
     }
 
@@ -416,6 +438,9 @@ async function boot() {
         onSelfState: (msg) => {
             app.blitz.lockedUntil = msg.lockedUntil || 0;
             app.blitz.endsAt = msg.endsAt || app.blitz.endsAt;
+            if (app.blitz.lockedUntil > blitzClient.serverNow()) {
+                input.clearInteraction();
+            }
             app.state = core.syncBlitz({
                 seed: app.blitz.seed,
                 boardLo: msg.boardLo,
@@ -475,10 +500,18 @@ async function boot() {
             if (typeof val === 'string') el.textContent = val;
         });
         $('goNickname').placeholder = i18n.t('lbNicknamePlaceholder');
+        $('blitzNickname').placeholder = i18n.t('lbPlayer');
         $('joinCodeInput').placeholder = 'K7M4XP';
+        $('joinCodeInput').setAttribute('aria-label', i18n.t('roomCodePlaceholder'));
         $('btnLeaderboard')?.setAttribute('aria-label', i18n.t('leaderboard'));
         $('btnSettings')?.setAttribute('aria-label', i18n.t('settings'));
+        $('settingsPopover')?.setAttribute('aria-label', i18n.t('settings'));
+        $('btnCloseSettings')?.setAttribute('aria-label', i18n.t('close'));
+        $('btnCloseLb')?.setAttribute('aria-label', i18n.t('close'));
         $('rendererTag').textContent = i18n.t('rendererTag', renderer.kind);
+        if (app.mode === 'daily') {
+            $('miniLbTitle').textContent = `${i18n.t('modeDaily')} · ${app.dayKey}`;
+        }
         if (app.mode === 'campaign' && campaignCtrl) {
             campaignCtrl.onLangChange();
         } else {
@@ -816,6 +849,7 @@ async function boot() {
                 const idx = Math.min(9, prevTrayIdx);
                 app.trayClearIntensity[idx] = Math.max(app.trayClearIntensity[idx] || 0, outcome.allClear ? 4 : outcome.lines);
             } else if (app.mode === 'stages') {
+                app.stageStatsHistory.push({ ...app.stageStats });
                 if (outcome.lines >= 2) app.stageStats.multi++;
                 if (outcome.clearedRows > 0 && outcome.clearedCols > 0) app.stageStats.cross++;
             }
@@ -957,6 +991,7 @@ async function boot() {
 
     // --- Mode Startups ---
     async function startClassic({ forceNew = false } = {}) {
+        const seq = ++sessionSeq;
         leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
@@ -1014,12 +1049,15 @@ async function boot() {
 
         const resp = await requestSession('classic');
         if (
+            seq === sessionSeq &&
             resp.ok &&
             resp.data?.runId &&
             typeof resp.data.seed === 'number' &&
             app.mode === 'classic' &&
             app.moves.length === 0 &&
-            !app.isPractice
+            !app.isPractice &&
+            !input.drag.active &&
+            input.selectedSlot < 0
         ) {
             app.runId = resp.data.runId;
             app.isRanked = true;
@@ -1030,6 +1068,7 @@ async function boot() {
     }
 
     function startStage(stageId = app.stageProgress.unlocked || 1) {
+        sessionSeq++;
         leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
@@ -1037,6 +1076,7 @@ async function boot() {
         app.mode = 'stages';
         app.stageId = Math.max(1, Math.min(ADVENTURE_STAGES.length, stageId));
         app.stageStats = { multi: 0, cross: 0 };
+        app.stageStatsHistory = [];
         app.stageWon = false;
         app.stageStarsEarned = 0;
         app.runId = null;
@@ -1060,6 +1100,7 @@ async function boot() {
     }
 
     function showStageResultModal(won) {
+        input.clearInteraction();
         const stage = ADVENTURE_STAGES[app.stageId - 1];
         const st = app.state;
         const name = i18n.lang === 'it' ? stage.nameIt : stage.nameEn;
@@ -1075,11 +1116,13 @@ async function boot() {
         $('goSubmitForm').hidden = true;
         $('goSubmitStatus').hidden = true;
         $('btnGoSolution').hidden = won || st.dealStatus !== DEAL_WITNESSED || st.remainingMask === 0b111;
+        $('btnGoPlayAgain').disabled = false;
         $('btnGoPlayAgain').textContent = won && stage.id < ADVENTURE_STAGES.length ? i18n.t('nextStage') : i18n.t('retryStage');
         $('gameOverModal').hidden = false;
     }
 
     async function startDaily({ forcePractice = false } = {}) {
+        const seq = ++sessionSeq;
         leaveCampaignIfActive();
         stopWitness();
         stopBlitzTick();
@@ -1108,8 +1151,14 @@ async function boot() {
 
         if (!forcePractice && saved && !saved.completed && Array.isArray(saved.moves) && saved.moves.length > 0) {
             for (const m of saved.moves) {
+                const prevTrayIdx = app.state.trayIndex;
                 const res = core.place(m[0], m[1], m[2], false);
                 if (!res.outcome.valid) break;
+                const idx = Math.min(9, prevTrayIdx);
+                app.trayClearIntensity[idx] = Math.max(
+                    app.trayClearIntensity[idx] || 0,
+                    res.outcome.allClear ? 4 : res.outcome.lines
+                );
                 app.state = res.state;
                 app.moves.push(m);
             }
@@ -1125,7 +1174,7 @@ async function boot() {
 
         if (!app.isPractice && !app.runId) {
             const resp = await requestSession('daily', app.dayKey);
-            if (resp.ok && app.mode === 'daily') {
+            if (seq === sessionSeq && resp.ok && app.mode === 'daily' && !app.isPractice) {
                 if (resp.data.alreadyCompleted) {
                     app.isPractice = true;
                     app.dailyRankedDone = true;
@@ -1140,10 +1189,14 @@ async function boot() {
     }
 
     function openBlitzMode(autoJoinCode = '') {
+        sessionSeq++;
         leaveCampaignIfActive();
         stopWitness();
+        stopBlitzTick();
+        if (blitzClient.roomCode) blitzClient.leaveRoom();
         app.mode = 'blitz';
         app.blitz.inMatch = false;
+        hideStageBanner();
         $('gameOverModal').hidden = true;
         $('soloRightPanel').hidden = true;
         $('blitzPanel').hidden = false;
@@ -1179,6 +1232,7 @@ async function boot() {
     function handleUndoRequest() {
         if ((app.mode !== 'classic' && app.mode !== 'stages') || !app.state || app.state.gameOver || app.stageWon || app.state.undoCount === 0) return;
         if (app.mode === 'classic' && !app.isPractice) {
+            input.clearInteraction();
             $('undoWarnModal').hidden = false;
             return;
         }
@@ -1190,6 +1244,9 @@ async function boot() {
         if (!res.ok) return;
         app.state = res.state;
         if (app.moves.length > 0) app.moves.pop();
+        if (app.mode === 'stages' && app.stageStatsHistory.length > 0) {
+            app.stageStats = app.stageStatsHistory.pop();
+        }
         input.clearInteraction();
         if (app.mode === 'classic') {
             saveClassicRun({
@@ -1207,6 +1264,7 @@ async function boot() {
 
     // --- Game Over & Witness Solution Replay ---
     function showSoloGameOverModal() {
+        input.clearInteraction();
         const st = app.state;
         const isDaily = app.mode === 'daily';
         $('goTitle').textContent = isDaily ? i18n.t('dailyComplete') : i18n.t('gameOver');
@@ -1240,6 +1298,7 @@ async function boot() {
             solBtn.hidden = true;
         }
 
+        $('btnGoPlayAgain').disabled = false;
         $('btnGoPlayAgain').textContent = isDaily ? i18n.t('practiceDaily') : i18n.t('playAgain');
 
         const form = $('goSubmitForm');
@@ -1492,6 +1551,9 @@ async function boot() {
             }
 
             const remMs = Math.max(0, app.blitz.endsAt - now);
+            if (remMs === 0 && input.drag.active) {
+                input.clearInteraction();
+            }
             const clockStr = fmtClock(remMs);
             for (const el of [$('blitzClock'), $('mBlitzClock')]) {
                 el.textContent = clockStr;
@@ -1525,16 +1587,19 @@ async function boot() {
         $('goSubmitForm').hidden = true;
         $('goSubmitStatus').hidden = true;
         $('btnGoSolution').hidden = true;
+        $('btnGoPlayAgain').disabled = false;
         $('btnGoPlayAgain').textContent = i18n.t('rematch');
         $('gameOverModal').hidden = false;
     }
 
     // --- Leaderboard UI ---
     async function refreshMiniLeaderboard() {
+        const seq = ++miniLbSeq;
         const mode = app.mode === 'daily' ? 'daily' : 'classic';
         $('miniLbTitle').textContent = mode === 'daily' ? `${i18n.t('modeDaily')} · ${app.dayKey}` : i18n.t('todayTop');
         const list = $('miniLbList');
         const resp = await fetchLeaderboard({ mode, period: 'today', dayKey: app.dayKey });
+        if (seq !== miniLbSeq) return;
         list.innerHTML = '';
         if (!resp.ok || !Array.isArray(resp.data.rows) || resp.data.rows.length === 0) {
             const li = document.createElement('li');
@@ -1560,6 +1625,7 @@ async function boot() {
     }
 
     async function loadFullLeaderboard() {
+        const seq = ++fullLbSeq;
         const body = $('lbTableBody');
         const meBox = $('lbMeBox');
         const footer = $('lbFooterMsg');
@@ -1572,6 +1638,7 @@ async function boot() {
             period: app.lbPeriod,
             dayKey: app.dayKey,
         });
+        if (seq !== fullLbSeq) return;
         body.innerHTML = '';
         if (!resp.ok) {
             body.innerHTML = `<tr><td colspan="4" class="bb-muted">${i18n.t('lbOfflineNote')}</td></tr>`;
@@ -1613,6 +1680,13 @@ async function boot() {
                 .map((v) => (v >= 4 ? '🟨' : v >= 2 ? '🟦' : v >= 1 ? '🟩' : '⬜'))
                 .join('');
             return `Block Blaster Daily ${app.dayKey} — ${st.score.toLocaleString()} pts | ${st.placements}/30 | Max ×${maxM}${st.allClears ? ` | ${st.allClears} All Clear` : ''}\n${glyphs}\nhttps://www.davidemattioli.net/block-blaster/`;
+        }
+        if (app.mode === 'stages') {
+            const stars = app.stageWon ? ` ${'★'.repeat(app.stageStarsEarned)}${'☆'.repeat(3 - app.stageStarsEarned)}` : '';
+            return `Block Blaster Stage ${app.stageId}/12${stars} — ${st.score.toLocaleString()} pts | ${st.totalLines} lines | Max ×${maxM}\nhttps://www.davidemattioli.net/block-blaster/`;
+        }
+        if (app.mode === 'blitz') {
+            return `Block Blaster Blitz 1v1 — ${st.score.toLocaleString()} – ${app.blitz.oppScore.toLocaleString()} | ${st.totalLines} lines\nhttps://www.davidemattioli.net/block-blaster/`;
         }
         return `Block Blaster Classic — ${st.score.toLocaleString()} pts | ${st.totalLines} lines | Max ×${maxM}\nhttps://www.davidemattioli.net/block-blaster/`;
     }
@@ -1670,7 +1744,8 @@ async function boot() {
     $('btnWitnessReplay').addEventListener('click', resetWitnessPlayback);
     $('btnWitnessClose').addEventListener('click', () => {
         stopWitness();
-        showSoloGameOverModal();
+        if (app.mode === 'stages') showStageResultModal(app.stageWon);
+        else showSoloGameOverModal();
     });
 
     $('btnGoShare').addEventListener('click', async () => {
@@ -1703,6 +1778,7 @@ async function boot() {
     });
 
     const openLb = () => {
+        input.clearInteraction();
         app.lbMode = app.mode === 'daily' ? 'daily' : 'classic';
         document.querySelectorAll('#lbModeSeg button').forEach((b) => {
             const act = b.dataset.lbMode === app.lbMode;
@@ -1719,6 +1795,12 @@ async function boot() {
         openLb();
     });
     $('btnCloseLb').addEventListener('click', () => { $('leaderboardModal').hidden = true; });
+    $('leaderboardModal').addEventListener('click', (e) => {
+        if (e.target === $('leaderboardModal')) $('leaderboardModal').hidden = true;
+    });
+    $('undoWarnModal').addEventListener('click', (e) => {
+        if (e.target === $('undoWarnModal')) $('undoWarnModal').hidden = true;
+    });
     $('lbModeSeg').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-lb-mode]');
         if (!b) return;
@@ -1798,14 +1880,45 @@ async function boot() {
     };
     syncSettingsUi();
 
+    const closeSettingsPopover = () => {
+        $('settingsPopover').hidden = true;
+        $('btnSettings').setAttribute('aria-expanded', 'false');
+    };
     $('btnSettings').addEventListener('click', () => {
         const open = $('settingsPopover').hidden;
+        if (open) input.clearInteraction();
         $('settingsPopover').hidden = !open;
         $('btnSettings').setAttribute('aria-expanded', String(open));
     });
-    $('btnCloseSettings').addEventListener('click', () => {
-        $('settingsPopover').hidden = true;
-        $('btnSettings').setAttribute('aria-expanded', 'false');
+    $('btnCloseSettings').addEventListener('click', closeSettingsPopover);
+    document.addEventListener('pointerdown', (e) => {
+        const pop = $('settingsPopover');
+        if (pop.hidden) return;
+        if (pop.contains(e.target) || $('btnSettings').contains(e.target)) return;
+        closeSettingsPopover();
+    });
+    window.addEventListener('keydown', (e) => {
+        if (e.key !== 'Escape') return;
+        if (!$('settingsPopover').hidden) {
+            e.preventDefault();
+            closeSettingsPopover();
+            $('btnSettings').focus();
+            return;
+        }
+        if (!$('undoWarnModal').hidden) {
+            e.preventDefault();
+            $('undoWarnModal').hidden = true;
+            return;
+        }
+        if (!$('leaderboardModal').hidden) {
+            e.preventDefault();
+            $('leaderboardModal').hidden = true;
+            return;
+        }
+        if (!$('gameOverModal').hidden) {
+            e.preventDefault();
+            $('gameOverModal').hidden = true;
+        }
     });
     $('themeSeg').addEventListener('click', (e) => {
         const b = e.target.closest('button[data-theme-val]');
@@ -1857,7 +1970,8 @@ async function boot() {
 
     const ro = new ResizeObserver(() => {
         renderer.resize();
-        updateHud();
+        input.invalidateRect();
+        if (app.mode !== 'campaign') updateHud();
     });
     ro.observe($('stageContainer'));
 

@@ -4,9 +4,9 @@
 
 use crate::board::{piece_fits_anywhere, simulate_placement, COL_MASKS, ROW_MASKS};
 use crate::campaign::state::{
-    CampaignState, EncounterConfig, OBJ_ALL_CLEAR, OBJ_BOSS_HP, OBJ_CROSS, OBJ_LINES, OBJ_RELICS,
-    OBJ_RIVAL_RACE, OBJ_SCORE, OBJ_STREAK, OUTCOME_FAILED, OUTCOME_JACKPOT, OUTCOME_PASSED,
-    OUTCOME_PLAYING, QUADRANT_MASKS,
+    CampaignState, EncounterConfig, BOSS_ISA, OBJ_ALL_CLEAR, OBJ_BOSS_HP, OBJ_CROSS, OBJ_LINES,
+    OBJ_RELICS, OBJ_RIVAL_RACE, OBJ_SCORE, OBJ_STREAK, OUTCOME_FAILED, OUTCOME_JACKPOT,
+    OUTCOME_PASSED, OUTCOME_PLAYING, OUTCOME_RACE_DONE, QUADRANT_MASKS,
 };
 use crate::pieces::PIECES;
 use crate::rng::{mix32, Rng};
@@ -87,19 +87,69 @@ pub fn evaluate_state(st: &CampaignState, personality: u8) -> i32 {
         return 1_200_000 - (st.placements as i32) * 100;
     }
     if st.outcome == OUTCOME_PASSED && st.cfg.objective_kind != OBJ_RIVAL_RACE {
-        return 1_000_000 + (st.score as i32) - (st.placements as i32) * 100;
+        return 1_000_000 + (st.score.min(150_000) as i32) - (st.placements as i32) * 100;
     }
     if st.outcome == OUTCOME_FAILED {
         return -1_000_000 + (st.placements as i32) * 50;
     }
+    if st.outcome == OUTCOME_RACE_DONE {
+        let sc = st.score.min(100_000) as i32;
+        if st.placements < st.cfg.max_placements {
+            // Early board-stuck death forfeits remaining turns; strongly avoid if any move survives!
+            let forfeited = (st.cfg.max_placements - st.placements) as i32;
+            return -500_000 - forfeited * 10_000 + sc * 2;
+        }
+        if st.relics != 0 {
+            // Uncleared relics are an automatic loss in bb_camp_resolve_race
+            return -300_000 - (st.relics.count_ones() as i32) * 50_000 + sc * 5;
+        }
+        return 500_000 + sc * 10;
+    }
 
     let w = weights_for(personality);
 
-    // G: Objective progress normalized [0..1000]
+    // G: Objective progress normalized [0..1000+]
     let g_norm: i32 = match st.cfg.objective_kind {
-        OBJ_SCORE | OBJ_RIVAL_RACE => {
+        OBJ_SCORE => {
             let t = st.cfg.pass_target.max(1) as i64;
             ((st.score as i64 * 1000) / t).min(1500) as i32
+        }
+        OBJ_RIVAL_RACE => {
+            let t = st.cfg.pass_target.max(1) as i64;
+            // Higher score headroom than OBJ_SCORE so Rival keeps pushing past 1.5x pass_target
+            let mut base = ((st.score as i64 * 1000) / t).min(4000) as i32;
+            // Reward clearing relics when the race board has Sealed Vault Relics (Pit Boss, Isa, Ferdi)
+            if st.relics_initial > 0 {
+                let init = st.relics_initial as i32;
+                let cleared = (st.relics_cleared as i32 * 450) / init;
+                let mut relic_line_fill = 0i32;
+                let mut rm = st.relics;
+                while rm != 0 {
+                    let b = rm.trailing_zeros() as usize;
+                    let rf = (st.board & ROW_MASKS[b >> 3]).count_ones() as i32;
+                    let cf = (st.board & COL_MASKS[b & 7]).count_ones() as i32;
+                    relic_line_fill += (rf + cf) * 12;
+                    rm &= rm - 1;
+                }
+                base += cleared + relic_line_fill.min(200);
+            }
+            // Gambit / Coach personalities actively contest open Contested Pot lanes
+            if (personality == AI_GAMBIT || personality == AI_COACH) && st.cfg.contested_pot_enabled {
+                if !st.contested_claimed {
+                    let mut pot_fill = 0i32;
+                    if st.contested_row < 8 && !st.pot_row_claimed {
+                        let rc = (st.board & ROW_MASKS[st.contested_row as usize]).count_ones() as i32;
+                        if rc >= 5 { pot_fill += (rc - 4) * 28; }
+                    }
+                    if st.contested_col < 8 && !st.pot_col_claimed {
+                        let cc = (st.board & COL_MASKS[st.contested_col as usize]).count_ones() as i32;
+                        if cc >= 5 { pot_fill += (cc - 4) * 28; }
+                    }
+                    base += pot_fill;
+                }
+                base += ((st.pot_score.min(1500) as i32) * 120) / 1000;
+            }
+            base
         }
         OBJ_LINES => {
             let t = st.cfg.pass_target.max(1) as i32;
@@ -135,6 +185,14 @@ pub fn evaluate_state(st: &CampaignState, personality: u8) -> i32 {
             let max_hp = st.cfg.boss_hp.max(1) as i64;
             let dealt = st.cfg.boss_hp.saturating_sub(st.boss_hp) as i64;
             let mut base = ((dealt * 1000) / max_hp) as i32;
+            // Reward clearing relics that block Boss HP damage
+            if st.relics != 0 {
+                base -= (st.relics.count_ones() as i32) * 80;
+            }
+            // Reward reducing boss hazards & armor (Seals, Relays, Armored Titan Blocks)
+            if st.hazard != 0 {
+                base -= (st.hazard.count_ones() as i32) * 16 + (st.armor.count_ones() as i32) * 20;
+            }
             // Reward filling lines crossing Hot Quadrant
             if st.hot_quadrant < 4 {
                 base += (st.board & QUADRANT_MASKS[st.hot_quadrant as usize]).count_ones() as i32 * 8;
@@ -248,6 +306,11 @@ pub fn plan_best_move(
                 continue;
             }
 
+            let isa_target_slot = if node.state.cfg.boss_kind == BOSS_ISA && node.state.gm_pending != 0 {
+                node.state.gm_arg
+            } else {
+                255
+            };
             let mut seen_pids = 0u64;
             for slot in 0..3u8 {
                 if (node.state.remaining_mask & (1 << slot)) == 0 {
@@ -255,10 +318,12 @@ pub fn plan_best_move(
                 }
                 let pid = node.state.tray[slot as usize];
                 let pbit = 1u64 << pid;
-                if (seen_pids & pbit) != 0 {
+                if slot != isa_target_slot && (seen_pids & pbit) != 0 {
                     continue;
                 }
-                seen_pids |= pbit;
+                if slot != isa_target_slot {
+                    seen_pids |= pbit;
+                }
 
                 let p = &PIECES[pid as usize];
                 for y in 0..=(8 - p.height) {
@@ -298,8 +363,14 @@ pub fn plan_best_move(
         if next_frontier.is_empty() {
             break;
         }
-        // Sort descending by score, deduplicating identical boards
-        next_frontier.sort_unstable_by(|a, b| b.score.cmp(&a.score));
+        // Sort descending by score with canonical deterministic tie-breaking, deduplicating identical states
+        next_frontier.sort_unstable_by(|a, b| {
+            b.score
+                .cmp(&a.score)
+                .then_with(|| a.first_slot.cmp(&b.first_slot))
+                .then_with(|| a.first_y.cmp(&b.first_y))
+                .then_with(|| a.first_x.cmp(&b.first_x))
+        });
         frontier.clear();
         for cand in next_frontier.iter() {
             if frontier.len() >= bw {
@@ -309,6 +380,10 @@ pub fn plan_best_move(
                 f.state.board == cand.state.board
                     && f.state.remaining_mask == cand.state.remaining_mask
                     && f.state.streak == cand.state.streak
+                    && f.state.boss_hp == cand.state.boss_hp
+                    && f.state.armor == cand.state.armor
+                    && f.state.hazard == cand.state.hazard
+                    && f.state.contested_claimed == cand.state.contested_claimed
             });
             if !dup {
                 frontier.push(*cand);
@@ -335,22 +410,37 @@ pub fn plan_best_move(
     }
 }
 
-/// Plan a 3-step Coach Ghost sequence for the current tray (post-defeat "Coach Ghost" replay!).
-pub fn plan_coach_tray(root: &CampaignState) -> [PlannedMove; 3] {
-    let mut out = [PlannedMove::default(); 3];
+/// Plan a Coach Ghost sequence strictly within the current tray, also returning the exact
+/// `(piece_id, color_idx)` placed at each step (handles Isa's Twist/Switcheroo tray mutations!).
+pub fn plan_coach_tray_with_pieces(root: &CampaignState) -> [(PlannedMove, u8, u8); 3] {
+    let mut out = [(PlannedMove::default(), 0u8, 0u8); 3];
     let mut sim = *root;
     for i in 0..3 {
-        if sim.outcome != OUTCOME_PLAYING || sim.remaining_mask == 0 {
+        if sim.outcome != OUTCOME_PLAYING
+            || sim.remaining_mask == 0
+            || sim.tray_index != root.tray_index
+        {
             break;
         }
         let mv = plan_best_move(&sim, AI_COACH, 16, 3 - i, None, 0);
         if !mv.valid {
             break;
         }
-        out[i] = mv;
-        sim.place(mv.slot, mv.x, mv.y);
+        let pid = sim.tray[mv.slot as usize];
+        let color = sim.tray_colors[mv.slot as usize];
+        let step_res = sim.place(mv.slot, mv.x, mv.y);
+        if !step_res.valid {
+            break;
+        }
+        out[i] = (mv, pid, color);
     }
     out
+}
+
+/// Plan a 3-step Coach Ghost sequence for the current tray (post-defeat "Coach Ghost" replay!).
+pub fn plan_coach_tray(root: &CampaignState) -> [PlannedMove; 3] {
+    let detailed = plan_coach_tray_with_pieces(root);
+    [detailed[0].0, detailed[1].0, detailed[2].0]
 }
 
 // --- Procedural Motif-Based Board Generator (Zero Swiss-Cheese 1x1 Dead Pockets!) ---

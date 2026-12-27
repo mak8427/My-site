@@ -787,7 +787,7 @@ export const UNIQUES = Object.freeze({
             it: '«Il banco rispetta chi domina l’intero mazzo.»',
         },
     },
-    // 8 Signature Friend Boss Uniques ("The Friends' Table")
+    // 8 Signature Friend Boss Uniques ("The High Table")
     sleight_glove: {
         uniqueId: 'sleight_glove',
         slot: 'gauntlet',
@@ -1046,12 +1046,12 @@ export const MASTERY_DRILLS = Object.freeze({
             ...layout([
                 '...#....',
                 '...#....',
-                '...#....',
-                '###.####',
-                '...#....',
-                '...#....',
                 '........',
-                '........',
+                '###..###',
+                '...#....',
+                '...#....',
+                '...#....',
+                '...#....',
             ]),
         }),
     },
@@ -1228,8 +1228,8 @@ export const CHAPTERS = Object.freeze([
                     jackpotTarget: 2,
                     maxPlacements: 24,
                     ...layout([
-                        '...#....', '...#....', '...#....', '###.####',
-                        '...#....', '...#....', '........', '........',
+                        '...#....', '...#....', '........', '###..###',
+                        '...#....', '...#....', '...#....', '...#....',
                     ]),
                 },
             },
@@ -1438,8 +1438,8 @@ export const CHAPTERS = Object.freeze([
                     jackpotTarget: 3,
                     maxPlacements: 24,
                     ...layout([
-                        '...#....', '...#....', '...#....', '###.####',
-                        '...#....', '...#....', '........', '........',
+                        '...#....', '...#....', '........', '###..###',
+                        '...#....', '...#....', '...#....', '...#....',
                     ]),
                 },
             },
@@ -1642,8 +1642,8 @@ export const CHAPTERS = Object.freeze([
                     jackpotTarget: 3,
                     maxPlacements: 27,
                     ...layout([
-                        '...#....', '...#....', '...#....', '###.####',
-                        '...#....', '...#....', '........', '........',
+                        '...#....', '...#....', '........', '###..###',
+                        '...#....', '...#....', '...#....', '...#....',
                     ]),
                 },
             },
@@ -1840,8 +1840,8 @@ export const CHAPTERS = Object.freeze([
                         jackpotTarget: 3800,
                         maxPlacements: 30,
                         ...layout([
-                            '...#....', '...#....', '...#....', '###.####',
-                            '...#....', '...#....', '........', '........',
+                            '...#....', '...#....', '........', '###..###',
+                            '...#....', '...#....', '...#....', '...#....',
                         ]),
                     },
                 ],
@@ -1862,8 +1862,8 @@ export const CHAPTERS = Object.freeze([
                     jackpotTarget: 4,
                     maxPlacements: 27,
                     ...layout([
-                        '...#....', '...#....', '...#....', '###.####',
-                        '...#....', '...#....', '........', '........',
+                        '...#....', '...#....', '........', '###..###',
+                        '...#....', '...#....', '...#....', '...#....',
                     ]),
                 },
             },
@@ -2639,7 +2639,7 @@ export const FRIEND_BY_BOSS_KIND = Object.freeze(
 );
 
 export function getFriendNode(friendId) {
-    const friend = FRIENDS[friendId];
+    const friend = FRIENDS[friendId] || (friendId === 'cawa' ? FRIENDS.caua : null);
     if (!friend) return null;
     return getChapterNode(3, friend.nodeId);
 }
@@ -2720,6 +2720,91 @@ export function createNewCampaignProfile(classId = 'croupier') {
     return profile;
 }
 
+const VALID_CHAPTER_NODE_IDS = new Set(
+    CHAPTERS.flatMap((ch) => ch.nodes.map((n) => n.id)),
+);
+
+const LEGACY_CH4_FRIEND_NODE_MAP = Object.freeze({
+    isa: 'ch4_s1_isa',
+    caua: 'ch4_s2_caua',
+    cawa: 'ch4_s2_caua',
+    ari: 'ch4_s3_ari',
+    stefano: 'ch4_s4_stefano',
+    ico: 'ch4_s5_ico',
+    ferdi: 'ch4_s6_ferdi',
+    maty: 'ch4_s7_maty',
+    dada: 'ch4_s8_dada',
+    boss: 'ch4_s8_dada',
+});
+
+function normalizeCampaignNodeId(nodeId) {
+    if (typeof nodeId !== 'string' || !nodeId) return null;
+    if (VALID_CHAPTER_NODE_IDS.has(nodeId)) return nodeId;
+    if (nodeId.startsWith('ch4_')) {
+        const lower = nodeId.toLowerCase();
+        for (const [token, mapped] of Object.entries(LEGACY_CH4_FRIEND_NODE_MAP)) {
+            if (lower.endsWith(`_${token}`)) return mapped;
+        }
+        return null;
+    }
+    return nodeId;
+}
+
+function normalizeNodeIdList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    const seen = new Set();
+    for (const rawId of list) {
+        const norm = normalizeCampaignNodeId(rawId);
+        if (norm && !seen.has(norm)) {
+            seen.add(norm);
+            out.push(norm);
+        }
+    }
+    return out;
+}
+
+function normalizeGearItem(item) {
+    if (!item || typeof item !== 'object') return null;
+    if (item.rarity === 'unique' && item.uniqueId && UNIQUES[item.uniqueId]) {
+        const u = UNIQUES[item.uniqueId];
+        return {
+            ...item,
+            slot: u.slot,
+            name: { ...u.name },
+            lines: { en: [...u.lines.en], it: [...u.lines.it] },
+            flavor: { ...u.flavor },
+            affixes: Array.isArray(item.affixes) ? item.affixes : [],
+            corrupted: Boolean(item.corrupted),
+            corruptedImplicit: item.corruptedImplicit || null,
+        };
+    }
+    return {
+        ...item,
+        affixes: Array.isArray(item.affixes) ? item.affixes : [],
+        corrupted: Boolean(item.corrupted),
+        corruptedImplicit: item.corruptedImplicit || null,
+    };
+}
+
+function extractItemUidNumber(item) {
+    if (!item || typeof item.id !== 'string') return 0;
+    const m = /^itm_(\d+)$/.exec(item.id);
+    return m ? Number(m[1]) : 0;
+}
+
+function normalizeSupportList(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (const supId of list) {
+        if (SUPPORTS[supId] && !out.includes(supId)) {
+            out.push(supId);
+            if (out.length >= 2) break;
+        }
+    }
+    return out;
+}
+
 export function loadCampaignProfile() {
     const store = safeStorage();
     if (!store) return null;
@@ -2730,19 +2815,35 @@ export function loadCampaignProfile() {
         if (!parsed || parsed.version !== 2 || !CLASSES[parsed.classId]) {
             return null;
         }
-        // Normalize optional fields for forward safety
-        parsed.claimedNodeIds = Array.isArray(parsed.claimedNodeIds) ? parsed.claimedNodeIds : [];
-        parsed.completedRunNodes = Array.isArray(parsed.completedRunNodes) ? parsed.completedRunNodes : [];
+        const cls = CLASSES[parsed.classId];
+        // Normalize optional fields and migrate legacy Chapter 4 node IDs / Unique copy safely
+        parsed.claimedNodeIds = normalizeNodeIdList(parsed.claimedNodeIds);
+        parsed.completedRunNodes = normalizeNodeIdList(parsed.completedRunNodes);
+        parsed.currentNodeId = normalizeCampaignNodeId(parsed.currentNodeId);
         parsed.completedChapters = Array.isArray(parsed.completedChapters) ? parsed.completedChapters : [];
-        parsed.ownedSkills = Array.isArray(parsed.ownedSkills) ? parsed.ownedSkills : [CLASSES[parsed.classId].starterSkill];
-        parsed.ownedSupports = Array.isArray(parsed.ownedSupports) ? parsed.ownedSupports : [];
-        parsed.binder = Array.isArray(parsed.binder) ? parsed.binder.slice(0, BINDER_CAP) : [];
+        parsed.ownedSkills = Array.isArray(parsed.ownedSkills)
+            ? [...new Set(parsed.ownedSkills.filter((id) => Boolean(SKILLS[id])))]
+            : [cls.starterSkill];
+        if (!parsed.ownedSkills.includes(cls.starterSkill)) {
+            parsed.ownedSkills.unshift(cls.starterSkill);
+        }
+        parsed.ownedSupports = Array.isArray(parsed.ownedSupports)
+            ? [...new Set(parsed.ownedSupports.filter((id) => Boolean(SUPPORTS[id])))]
+            : [];
+        parsed.attributes = {
+            insight: Math.max(0, Math.min(MAX_ATTR, Number(parsed.attributes?.insight ?? cls.baseStats.insight) || 0)),
+            resolve: Math.max(0, Math.min(MAX_ATTR, Number(parsed.attributes?.resolve ?? cls.baseStats.resolve) || 0)),
+            focus: Math.max(0, Math.min(MAX_ATTR, Number(parsed.attributes?.focus ?? cls.baseStats.focus) || 0)),
+        };
+        parsed.binder = Array.isArray(parsed.binder)
+            ? parsed.binder.slice(0, BINDER_CAP).map(normalizeGearItem).filter(Boolean)
+            : [];
+        const rawEquipped = parsed.equipped || {};
         parsed.equipped = {
-            lens: null,
-            gauntlet: null,
-            core: null,
-            charm: null,
-            ...(parsed.equipped || {}),
+            lens: normalizeGearItem(rawEquipped.lens),
+            gauntlet: normalizeGearItem(rawEquipped.gauntlet),
+            core: normalizeGearItem(rawEquipped.core),
+            charm: normalizeGearItem(rawEquipped.charm),
         };
         parsed.currencies = {
             transmute: 0,
@@ -2752,13 +2853,28 @@ export function loadCampaignProfile() {
             loaded_die: 0,
             ...(parsed.currencies || {}),
         };
-        parsed.loadout = {
-            skillA: CLASSES[parsed.classId].starterSkill,
-            skillASupports: [],
-            skillB: null,
-            skillBSupports: [],
-            ...(parsed.loadout || {}),
+        parsed.stats = {
+            encountersWon: 0,
+            jackpots: 0,
+            bossesDefeated: 0,
+            rivalsBeaten: 0,
+            atlasRuns: 0,
+            ...(parsed.stats || {}),
         };
+        parsed.maxChips = Math.max(1, Number(parsed.maxChips ?? MAX_CHIPS) || MAX_CHIPS);
+        parsed.chips = Math.max(0, Math.min(parsed.maxChips, Number(parsed.chips ?? parsed.maxChips) || 0));
+        parsed.shards = Math.max(0, Number(parsed.shards ?? 0) || 0);
+        const rawLoadout = parsed.loadout || {};
+        parsed.loadout = {
+            skillA: SKILLS[rawLoadout.skillA] ? rawLoadout.skillA : cls.starterSkill,
+            skillASupports: normalizeSupportList(rawLoadout.skillASupports),
+            skillB: SKILLS[rawLoadout.skillB] ? rawLoadout.skillB : null,
+            skillBSupports: normalizeSupportList(rawLoadout.skillBSupports),
+        };
+        let maxUid = 0;
+        for (const it of parsed.binder) maxUid = Math.max(maxUid, extractItemUidNumber(it));
+        for (const slot of GEAR_SLOT_KEYS) maxUid = Math.max(maxUid, extractItemUidNumber(parsed.equipped[slot]));
+        parsed.nextItemUid = Math.max(Number(parsed.nextItemUid) || 1, maxUid + 1);
         return parsed;
     } catch {
         return null;
@@ -2809,7 +2925,6 @@ function applyEffectBundle(acc, eff) {
     if (eff.focus) acc.focus += eff.focus;
     if (eff.bonusStartEnergy) acc.bonusStartEnergy += eff.bonusStartEnergy;
     if (eff.maxEnergyMod) acc.maxEnergyMod += eff.maxEnergyMod;
-    if (eff.spiritCapBonus) acc.spiritCap += eff.spiritCapBonus;
     if (eff.cartographer) acc.cartographer = true;
     if (eff.lastEmber) acc.lastEmber = true;
     if (eff.midasFelt) acc.midasFelt = true;
@@ -2897,10 +3012,15 @@ export function computeSpiritUsed(profile) {
             : []),
     ];
     for (const s of slots) {
-        if (!s.skill) continue;
+        if (!s.skill || !SKILLS[s.skill]) continue;
+        const seen = new Set();
         for (const supId of s.sups) {
+            if (seen.has(supId)) continue;
             const sup = SUPPORTS[supId];
-            if (sup) used += sup.spirit;
+            if (sup) {
+                seen.add(supId);
+                used += sup.spirit;
+            }
         }
     }
     return used;
@@ -2967,12 +3087,12 @@ export function buildWasmBuildConfig(profile, overrides = {}) {
     let remainingSpirit = spiritCap;
     const usedSkillIds = new Set();
 
-    const resolveSlot = (skillId, supList, allowUnchecked = false) => {
+    const resolveSlot = (skillId, supList, allowUncheckedSkill = false, allowUncheckedSups = false) => {
         const sk = SKILLS[skillId];
         if (!sk) return { wasmId: SKILL.NONE, supFlags: 0 };
         // Block duplicate active skills across slots and enforce ownership + attribute requirements
         if (usedSkillIds.has(skillId)) return { wasmId: SKILL.NONE, supFlags: 0 };
-        if (!allowUnchecked) {
+        if (!allowUncheckedSkill) {
             if (profile?.ownedSkills && !profile.ownedSkills.includes(skillId)) {
                 return { wasmId: SKILL.NONE, supFlags: 0 };
             }
@@ -2987,8 +3107,9 @@ export function buildWasmBuildConfig(profile, overrides = {}) {
             if (count >= 2) break;
             const sup = SUPPORTS[supId];
             if (!sup) continue;
-            if (!allowUnchecked && profile?.ownedSupports && !profile.ownedSupports.includes(supId)) continue;
-            if (!allowUnchecked && !sup.compatibleSkills.includes(skillId)) continue;
+            if ((flags & sup.wasmFlag) !== 0) continue;
+            if (!allowUncheckedSups && profile?.ownedSupports && !profile.ownedSupports.includes(supId)) continue;
+            if (!allowUncheckedSups && !sup.compatibleSkills.includes(skillId)) continue;
             if (sup.spirit > remainingSpirit) continue;
             remainingSpirit -= sup.spirit;
             flags |= sup.wasmFlag;
@@ -2999,7 +3120,12 @@ export function buildWasmBuildConfig(profile, overrides = {}) {
 
     const skillAId = overrides.skillAId !== undefined ? overrides.skillAId : profile?.loadout?.skillA;
     const skillASups = overrides.skillASupports !== undefined ? overrides.skillASupports : (profile?.loadout?.skillASupports || []);
-    const a = resolveSlot(skillAId, skillASups, Boolean(overrides.skillAId));
+    const a = resolveSlot(
+        skillAId,
+        skillASups,
+        Boolean(overrides.skillAId),
+        Boolean(overrides.skillAId || overrides.skillASupports !== undefined),
+    );
 
     const allowB = Boolean(profile?.secondSkillUnlocked || overrides.skillBId);
     const skillBId = allowB
@@ -3008,7 +3134,12 @@ export function buildWasmBuildConfig(profile, overrides = {}) {
     const skillBSups = allowB
         ? (overrides.skillBSupports !== undefined ? overrides.skillBSupports : (profile?.loadout?.skillBSupports || []))
         : [];
-    const b = resolveSlot(skillBId, skillBSups, Boolean(overrides.skillBId));
+    const b = resolveSlot(
+        skillBId,
+        skillBSups,
+        Boolean(overrides.skillBId),
+        Boolean(overrides.skillBId || overrides.skillBSupports !== undefined),
+    );
 
     const cfg = {
         insight: eff.insight,
@@ -3039,6 +3170,11 @@ export function buildWasmBuildConfig(profile, overrides = {}) {
         sugarCube: eff.sugarCube,
         ...overrides,
     };
+    cfg.insight = Math.max(0, Math.min(MAX_ATTR, cfg.insight | 0));
+    cfg.resolve = Math.max(0, Math.min(MAX_ATTR, cfg.resolve | 0));
+    cfg.focus = Math.max(0, Math.min(MAX_ATTR, cfg.focus | 0));
+    cfg.bonusStartEnergy = Math.max(-128, Math.min(127, cfg.bonusStartEnergy | 0));
+    cfg.maxEnergyMod = Math.max(-128, Math.min(127, cfg.maxEnergyMod | 0));
     return cfg;
 }
 
@@ -3095,18 +3231,36 @@ const RARE_SUFFIX_NAMES = {
     it: ['Ante', 'Gambetto', 'Talismano', 'Sigillo', 'Prisma', 'Registro', 'Puntata', 'Corona'],
 };
 
-export function createGearItem(profile, { slot, rarity = 'magic', uniqueId = null, rng = Math.random } = {}) {
-    const uid = `itm_${(profile?.nextItemUid ?? Math.floor(rng() * 1e9))}`;
-    if (profile) profile.nextItemUid = (profile.nextItemUid || 1) + 1;
+let fallbackItemUidCounter = 1;
+
+export function createGearItem(
+    profile,
+    { slot, rarity = 'magic', uniqueId = null, excludeUniqueIds = null, rng = Math.random } = {},
+) {
+    let uidNum;
+    if (profile) {
+        uidNum = profile.nextItemUid || 1;
+        profile.nextItemUid = uidNum + 1;
+    } else {
+        uidNum = fallbackItemUidCounter++;
+    }
+    const uid = `itm_${uidNum}`;
 
     if (rarity === 'unique') {
         const ownedUniqueIds = new Set([
             ...(profile?.binder || []).filter((i) => i.uniqueId).map((i) => i.uniqueId),
             ...Object.values(profile?.equipped || {}).filter((i) => i && i.uniqueId).map((i) => i.uniqueId),
+            ...(excludeUniqueIds ? Array.from(excludeUniqueIds) : []),
         ]);
-        const pool = uniqueId && UNIQUES[uniqueId]
-            ? [UNIQUES[uniqueId]]
-            : UNIQUE_LIST.filter((u) => !ownedUniqueIds.has(u.uniqueId));
+        let pool;
+        if (uniqueId && UNIQUES[uniqueId]) {
+            pool = [UNIQUES[uniqueId]];
+        } else {
+            pool = UNIQUE_LIST.filter((u) => !ownedUniqueIds.has(u.uniqueId));
+            if (!pool.length && excludeUniqueIds?.size) {
+                pool = UNIQUE_LIST.filter((u) => !excludeUniqueIds.has(u.uniqueId));
+            }
+        }
         const chosen = pool.length ? pickFrom(pool, rng) : pickFrom(UNIQUE_LIST, rng);
         return {
             id: uid,
@@ -3191,7 +3345,10 @@ export function rollLootCards(
 ) {
     const rng = seed !== null ? makeRng(seed) : Math.random;
     const cards = [];
-    const totalCards = jackpot || wagerCount > 0 || guaranteedRarity === 'unique' ? 3 : 2;
+    const rolledUniqueIds = new Set();
+    const effectiveGuaranteedRarity = guaranteedRarity
+        || (guaranteedUniqueId && UNIQUES[guaranteedUniqueId] ? 'unique' : null);
+    const totalCards = jackpot || wagerCount > 0 || effectiveGuaranteedRarity === 'unique' ? 3 : 2;
     const bonusRarityShift = wagerCount * 0.14 + (jackpot ? 0.18 : 0) + (chapter - 1) * 0.08;
 
     const rollRarity = () => {
@@ -3211,10 +3368,11 @@ export function rollLootCards(
             rarity: 'unique',
             skillId: guaranteedSkill,
         });
-    } else if (guaranteedSupport) {
+    }
+    if (guaranteedSupport && cards.length < totalCards) {
         const unowned = SUPPORT_LIST.filter((s) => !profile?.ownedSupports?.includes(s.id));
         const chosen = typeof guaranteedSupport === 'string' && SUPPORTS[guaranteedSupport]
-            ? SUPPORTS[guaranteedSupport]
+            ? (!profile?.ownedSupports?.includes(guaranteedSupport) ? SUPPORTS[guaranteedSupport] : null)
             : (unowned.length ? pickFrom(unowned, rng) : null);
         if (chosen) {
             cards.push({
@@ -3227,12 +3385,14 @@ export function rollLootCards(
         }
     }
 
-    if (guaranteedRarity && cards.length < totalCards) {
+    if (effectiveGuaranteedRarity && cards.length < totalCards) {
         const item = createGearItem(profile, {
-            rarity: guaranteedRarity,
+            rarity: effectiveGuaranteedRarity,
             uniqueId: guaranteedUniqueId || null,
+            excludeUniqueIds: rolledUniqueIds,
             rng,
         });
+        if (item.uniqueId) rolledUniqueIds.add(item.uniqueId);
         cards.push({
             id: `card_${item.id}`,
             flipped: false,
@@ -3293,7 +3453,12 @@ export function rollLootCards(
             });
         } else {
             const rarity = rollRarity();
-            const item = createGearItem(profile, { rarity, rng });
+            const item = createGearItem(profile, {
+                rarity,
+                excludeUniqueIds: rolledUniqueIds,
+                rng,
+            });
+            if (item.uniqueId) rolledUniqueIds.add(item.uniqueId);
             cards.push({
                 id: `card_${item.id}`,
                 flipped: false,
@@ -3340,6 +3505,9 @@ export function applyCraftingChip(profile, itemId, chipId, rng = Math.random) {
     if (item.corrupted) {
         return { ok: false, item, message: 'Corrupted items are permanently locked.' };
     }
+    if (!Array.isArray(item.affixes)) {
+        item.affixes = [];
+    }
 
     if (chipId === 'transmute') {
         if (item.rarity !== 'normal') {
@@ -3356,19 +3524,35 @@ export function applyCraftingChip(profile, itemId, chipId, rng = Math.random) {
             return { ok: false, item, message: 'Regal requires a Magic item.' };
         }
         item.rarity = 'rare';
-        // Regal specifically prefers spatial/verb affixes (edgeBonus, bulkyEnergy, bonusStartEnergy, maxEnergyMod)
-        const existingIds = new Set((item.affixes || []).map((a) => a.id));
-        const hasEnergy = (item.affixes || []).some((a) => a.isEnergyGen);
-        const spatialCandidates = AFFIX_POOL.filter((a) =>
-            a.slots.includes(item.slot)
-            && !existingIds.has(a.id)
-            && !(hasEnergy && a.isEnergyGen)
-            && (a.effect?.edgeBonus || a.effect?.bulkyEnergy || a.effect?.bonusStartEnergy || a.effect?.maxEnergyMod)
-        );
-        const extra = spatialCandidates.length > 0
-            ? spatialCandidates[Math.floor(rng() * spatialCandidates.length)]
-            : pickAffixForItem(item.slot, item.affixes, null, rng);
-        if (extra) item.affixes.push(extra);
+        if (item.affixes.length < 4) {
+            // Regal specifically prefers spatial/verb affixes (edgeBonus, bulkyEnergy, bonusStartEnergy, maxEnergyMod)
+            const existingIds = new Set(item.affixes.map((a) => a.id));
+            const hasEnergy = item.affixes.some((a) => a.isEnergyGen);
+            const prefixCount = item.affixes.filter((a) => a.kind === 'prefix').length;
+            const suffixCount = item.affixes.filter((a) => a.kind === 'suffix').length;
+            const spatialCandidates = AFFIX_POOL.filter((a) =>
+                a.slots.includes(item.slot)
+                && !existingIds.has(a.id)
+                && !(hasEnergy && a.isEnergyGen)
+                && !(a.kind === 'prefix' && prefixCount >= 2)
+                && !(a.kind === 'suffix' && suffixCount >= 2)
+                && (a.effect?.edgeBonus || a.effect?.bulkyEnergy || a.effect?.bonusStartEnergy || a.effect?.maxEnergyMod),
+            );
+            let extra = null;
+            if (spatialCandidates.length > 0) {
+                const picked = pickFrom(spatialCandidates, rng);
+                extra = {
+                    id: picked.id,
+                    kind: picked.kind,
+                    isEnergyGen: picked.isEnergyGen,
+                    effect: { ...picked.effect },
+                    label: { ...picked.label },
+                };
+            } else {
+                extra = pickAffixForItem(item.slot, item.affixes, null, rng);
+            }
+            if (extra) item.affixes.push(extra);
+        }
         const pIdx = Math.floor(rng() * RARE_PREFIX_NAMES.en.length);
         const sIdx = Math.floor(rng() * RARE_SUFFIX_NAMES.en.length);
         item.name = {
@@ -3379,7 +3563,7 @@ export function applyCraftingChip(profile, itemId, chipId, rng = Math.random) {
         if (item.rarity !== 'rare') {
             return { ok: false, item, message: 'Exalt requires a Rare item.' };
         }
-        if ((item.affixes?.length || 0) >= 4) {
+        if (item.affixes.length >= 4) {
             return { ok: false, item, message: 'Rare item already has 4 affixes.' };
         }
         const extra = pickAffixForItem(item.slot, item.affixes, null, rng);
@@ -3404,7 +3588,14 @@ export function applyCraftingChip(profile, itemId, chipId, rng = Math.random) {
         }
         item.affixes = nextAffixes;
     } else if (chipId === 'loaded_die') {
-        const corr = pickFrom(CORRUPTION_IMPLICITS, rng);
+        const hasEdgeBonus = Boolean(
+            item.implicit?.key === 'edgeBonus'
+            || item.affixes.some((a) => a.effect?.edgeBonus),
+        );
+        const corrPool = hasEdgeBonus
+            ? CORRUPTION_IMPLICITS.filter((c) => !c.effect?.edgeBonus)
+            : CORRUPTION_IMPLICITS;
+        const corr = pickFrom(corrPool.length ? corrPool : CORRUPTION_IMPLICITS, rng);
         item.corrupted = true;
         item.corruptedImplicit = {
             id: corr.id,
@@ -3553,10 +3744,14 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
     const board = { lo: state.boardLo >>> 0, hi: state.boardHi >>> 0 };
     const relicsLo = state.relicsLo >>> 0;
     const relicsHi = state.relicsHi >>> 0;
+    const hazardLo = (state.boss?.hazardLo ?? 0) >>> 0;
+    const hazardHi = (state.boss?.hazardHi ?? 0) >>> 0;
     const armorLo = (state.boss?.armorLo ?? 0) >>> 0;
     const armorHi = (state.boss?.armorHi ?? 0) >>> 0;
     const immuneLo = (relicsLo | armorLo) >>> 0;
     const immuneHi = (relicsHi | armorHi) >>> 0;
+    const midasImmuneLo = (relicsLo | hazardLo | armorLo) >>> 0;
+    const midasImmuneHi = (relicsHi | hazardHi | armorHi) >>> 0;
     const gilded = { lo: state.gildedLo >>> 0, hi: state.gildedHi >>> 0 };
 
     if (sk.wasmId === SKILL.PIVOT || sk.wasmId === SKILL.EXCHANGE) {
@@ -3567,7 +3762,10 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
         }
         let resultPieceId = state.tray[slot];
         if (sk.wasmId === SKILL.PIVOT) {
-            if (mode === 3) {
+            const hasSleight = typeof cell === 'object' && cell !== null && 'sleightGlove' in cell
+                ? Boolean(cell.sleightGlove)
+                : ('sleightGlove' in state ? Boolean(state.sleightGlove) : true);
+            if (mode === 3 && hasSleight) {
                 resultPieceId = state.nextTray?.[0] ?? resultPieceId;
             } else if (mode === 1 && (supFlags & SUP.REFLECTION) !== 0) {
                 resultPieceId = mirrorPieceHJs(pieces, resultPieceId);
@@ -3621,7 +3819,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
             }
         }
         const gildedEdgeCells = (supFlags & SUP.GILDED_EDGE) !== 0
-            ? scanGildedEdgeArea(board, immuneLo, immuneHi, gilded, x, y)
+            ? scanGildedEdgeArea(board, relicsLo, relicsHi, gilded, x, y)
             : [];
         return { ...empty, valid: true, primaryCells, extraCells, gildedEdgeCells };
     }
@@ -3647,7 +3845,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
         }
         const valid = primaryCells.length > 0;
         const gildedEdgeCells = valid && (supFlags & SUP.GILDED_EDGE) !== 0
-            ? scanGildedEdgeArea(board, immuneLo, immuneHi, gilded, bx, by)
+            ? scanGildedEdgeArea(board, relicsLo, relicsHi, gilded, bx, by)
             : [];
         return { ...empty, valid, primaryCells, protectedRelicCells, gildedEdgeCells };
     }
@@ -3662,7 +3860,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
                 const cx = bx + dx;
                 const cy = by + dy;
                 if (!bitIsSet(board.lo, board.hi, cx, cy)) continue;
-                if (bitIsSet(relicsLo, relicsHi, cx, cy)) {
+                if (bitIsSet(midasImmuneLo, midasImmuneHi, cx, cy)) {
                     protectedRelicCells.push([cx, cy]);
                 } else {
                     primaryCells.push([cx, cy]);
@@ -3675,7 +3873,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
         if (valid && (supFlags & SUP.PRECISION) !== 0 && bx + 2 < 8) {
             const ex = bx + 2;
             const ey = by;
-            if (bitIsSet(board.lo, board.hi, ex, ey) && !bitIsSet(relicsLo, relicsHi, ex, ey)) {
+            if (bitIsSet(board.lo, board.hi, ex, ey) && !bitIsSet(midasImmuneLo, midasImmuneHi, ex, ey)) {
                 extraCells.push([ex, ey]);
                 setBit(gilded, ex, ey);
             }
@@ -3691,6 +3889,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
             return empty;
         }
         setBit(board, x, y);
+        const relicsPost = { lo: relicsLo, hi: relicsHi };
         let rowFull = true;
         let colFull = true;
         for (let i = 0; i < 8; i++) {
@@ -3702,13 +3901,19 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
         const lines = (rowFull ? 1 : 0) + (colFull ? 1 : 0);
         if (rowFull) {
             for (let i = 0; i < 8; i++) {
-                clearBit(board, i, y);
+                if (!bitIsSet(armorLo, armorHi, i, y)) {
+                    clearBit(board, i, y);
+                }
+                clearBit(relicsPost, i, y);
                 clearBit(gilded, i, y);
             }
         }
         if (colFull) {
             for (let i = 0; i < 8; i++) {
-                clearBit(board, x, i);
+                if (!bitIsSet(armorLo, armorHi, x, i)) {
+                    clearBit(board, x, i);
+                }
+                clearBit(relicsPost, x, i);
                 clearBit(gilded, x, i);
             }
         }
@@ -3721,7 +3926,7 @@ export function computeSkillTargetPreview(state, skillIdOrWasm, supFlags = 0, ce
                 const ny = y + dy;
                 if (
                     bitIsSet(board.lo, board.hi, nx, ny)
-                    && !bitIsSet(relicsLo, relicsHi, nx, ny)
+                    && !bitIsSet(relicsPost.lo, relicsPost.hi, nx, ny)
                     && !bitIsSet(gilded.lo, gilded.hi, nx, ny)
                 ) {
                     setBit(gilded, nx, ny);

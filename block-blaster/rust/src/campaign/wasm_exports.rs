@@ -3,7 +3,7 @@
 
 use core::cell::UnsafeCell;
 use crate::campaign::planner::{
-    generate_procedural_encounter, plan_best_move, plan_coach_tray,
+    generate_procedural_encounter, plan_best_move, plan_coach_tray_with_pieces,
 };
 use crate::campaign::state::{
     campaign_preview, BuildConfig, CampaignState, EncounterConfig, OUTCOME_FAILED, OUTCOME_JACKPOT,
@@ -54,7 +54,11 @@ fn write_camp_buf(st: &CampaignState, base: usize, color_off: usize) {
         CAMP_STATE_BUF[base + 27] = st.cfg.pass_target;
         CAMP_STATE_BUF[base + 28] = st.cfg.jackpot_target;
         CAMP_STATE_BUF[base + 29] = (st.cfg.objective_kind as u32) | ((st.cfg.boss_kind as u32) << 8) | ((st.hot_quadrant as u32) << 16) | ((st.effective_wagers() as u32) << 24);
-        CAMP_STATE_BUF[base + 30] = (st.contested_row as u32) | ((st.contested_col as u32) << 8) | ((st.contested_claimed as u32) << 16);
+        CAMP_STATE_BUF[base + 30] = (st.contested_row as u32)
+            | ((st.contested_col as u32) << 8)
+            | ((st.contested_claimed as u32) << 16)
+            | ((st.pot_row_claimed as u32) << 24)
+            | ((st.pot_col_claimed as u32) << 25);
         CAMP_STATE_BUF[base + 31] = st.pot_score;
         CAMP_STATE_BUF[base + 32] = st.overflow_shards as u32;
         CAMP_STATE_BUF[base + 33] = (st.relics_cleared as u32) | ((st.relics_initial as u32) << 8) | ((st.cross_clears as u32) << 16) | ((st.all_clears as u32) << 24);
@@ -189,6 +193,8 @@ pub extern "C" fn bb_camp_init_from_buf(use_procedural: u32, with_rival: u32) ->
             sugar_cube: ((b12 >> 24) & 1) != 0,
         };
 
+        for i in 118..124 { CAMP_STATE_BUF[i] = 0; }
+        for i in 128..131 { CAMP_STATE_BUF[i] = 0; }
         let player = CampaignState::new_with_side(cfg, build, SIDE_PLAYER);
         write_camp_buf(&player, 0, 0);
         *CAMP_PLAYER.0.get() = Some(player);
@@ -220,6 +226,7 @@ pub extern "C" fn bb_camp_init_from_buf(use_procedural: u32, with_rival: u32) ->
 pub extern "C" fn bb_camp_preview(slot: u32, x: u32, y: u32) -> u32 {
     unsafe {
         for i in 96..108 { CAMP_STATE_BUF[i] = 0; }
+        if slot >= 3 || x >= 8 || y >= 8 { return 0; }
         let Some(st) = (*CAMP_PLAYER.0.get()).as_ref() else { return 0; };
         let Some(sim) = campaign_preview(st, slot as u8, x as u8, y as u8) else {
             return 0;
@@ -247,6 +254,7 @@ pub extern "C" fn bb_camp_preview(slot: u32, x: u32, y: u32) -> u32 {
 pub extern "C" fn bb_camp_place(slot: u32, x: u32, y: u32) -> u32 {
     unsafe {
         for i in 108..118 { CAMP_STATE_BUF[i] = 0; }
+        if slot >= 3 || x >= 8 || y >= 8 { return 0; }
         let Some(st) = (*CAMP_PLAYER.0.get()).as_mut() else { return 0; };
         let prev_tray = st.tray_index;
         let out = st.place(slot as u8, x as u8, y as u8);
@@ -285,6 +293,7 @@ pub extern "C" fn bb_camp_place(slot: u32, x: u32, y: u32) -> u32 {
 #[no_mangle]
 pub extern "C" fn bb_camp_hold(slot: u32) -> u32 {
     unsafe {
+        if slot >= 3 { return 0; }
         let Some(st) = (*CAMP_PLAYER.0.get()).as_mut() else { return 0; };
         let ok = st.use_hold(slot as u8);
         if ok { write_camp_buf(st, 0, 0); }
@@ -306,6 +315,7 @@ pub extern "C" fn bb_camp_redeal() -> u32 {
 pub extern "C" fn bb_camp_cast(skill_slot: u32, arg0: u32, arg1: u32) -> u32 {
     unsafe {
         for i in 108..118 { CAMP_STATE_BUF[i] = 0; }
+        if skill_slot >= 2 || arg0 > 255 || arg1 > 255 { return 0; }
         let Some(st) = (*CAMP_PLAYER.0.get()).as_mut() else { return 0; };
         let prev_tray = st.tray_index;
         let out = st.cast_skill(skill_slot as u8, arg0 as u8, arg1 as u8);
@@ -337,21 +347,43 @@ pub extern "C" fn bb_camp_cast(skill_slot: u32, arg0: u32, arg1: u32) -> u32 {
     }
 }
 
+#[inline]
+fn lock_pot_on_state(st: &mut CampaignState, lane_mask: u8) {
+    if st.build.gambit_lens && lane_mask != 0 {
+        if (lane_mask & 1) != 0 {
+            st.pot_row_claimed = true;
+        }
+        if (lane_mask & 2) != 0 {
+            st.pot_col_claimed = true;
+        }
+        if st.pot_row_claimed && st.pot_col_claimed {
+            st.contested_claimed = true;
+        }
+    } else {
+        st.contested_claimed = true;
+        st.pot_row_claimed = true;
+        st.pot_col_claimed = true;
+    }
+}
+
 /// Synchronize Contested Pot ownership into Rust BEFORE simulation runs (prevents duplicate 250-pt / 8-shard payouts across Worker & main!).
+/// `flags`: bit 0 = target is Rival (1) vs Player (0); bits 8..9 = optional lane mask (1=row, 2=col, 3=both, 0=lock all for legacy callers).
 #[no_mangle]
-pub extern "C" fn bb_camp_lock_pot(tray_index: u32, for_rival: u32) -> u32 {
+pub extern "C" fn bb_camp_lock_pot(tray_index: u32, flags: u32) -> u32 {
+    let for_rival = (flags & 1) != 0;
+    let lane_mask = ((flags >> 8) & 0x03) as u8;
     unsafe {
-        if for_rival != 0 {
+        if for_rival {
             if let Some(rv) = (*CAMP_RIVAL.0.get()).as_mut() {
                 if rv.tray_index == tray_index as u16 {
-                    rv.contested_claimed = true;
+                    lock_pot_on_state(rv, lane_mask);
                     write_camp_buf(rv, 48, 64);
                     return 1;
                 }
             }
         } else if let Some(pl) = (*CAMP_PLAYER.0.get()).as_mut() {
             if pl.tray_index == tray_index as u16 {
-                pl.contested_claimed = true;
+                lock_pot_on_state(pl, lane_mask);
                 write_camp_buf(pl, 0, 0);
                 return 1;
             }
@@ -366,16 +398,24 @@ pub extern "C" fn bb_camp_lock_pot(tray_index: u32, for_rival: u32) -> u32 {
 pub extern "C" fn bb_camp_resolve_race(rival_score: u32) -> u32 {
     unsafe {
         let Some(pl) = (*CAMP_PLAYER.0.get()).as_mut() else { return OUTCOME_FAILED as u32; };
+        let rv_ref = (*CAMP_RIVAL.0.get()).as_ref();
         let raw_rv_score = if rival_score != u32::MAX {
             rival_score
         } else {
-            (*CAMP_RIVAL.0.get()).as_ref().map(|r| r.score).unwrap_or(0)
+            rv_ref.map(|r| r.score).unwrap_or(0)
         };
+        let rv_pot_score = rv_ref.map(|r| r.pot_score).unwrap_or(0);
         let rv_score = raw_rv_score.saturating_add(pl.rival_bonus);
         let relics_ok = pl.relics == 0;
-        let beat_rival = pl.score > rv_score || (pl.score == rv_score && pl.score > 0 && pl.pot_score >= 250);
+        let beat_rival = pl.score > rv_score
+            || (pl.score == rv_score
+                && pl.score > 0
+                && (pl.pot_score > rv_pot_score
+                    || (pl.pot_score == rv_pot_score && pl.pot_score >= 250)));
         let verdict = if relics_ok && beat_rival {
-            if pl.score >= pl.cfg.jackpot_target || pl.score >= rv_score.saturating_add(400) {
+            if (pl.cfg.jackpot_target > 0 && pl.score >= pl.cfg.jackpot_target)
+                || pl.score >= rv_score.saturating_add(400)
+            {
                 OUTCOME_JACKPOT
             } else {
                 OUTCOME_PASSED
@@ -420,6 +460,7 @@ pub extern "C" fn bb_camp_boss_ai_profile() -> u32 {
 #[no_mangle]
 pub extern "C" fn bb_camp_chaos_reroll(slot: u32) -> u32 {
     unsafe {
+        if slot >= 3 { return 0; }
         let Some(pl) = (*CAMP_PLAYER.0.get()).as_mut() else { return 0; };
         let ok = pl.chaos_reroll(slot as u8);
         if ok {
@@ -435,24 +476,36 @@ pub extern "C" fn bb_camp_rival_apply(slot: u32, x: u32, y: u32) -> u32 {
     unsafe {
         CAMP_STATE_BUF[118] = 0;
         CAMP_STATE_BUF[119] = 0;
+        if slot >= 3 || x >= 8 || y >= 8 { return 0; }
         let Some(rv) = (*CAMP_RIVAL.0.get()).as_mut() else { return 0; };
         let prev_tray = rv.tray_index;
+        let prev_pot_row = rv.contested_row;
+        let prev_pot_col = rv.contested_col;
         let out = rv.place(slot as u8, x as u8, y as u8);
         if !out.valid {
             write_camp_buf(rv, 48, 64);
             return 0;
         }
+        let mut pot_lane_mask = 0u8;
         if out.pot_claimed {
+            if prev_pot_row < 8 && (out.cleared_rows & (1 << prev_pot_row)) != 0 {
+                pot_lane_mask |= 1;
+            }
+            if prev_pot_col < 8 && (out.cleared_cols & (1 << prev_pot_col)) != 0 {
+                pot_lane_mask |= 2;
+            }
             if let Some(pl) = (*CAMP_PLAYER.0.get()).as_mut() {
                 if pl.tray_index == prev_tray {
-                    pl.contested_claimed = true;
+                    lock_pot_on_state(pl, pot_lane_mask);
                     write_camp_buf(pl, 0, 0);
                 }
             }
         }
         write_camp_buf(rv, 48, 64);
         CAMP_STATE_BUF[118] = out.points_gained;
-        CAMP_STATE_BUF[119] = (out.lines as u32) | ((out.pot_claimed as u32) << 8);
+        CAMP_STATE_BUF[119] = (out.lines as u32)
+            | ((out.pot_claimed as u32) << 8)
+            | ((pot_lane_mask as u32) << 16);
         1
     }
 }
@@ -466,28 +519,39 @@ pub extern "C" fn bb_camp_rival_step(personality: u32, beam_width: u32, depth: u
         CAMP_STATE_BUF[119] = 0;
         let Some(rv) = (*CAMP_RIVAL.0.get()).as_mut() else { return 0; };
         let prev_tray = rv.tray_index;
+        let prev_pot_row = rv.contested_row;
+        let prev_pot_col = rv.contested_col;
         let mv = plan_best_move(rv, personality as u8, beam_width as usize, depth as usize, None, 0);
         if !mv.valid {
             write_camp_buf(rv, 48, 64);
             return 0;
         }
         let out = rv.place(mv.slot, mv.x, mv.y);
+        let mut pot_lane_mask = 0u8;
         if out.pot_claimed {
+            if prev_pot_row < 8 && (out.cleared_rows & (1 << prev_pot_row)) != 0 {
+                pot_lane_mask |= 1;
+            }
+            if prev_pot_col < 8 && (out.cleared_cols & (1 << prev_pot_col)) != 0 {
+                pot_lane_mask |= 2;
+            }
             if let Some(pl) = (*CAMP_PLAYER.0.get()).as_mut() {
                 if pl.tray_index == prev_tray {
-                    pl.contested_claimed = true;
+                    lock_pot_on_state(pl, pot_lane_mask);
                     write_camp_buf(pl, 0, 0);
                 }
             }
         }
         write_camp_buf(rv, 48, 64);
         CAMP_STATE_BUF[118] = out.points_gained;
-        CAMP_STATE_BUF[119] = (out.lines as u32) | ((out.pot_claimed as u32) << 8);
+        CAMP_STATE_BUF[119] = (out.lines as u32)
+            | ((out.pot_claimed as u32) << 8)
+            | ((pot_lane_mask as u32) << 16);
         1u32 | ((mv.slot as u32) << 8) | ((mv.x as u32) << 16) | ((mv.y as u32) << 24)
     }
 }
 
-/// Plan a 3-step Coach Ghost sequence into CAMP_STATE_BUF[120..123].
+/// Plan a 3-step Coach Ghost sequence into CAMP_STATE_BUF[120..123] (and exact per-step piece/color in [128..131]).
 /// If the player is already terminal (defeat), automatically rewinds to the saved tray-start snapshot
 /// so Coach Ghost ALWAYS demonstrates the optimal 3-move rescue from the start of the fatal tray!
 #[no_mangle]
@@ -497,6 +561,9 @@ pub extern "C" fn bb_camp_coach_plan() -> u32 {
         CAMP_STATE_BUF[121] = 0;
         CAMP_STATE_BUF[122] = 0;
         CAMP_STATE_BUF[123] = 0;
+        CAMP_STATE_BUF[128] = 0;
+        CAMP_STATE_BUF[129] = 0;
+        CAMP_STATE_BUF[130] = 0;
         let Some(cur) = (*CAMP_PLAYER.0.get()).as_ref() else { return 0; };
         let use_start = cur.outcome != OUTCOME_PLAYING || cur.remaining_mask == 0;
         let mut src = if use_start {
@@ -510,12 +577,13 @@ pub extern "C" fn bb_camp_coach_plan() -> u32 {
             write_camp_buf(&src, 0, 0);
             CAMP_STATE_BUF[123] = 1;
         }
-        let steps = plan_coach_tray(&src);
+        let steps = plan_coach_tray_with_pieces(&src);
         let mut count = 0u32;
         for i in 0..3 {
-            let m = steps[i];
+            let (m, pid, color) = steps[i];
             if m.valid {
                 CAMP_STATE_BUF[120 + i] = 1u32 | ((m.slot as u32) << 8) | ((m.x as u32) << 16) | ((m.y as u32) << 24);
+                CAMP_STATE_BUF[128 + i] = 1u32 | ((pid as u32) << 8) | ((color as u32) << 16);
                 count += 1;
             }
         }

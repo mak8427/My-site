@@ -343,7 +343,8 @@ html[data-theme="light"] .bb-brand h1 {
 
 button:focus-visible,
 a:focus-visible,
-input:focus-visible {
+input:focus-visible,
+select:focus-visible {
   outline: 3px solid var(--amber);
   outline-offset: 3px;
 }
@@ -427,6 +428,7 @@ input:focus-visible {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .bb-card {
@@ -1348,13 +1350,15 @@ input[type="text"]::placeholder {
   top: 64px;
   right: 18px;
   width: min(330px, calc(100vw - 24px));
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
   background: var(--surface);
   border: 2px solid var(--brass);
   outline: 2px solid var(--px-ink);
   border-radius: 2px;
   padding: 16px;
   box-shadow: 0 6px 0 var(--px-ink), inset 2px 2px 0 var(--px-bevel-hi), inset -2px -2px 0 var(--px-bevel-lo);
-  z-index: 30;
+  z-index: 60;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1384,13 +1388,19 @@ input[type="text"]::placeholder {
   border-bottom: 4px solid var(--button-lip);
   background: var(--button);
   color: var(--text);
-  width: 34px;
-  height: 34px;
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 2px;
   box-shadow: inset 2px 2px 0 var(--px-bevel-hi), inset -2px -2px 0 var(--px-bevel-lo), 0 2px 0 var(--px-ink);
   font-size: 1rem;
   font-weight: 700;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 60ms steps(2), filter 90ms linear;
 }
 
@@ -1431,7 +1441,7 @@ input[type="text"]::placeholder {
   padding: 7px 6px;
   border-radius: 2px;
   cursor: pointer;
-  min-height: 34px;
+  min-height: 40px;
 }
 
 .bb-seg button.is-active {
@@ -1469,7 +1479,12 @@ input[type="text"]::placeholder {
   align-items: center;
   justify-content: center;
   padding: 16px;
-  z-index: 40;
+  z-index: 45;
+  overflow-y: auto;
+}
+
+#leaderboardModal {
+  z-index: 55;
 }
 
 .bb-modal {
@@ -1479,6 +1494,8 @@ input[type="text"]::placeholder {
   border-radius: 2px;
   padding: 24px;
   width: min(420px, 100%);
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
   box-shadow: 0 6px 0 var(--px-ink), inset 2px 2px 0 var(--px-bevel-hi), inset -2px -2px 0 var(--px-bevel-lo);
   display: flex;
   flex-direction: column;
@@ -1809,6 +1826,22 @@ html[data-reduced-motion="true"] .bb-back:active {
     margin-top: 6px;
   }
 
+  .bb-btn-sm {
+    min-height: 42px;
+    padding: 6px 12px;
+  }
+
+  .bb-close-x {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .bb-seg button {
+    min-height: 42px;
+  }
+
   .bb-mobile-btns {
     display: flex;
     gap: 8px;
@@ -1847,17 +1880,14 @@ html[data-reduced-motion="true"] .bb-back:active {
   }
 
   .bb-back {
-    min-height: 38px;
-    padding: 6px 9px;
+    min-height: 44px;
+    min-width: 44px;
+    padding: 6px;
+    justify-content: center;
   }
 
   .bb-back span {
     display: none;
-  }
-
-  .bb-icon-btn {
-    min-height: 38px;
-    padding: 6px 10px;
   }
 
   .bb-brand h1 {
@@ -1874,10 +1904,25 @@ html[data-reduced-motion="true"] .bb-back:active {
 
   .bb-mode-btn {
     flex: 1 1 auto;
+    min-width: 0;
     padding: 6px 3px;
     font-size: 0.56rem;
     letter-spacing: -0.02em;
     white-space: nowrap;
+  }
+
+  .bb-modal {
+    padding: 16px;
+  }
+
+  .bb-submit-form {
+    grid-template-columns: 1fr;
+  }
+
+  .bb-lb-table th,
+  .bb-lb-table td {
+    padding: 7px 6px;
+    font-size: 0.78rem;
   }
 }
 
@@ -1916,6 +1961,9 @@ html[data-theme="light"] {
   --arc-red:#b72237; --arc-blue:#124eb2; --arc-green:#106437;
   --arc-gold:#ffb538; --arc-purple:#6632a8;
 }
+html[data-theme="high-contrast"] {
+  --arc-tray:#000000; --arc-edge:#ffffff;
+}
 .bb-modes, .camp-hub-bar, .camp-chapter-tabs, .camp-mobile-dock, .camp-mobile-hud {
   background:var(--arc-tray);
   border:2px solid var(--arc-edge);
@@ -1937,6 +1985,17 @@ html body :is(.bb-mode-btn,.bb-topbar .bb-icon-btn,.bb-btn-primary,.camp-friends
   text-shadow:var(--shade,0 2px #000a);
   transition:transform 90ms ease-out,filter 90ms;
 }
+html body :is(.bb-mode-btn,.bb-topbar .bb-icon-btn,.bb-btn-primary,.camp-friends-btn,.camp-mobile-skill-btn,.camp-toggle-pill,.camp-tab-btn,.camp-mhud-retreat):disabled {
+  background:var(--disabled-bg);
+  color:var(--disabled-text);
+  border-color:var(--px-ink);
+  border-bottom-color:var(--disabled-lip);
+  border-style:dashed;
+  text-shadow:none;
+  box-shadow:none;
+  opacity:1;
+  cursor:not-allowed;
+}
 .bb-mode-btn.is-active,.camp-tab-btn.is-active,.camp-toggle-pill.is-on,[data-skill=mortar] {
   --candy:var(--arc-green); --sole:#197c41; --label:#081611; --shade:none;
 }
@@ -1954,14 +2013,14 @@ html body :is(.bb-mode-btn,.bb-topbar .bb-icon-btn,.bb-btn-primary,.camp-friends
 html[data-theme=light] :is(.bb-mode-btn.is-active,.bb-btn-primary:not(#campOpenCharBtn),#btnLeaderboard,.camp-friends-btn,.camp-toggle-pill.is-on,.camp-tab-btn.is-active) {
   --label:white; --shade:0 2px #000a;
 }
-html body button:is(.bb-mode-btn,.bb-icon-btn,.bb-btn-primary,.camp-friends-btn,.camp-mobile-skill-btn,.camp-tab-btn,.camp-toggle-pill):focus-visible {
+html body button:is(.bb-mode-btn,.bb-icon-btn,.bb-btn-primary,.camp-friends-btn,.camp-mobile-skill-btn,.camp-tab-btn,.camp-toggle-pill,.camp-mhud-retreat,#campMobileRetreatBtn):focus-visible {
   outline:3px solid #fff; outline-offset:1px; box-shadow:0 0 0 6px #10141b;
 }
 @media (hover:hover) {
   html body button:is(.bb-mode-btn,.bb-icon-btn,.bb-btn-primary,.camp-friends-btn,.camp-mobile-skill-btn,.camp-tab-btn,.camp-toggle-pill):hover:enabled { filter:brightness(1.09) }
 }
 html body button:is(.bb-mode-btn,.bb-icon-btn,.bb-btn-primary,.camp-friends-btn,.camp-mobile-skill-btn,.camp-tab-btn,.camp-toggle-pill):active:enabled {
-  transform:translateY(3px); border-bottom-width:2px; padding-top:calc(3px + var(--press-pad,0px));
+  transform:translateY(3px); box-shadow:inset 0 2px #00000040,0 0 #0b0e12;
 }
 @media(max-width:480px) {
   .bb-topbar .bb-mode-btn { font-size:clamp(8px,2.38vw,11px); padding:2px; letter-spacing:0 }
@@ -1971,5 +2030,29 @@ html body button:is(.bb-mode-btn,.bb-icon-btn,.bb-btn-primary,.camp-friends-btn,
 .bb-modes .bb-mode-btn[data-mode].is-active { color:var(--label); border-bottom-color:var(--sole) }
 .bb-modes .bb-mode-btn[data-mode=blitz].is-active { --candy:var(--arc-red); --sole:#b52f28 }
 @media(max-width:1020px) and (max-height:740px) {
-  html:not(.is-campaign) .bb-stage { height:max(360px,calc(100dvh - 284px - var(--safe-y,0px))) }
+  html:not(.is-campaign) .bb-stage { min-height:336px; height:max(336px,calc(100dvh - 296px - var(--safe-y,0px))) }
+}
+html[data-reduced-motion="true"] .bb-float-callout {
+  animation: none !important;
+  opacity: 0.96;
+  transform: translate(-50%, -18px);
+}
+html[data-reduced-motion="true"] .bb-goal-fill,
+html[data-reduced-motion="true"] .bb-bounty-bar > span,
+html[data-reduced-motion="true"] .bb-pip {
+  transition: none;
+}
+html[data-reduced-motion="true"] body button:active:enabled,
+html[data-reduced-motion="true"] body a:active {
+  transform: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bb-plaque-mult.is-hot::before,
+  .bb-plaque-mult.is-hot::after { display: none; }
+  .bb-plaque,
+  .bb-mplaque,
+  .bb-float-callout { animation: none !important; }
+  html body button:active:enabled,
+  html body a:active { transform: none !important; transition: none !important; }
 }

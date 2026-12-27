@@ -30,6 +30,7 @@ import {
     GEAR_SLOTS,
     MASTERY_DRILLS,
     MAX_ATTR,
+    RARITIES,
     SKILLS,
     SKILL_BY_WASM_ID,
     SUPPORTS,
@@ -616,6 +617,7 @@ export function createCampaignController(host) {
         modalTab: 'gear', // 'gear' | 'skills' | 'forge'
         forgeSelectedItemId: null,
         forgeMsg: '',
+        salvageConfirmId: null,
         resultLoot: [],
         resultSummary: null,
 
@@ -634,6 +636,8 @@ export function createCampaignController(host) {
     let bossLiveEl = null;
     let speechTimer = 0;
     let sovereignToastTimer = 0;
+    let stageBannerTimer = 0;
+    let encounterGen = 0;
     const matyTimer = {
         intervalId: 0,
         remainingMs: 0,
@@ -658,6 +662,14 @@ export function createCampaignController(host) {
         if (tab === 'ch3') return CHAPTERS[2];
         if (tab === 'ch4') return CHAPTERS[3];
         return CHAPTERS[0];
+    }
+
+    function chapterIndexForNode(node) {
+        if (node?.id) {
+            const idx = CHAPTERS.findIndex((c) => c.nodes.some((n) => n.id === node.id));
+            if (idx >= 0) return idx;
+        }
+        return state.activeChapterIndex;
     }
 
     function isNodeCompleted(nodeId) {
@@ -879,6 +891,8 @@ export function createCampaignController(host) {
                 const cid = btn.getAttribute('data-select-class');
                 state.profile = createNewCampaignProfile(cid);
                 state.selectingClass = false;
+                state.forgeSelectedItemId = null;
+                state.salvageConfirmId = null;
                 state.hubTab = 'ch1';
                 host.sound?.playCardFlip?.('rare');
                 renderHub();
@@ -1216,7 +1230,42 @@ export function createCampaignController(host) {
         `;
     }
 
+    function openNewClassModal() {
+        const lang = getLang(host);
+        state.modal = { type: 'new_class' };
+        openModalHtml(`
+          <div class="camp-modal-backdrop" id="campModalBackdrop">
+            <div class="camp-modal" role="dialog" aria-modal="true" aria-labelledby="campResetClassTitle" style="max-width:440px;">
+              <div class="camp-modal-head">
+                <h2 class="camp-h2" id="campResetClassTitle">${lang === 'it' ? 'Cambiare Classe?' : 'Start a New Class?'}</h2>
+                <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
+              </div>
+              <p class="camp-muted">${lang === 'it'
+                ? 'Scegliere una nuova classe azzera equipaggiamento, frammenti e progressi dei capitoli.'
+                : 'Selecting a new class resets your equipped gear, shards, binder, and chapter progress.'}</p>
+              <div class="camp-row">
+                <button type="button" class="bb-btn bb-btn-ghost" id="campNewClassCancel">${esc(t('cancel'))}</button>
+                <button type="button" class="bb-btn bb-btn-primary" id="campNewClassConfirm">${esc(t('newClass'))}</button>
+              </div>
+            </div>
+          </div>
+        `, (root) => {
+            root.querySelector('#campModalClose')?.addEventListener('click', closeModal);
+            root.querySelector('#campNewClassCancel')?.addEventListener('click', closeModal);
+            root.querySelector('#campModalBackdrop')?.addEventListener('click', (e) => {
+                if (e.target.id === 'campModalBackdrop') closeModal();
+            });
+            root.querySelector('#campNewClassConfirm')?.addEventListener('click', () => {
+                closeModal();
+                state.selectingClass = true;
+                renderHub();
+            });
+        });
+    }
+
     function renderHub() {
+        encounterGen++;
+        state.rivalBusy = false;
         teardownMapObserver();
         stopMatyTimer();
         clearSovereignToast();
@@ -1247,33 +1296,7 @@ export function createCampaignController(host) {
         overlayRoot.querySelectorAll('[data-open-challengers]').forEach((btn) => {
             btn.addEventListener('click', () => openChallengersModal());
         });
-        overlayRoot.querySelector('#campNewClassBtn')?.addEventListener('click', () => {
-            openModalHtml(`
-              <div class="camp-modal-backdrop" id="campModalBackdrop">
-                <div class="camp-modal" role="dialog" aria-modal="true" aria-labelledby="campResetClassTitle" style="max-width:440px;">
-                  <div class="camp-modal-head">
-                    <h2 class="camp-h2" id="campResetClassTitle">${lang === 'it' ? 'Cambiare Classe?' : 'Start a New Class?'}</h2>
-                    <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
-                  </div>
-                  <p class="camp-muted">${lang === 'it'
-                    ? 'Scegliere una nuova classe azzera equipaggiamento, frammenti e progressi dei capitoli.'
-                    : 'Selecting a new class resets your equipped gear, shards, binder, and chapter progress.'}</p>
-                  <div class="camp-row">
-                    <button type="button" class="bb-btn bb-btn-ghost" id="campNewClassCancel">${esc(t('cancel'))}</button>
-                    <button type="button" class="bb-btn bb-btn-primary" id="campNewClassConfirm">${esc(t('newClass'))}</button>
-                  </div>
-                </div>
-              </div>
-            `, (root) => {
-                root.querySelector('#campModalClose')?.addEventListener('click', closeModal);
-                root.querySelector('#campNewClassCancel')?.addEventListener('click', closeModal);
-                root.querySelector('#campNewClassConfirm')?.addEventListener('click', () => {
-                    closeModal();
-                    state.selectingClass = true;
-                    renderHub();
-                });
-            });
-        });
+        overlayRoot.querySelector('#campNewClassBtn')?.addEventListener('click', openNewClassModal);
 
         overlayRoot.querySelectorAll('[data-hub-tab]').forEach((btn) => {
             btn.addEventListener('click', () => {
@@ -1383,6 +1406,7 @@ export function createCampaignController(host) {
 
     function closeModal() {
         state.modal = null;
+        state.salvageConfirmId = null;
         if (modalRoot) {
             modalRoot.innerHTML = '';
             modalRoot.hidden = true;
@@ -1476,7 +1500,7 @@ export function createCampaignController(host) {
             return node.levels[state.activeTrialLevel === 2 ? 1 : 0] || node.levels[0];
         }
         if (node.type === 'drill' && state.activeDrillAttr && MASTERY_DRILLS[state.activeDrillAttr]) {
-            const chNum = (CHAPTERS[state.activeChapterIndex]?.chapterNum) || 1;
+            const chNum = (CHAPTERS[chapterIndexForNode(node)]?.chapterNum) || 1;
             return MASTERY_DRILLS[state.activeDrillAttr].makeConfig(chNum, node.drillSeed || 0x10301);
         }
         return node.encounter || {};
@@ -1828,7 +1852,7 @@ export function createCampaignController(host) {
         state.modal = { type: 'drill', node };
         const lang = getLang(host);
         const eff = computeEffectiveStats(state.profile);
-        const chNum = (CHAPTERS[state.activeChapterIndex]?.chapterNum) || 1;
+        const chNum = (CHAPTERS[chapterIndexForNode(node)]?.chapterNum) || 1;
         const alreadyClaimed = state.profile?.claimedNodeIds?.includes(node.id);
 
         const cardsHtml = ATTR_META.map((a) => {
@@ -1907,6 +1931,7 @@ export function createCampaignController(host) {
     function openCharacterModal(tab = 'gear') {
         state.modalTab = tab;
         state.forgeMsg = '';
+        state.salvageConfirmId = null;
         state.modal = { type: 'character' };
         renderCharacterModal();
     }
@@ -1964,6 +1989,11 @@ export function createCampaignController(host) {
                 ${binder.map((item) => {
                     const rc = rarityClass(item.rarity);
                     const slotName = loc(GEAR_SLOTS[item.slot]?.name, lang, item.slot);
+                    const confirming = state.salvageConfirmId === item.id;
+                    const salvageYield = RARITIES[item.rarity]?.salvageShards ?? 10;
+                    const salvageLabel = confirming
+                        ? (lang === 'it' ? `Conferma? (+${salvageYield})` : `Confirm? (+${salvageYield})`)
+                        : ct(lang, 'salvageBtn');
                     return `
                       <div class="camp-item-card camp-rarity-${rc}">
                         <div class="camp-row">
@@ -1974,7 +2004,7 @@ export function createCampaignController(host) {
                         <ul class="camp-affix-list">${renderLines(item)}</ul>
                         <div class="camp-row" style="margin-top:auto;padding-top:4px;">
                           <button type="button" class="bb-btn bb-btn-primary bb-btn-sm" data-equip-id="${esc(item.id)}">${esc(ct(lang, 'equipBtn'))}</button>
-                          <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" data-salvage-id="${esc(item.id)}">${esc(ct(lang, 'salvageBtn'))}</button>
+                          <button type="button" class="bb-btn ${confirming ? 'bb-btn-secondary' : 'bb-btn-ghost'} bb-btn-sm" data-salvage-id="${esc(item.id)}" aria-label="${esc(`${salvageLabel}: ${loc(item.name, lang)}`)}">${esc(salvageLabel)}</button>
                         </div>
                       </div>
                     `;
@@ -2088,8 +2118,10 @@ export function createCampaignController(host) {
             ...Object.values(state.profile.equipped).filter(Boolean),
             ...(state.profile.binder || []),
         ];
-        if (!state.forgeSelectedItemId && allItems.length > 0) {
+        if ((!state.forgeSelectedItemId || !allItems.some((i) => i.id === state.forgeSelectedItemId)) && allItems.length > 0) {
             state.forgeSelectedItemId = allItems[0].id;
+        } else if (allItems.length === 0) {
+            state.forgeSelectedItemId = null;
         }
         const selected = allItems.find((i) => i.id === state.forgeSelectedItemId) || null;
         const currencies = state.profile.currencies || {};
@@ -2129,7 +2161,7 @@ export function createCampaignController(host) {
             <div class="camp-item-card camp-rarity-${rarityClass(selected.rarity)}">
               <div class="camp-row">
                 <strong style="display:inline-flex;align-items:center;gap:6px;">${pixelIcon(`gear_${selected.slot}`, { size: 20 })} ${esc(loc(selected.name, lang))}</strong>
-                <span class="camp-pill camp-tag-${rarityClass(selected.rarity)}">${esc(selected.rarity)}${selected.corrupted ? ` · ${ct(lang, 'corruptedTag')}` : ''}</span>
+                <span class="camp-pill camp-tag-${rarityClass(selected.rarity)}">${esc(selected.rarity)}${selected.corrupted ? ` · ${esc(ct(lang, 'corruptedTag'))}` : ''}</span>
               </div>
               <ul class="camp-affix-list">
                 ${getItemModLines(selected, lang).map((l) => `<li>• ${esc(l)}</li>`).join('') || `<li class="camp-muted">${lang === 'it' ? 'Nessun modificatore' : 'No modifiers'}</li>`}
@@ -2191,6 +2223,7 @@ export function createCampaignController(host) {
                 btn.addEventListener('click', () => {
                     state.modalTab = btn.getAttribute('data-char-tab');
                     state.forgeMsg = '';
+                    state.salvageConfirmId = null;
                     renderCharacterModal();
                 });
             });
@@ -2205,6 +2238,7 @@ export function createCampaignController(host) {
                     const prev = state.profile.equipped[item.slot];
                     if (prev) state.profile.binder.push(prev);
                     state.profile.equipped[item.slot] = item;
+                    state.salvageConfirmId = null;
                     persist();
                     host.sound?.playPlace?.();
                     renderCharacterModal();
@@ -2213,8 +2247,17 @@ export function createCampaignController(host) {
             });
             root.querySelectorAll('[data-salvage-id]').forEach((btn) => {
                 btn.addEventListener('click', () => {
-                    const res = salvageItem(state.profile, btn.getAttribute('data-salvage-id'));
+                    const id = btn.getAttribute('data-salvage-id');
+                    if (state.salvageConfirmId !== id) {
+                        state.salvageConfirmId = id;
+                        host.sound?.playPickup?.();
+                        renderCharacterModal();
+                        return;
+                    }
+                    state.salvageConfirmId = null;
+                    const res = salvageItem(state.profile, id);
                     if (res?.ok) {
+                        if (state.forgeSelectedItemId === id) state.forgeSelectedItemId = null;
                         host.sound?.playCraftChip?.();
                         renderCharacterModal();
                         if (state.view === 'hub') renderHub();
@@ -2311,10 +2354,13 @@ export function createCampaignController(host) {
     // =========================================================================
 
     function startEncounter(node) {
+        encounterGen++;
         teardownMapObserver();
         clearCoachGhost();
         stopMatyTimer();
         clearSovereignToast();
+        if (stageBannerTimer) clearTimeout(stageBannerTimer);
+        stageBannerTimer = 0;
         state.activeNode = node;
         state.targeting = null;
         state.skillPreview = null;
@@ -2325,7 +2371,9 @@ export function createCampaignController(host) {
         state.bossSpeech = null;
         state.bossStatus = '';
         state.dropPopAt = 0;
-        if (node.friendId && !node.isExhibition) state.activeChapterIndex = 3;
+        if (!node.isExhibition && !node.isAtlas) {
+            state.activeChapterIndex = chapterIndexForNode(node);
+        }
         if (node.isExhibition) state.activeWagerIds = [];
 
         const baseEnc = getNodeEncounterDef(node);
@@ -2386,8 +2434,6 @@ export function createCampaignController(host) {
         host.input?.clearInteraction?.();
         host.renderer?.resize?.();
         syncBoardView();
-        renderEncounterHud();
-        host.renderer?.triggerDealSway?.();
 
         const lang = getLang(host);
         if (encCfg.bossKind && encCfg.bossKind !== BOSS.NONE) {
@@ -2399,8 +2445,13 @@ export function createCampaignController(host) {
                 ? ct(lang, 'trialLentNote', loc(sk?.name, lang, 'Skill'))
                 : ct(lang, 'trialStep', 2);
             host.showStageBanner?.(tip);
-            setTimeout(() => host.hideStageBanner?.(), 1500);
+            stageBannerTimer = setTimeout(() => {
+                stageBannerTimer = 0;
+                host.hideStageBanner?.();
+            }, 1500);
         }
+        renderEncounterHud();
+        host.renderer?.triggerDealSway?.();
         startMatyTimer();
     }
 
@@ -2758,6 +2809,15 @@ export function createCampaignController(host) {
         }
         if (!ev) return;
 
+        // Cracked Armored boss cells (Ico Titan Blocks / Dada Armored Doom Seals)
+        if ((ev & EV.CRACK) && !initial && pb) {
+            const cracked = maskDiffCells(pb.armorLo, pb.armorHi, b.armorLo, b.armorHi);
+            if (cracked.length) {
+                host.sound?.playRelicCrack?.();
+                fx('relic_crack', cracked, { count: cracked.length, source: 'armor' });
+            }
+        }
+
         switch (kind) {
             case BOSS.ISA: {
                 if (ev & EV.TELEGRAPH) {
@@ -2827,7 +2887,8 @@ export function createCampaignController(host) {
                     float(`RIVET LASER ×${b.eventArg || 1}`);
                 }
                 if (ev & EV.ACTION) {
-                    const overclocked = (b.dmgPct || 100) > 100 && (!pb || (pb.dmgPct || 100) <= 100);
+                    const overclocked = (b.dmgPct || 100) > 100
+                        && (!pb || (pb.dmgPct || 100) <= 100 || ((pb.gauge || 0) > 0 && (b.gauge || 0) === 0));
                     if (overclocked) {
                         cue('overclock');
                         float('2× OVERCLOCK!');
@@ -2877,9 +2938,16 @@ export function createCampaignController(host) {
                     float(it ? 'SIGILLI DI DOOM!' : 'DOOM SEALS!', 'mult');
                     status = it ? '[SISTEMA] Direttiva fallita: penalità.' : '[SYSTEM] Directive failed: penalty.';
                 }
-                if ((ev & EV.ACTION) && b.eventArg > 0) {
-                    float(`+${b.eventArg * 40} HP`, 'mult');
-                    status = it ? `Le Ombre curano Dada (+${b.eventArg * 40}).` : `Shadows heal Dada (+${b.eventArg * 40}).`;
+                if (ev & EV.ACTION) {
+                    // On Phase 2 tray end, dada_issue_directive() overwrites gm_event_arg with directive kind (1..5),
+                    // so derive the living shadow count directly from (hazard & !armor) when EV.TELEGRAPH also fired.
+                    const shadows = (ev & EV.TELEGRAPH)
+                        ? maskToCells((b.hazardLo & ~b.armorLo) >>> 0, (b.hazardHi & ~b.armorHi) >>> 0).length
+                        : b.eventArg;
+                    if (shadows > 0) {
+                        float(`+${shadows * 40} HP`, 'mult');
+                        status = it ? `Le Ombre curano Dada (+${shadows * 40}).` : `Shadows heal Dada (+${shadows * 40}).`;
+                    }
                 }
                 if (ev & EV.PHASE) {
                     fx('arise', cells, {});
@@ -3068,10 +3136,14 @@ export function createCampaignController(host) {
         matyTimer.remainingMs -= dt;
         if (matyTimer.remainingMs <= 3000 && !matyTimer.lowCued) {
             matyTimer.lowCued = true;
-            try {
-                host.sound?.playFriendCue?.('timer_last3');
-            } catch {
-                // ignore audio failures
+            const mb = state.player?.boss;
+            const frozen = mb && ((mb.count > 0) || ((mb.flags & MATY_FREEZE_TRAY_FLAG) !== 0));
+            if (!frozen) {
+                try {
+                    host.sound?.playFriendCue?.('timer_last3');
+                } catch {
+                    // ignore audio failures
+                }
             }
         }
         if (matyTimer.remainingMs <= 0) {
@@ -3082,6 +3154,7 @@ export function createCampaignController(host) {
     }
 
     function fireTempoTimeout() {
+        if (!matyTimerEligible() || matyTimerPaused()) return;
         const prev = state.player;
         let res = null;
         try {
@@ -3266,7 +3339,7 @@ export function createCampaignController(host) {
                   </div>
                   <div class="camp-obj-targets camp-mono">
                     <span>${esc(ct(lang, 'passTarget'))}: ${prog.pass}</span>
-                    <span style="display:inline-flex;align-items:center;gap:4px;">${pixelIcon('ui_star', { size: 13 })} ${esc(ct(lang, 'jackpotTarget'))}: ${prog.jack}</span>
+                    <span style="display:inline-flex;align-items:center;gap:4px;">${pixelIcon('ui_star', { size: 13 })} ${esc(ct(lang, 'jackpotTarget'))}: ${st.objectiveKind === OBJ.BOSS_HP ? `≤ ${st.jackpotTarget ?? 24} ${lang === 'it' ? 'mosse' : 'moves'}` : prog.jack}</span>
                   </div>
                 </div>
                 <div class="camp-row" style="border-top:1px solid var(--border);padding-top:8px;">
@@ -3303,6 +3376,34 @@ export function createCampaignController(host) {
         const chaosTargeting = state.targeting?.kind === 'chaos_reroll';
         const lockedNow = !!(state.rivalBusy || state.encounterResolved || state.coach.active);
 
+        const renderSubmodeRow = (slot) => {
+            const pMode = state.targeting?.pivotMode ?? 0;
+            const showPivotModes = slot.wasmId === SKILL.PIVOT
+                && ((((slot.sup || 0) & (SUP.PRECISION | SUP.REFLECTION)) !== 0) || hasSleightGlove);
+            const showExchReflect = slot.wasmId === SKILL.EXCHANGE
+                && (((slot.sup || 0) & SUP.REFLECTION) !== 0);
+            if (showPivotModes) {
+                return `
+                  <div class="camp-submode-row" role="group" aria-label="Pivot rotation mode">
+                    <button type="button" class="camp-submode-btn ${pMode === 0 ? 'is-active' : ''}" data-pivot-mode="0">90° CW</button>
+                    ${(slot.sup & SUP.PRECISION) ? `<button type="button" class="camp-submode-btn ${pMode === 2 ? 'is-active' : ''}" data-pivot-mode="2">180°</button>` : ''}
+                    ${(slot.sup & SUP.REFLECTION) ? `<button type="button" class="camp-submode-btn ${pMode === 1 ? 'is-active' : ''}" data-pivot-mode="1">Flip H</button>` : ''}
+                    ${hasSleightGlove ? `<button type="button" class="camp-submode-btn camp-sleight-btn ${pMode === 3 ? 'is-active' : ''}" data-pivot-mode="3">${friendIcon(FRIENDS.isa, 'skill', 14)} ${esc(t('sleightSwap'))}</button>` : ''}
+                  </div>
+                `;
+            }
+            if (showExchReflect) {
+                return `
+                  <div class="camp-submode-row" role="group" aria-label="Exchange reflection mode">
+                    <button type="button" class="camp-submode-btn ${pMode === 0 ? 'is-active' : ''}" data-pivot-mode="0">Swap</button>
+                    <button type="button" class="camp-submode-btn ${pMode === 1 ? 'is-active' : ''}" data-pivot-mode="1">Swap + Flip H</button>
+                  </div>
+                `;
+            }
+            return '';
+        };
+        let activeSubmodeHtml = '';
+
         const skillButtonsHtml = skillSlots.map((slot) => {
             const def = SKILL_BY_WASM_ID[slot.wasmId];
             const sName = def ? loc(def.name, lang) : `Skill ${slot.wasmId}`;
@@ -3318,13 +3419,8 @@ export function createCampaignController(host) {
                 else if ((st.energy || 0) < (slot.cost || 1)) reason = lang === 'it' ? 'Energia bassa' : 'Low energy';
                 else reason = lang === 'it' ? 'Usata' : 'Used';
             }
-            const showPivotModes = isTargeting
-                && slot.wasmId === SKILL.PIVOT
-                && ((((slot.sup || 0) & (SUP.PRECISION | SUP.REFLECTION)) !== 0) || hasSleightGlove);
-            const showExchReflect = isTargeting
-                && slot.wasmId === SKILL.EXCHANGE
-                && (((slot.sup || 0) & SUP.REFLECTION) !== 0);
-            const pMode = state.targeting?.pivotMode ?? 0;
+            const submodeRow = isTargeting ? renderSubmodeRow(slot) : '';
+            if (submodeRow) activeSubmodeHtml = submodeRow;
 
             return `
               <button type="button"
@@ -3341,20 +3437,7 @@ export function createCampaignController(host) {
                   ${reason ? `<span class="camp-mono">${esc(reason)}</span>` : ''}
                 </span>
               </button>
-              ${showPivotModes ? `
-                <div class="camp-submode-row" role="group" aria-label="Pivot rotation mode">
-                  <button type="button" class="camp-submode-btn ${pMode === 0 ? 'is-active' : ''}" data-pivot-mode="0">90° CW</button>
-                  ${(slot.sup & SUP.PRECISION) ? `<button type="button" class="camp-submode-btn ${pMode === 2 ? 'is-active' : ''}" data-pivot-mode="2">180°</button>` : ''}
-                  ${(slot.sup & SUP.REFLECTION) ? `<button type="button" class="camp-submode-btn ${pMode === 1 ? 'is-active' : ''}" data-pivot-mode="1">Flip H</button>` : ''}
-                  ${hasSleightGlove ? `<button type="button" class="camp-submode-btn camp-sleight-btn ${pMode === 3 ? 'is-active' : ''}" data-pivot-mode="3">${friendIcon(FRIENDS.isa, 'skill', 14)} ${esc(t('sleightSwap'))}</button>` : ''}
-                </div>
-              ` : ''}
-              ${showExchReflect ? `
-                <div class="camp-submode-row" role="group" aria-label="Exchange reflection mode">
-                  <button type="button" class="camp-submode-btn ${pMode === 0 ? 'is-active' : ''}" data-pivot-mode="0">Swap</button>
-                  <button type="button" class="camp-submode-btn ${pMode === 1 ? 'is-active' : ''}" data-pivot-mode="1">Swap + Flip H</button>
-                </div>
-              ` : ''}
+              ${submodeRow}
             `;
         }).join('');
 
@@ -3424,9 +3507,12 @@ export function createCampaignController(host) {
             const rivalPortraitHtml = rivalFriend
                 ? friendPortrait(rivalFriend, 38, friendName(rivalFriend, lang))
                 : pixelPortrait(rivalPortraitId, { size: 36, alt: rivalName });
+            const potVal = st.bossKind === BOSS.STEFANO && st.boss?.arg === 7
+                ? 400
+                : (st.bossKind === BOSS.STEFANO && st.boss?.arg === 9 ? 750 : 250);
             const potText = st.contestedClaimed
                 ? t('potClaimed')
-                : `R${(st.contestedRow ?? 0) + 1} / C${(st.contestedCol ?? 0) + 1} · +250 ${ct(lang, 'contestedPot')}`;
+                : `R${(st.contestedRow ?? 0) + 1} / C${(st.contestedCol ?? 0) + 1} · +${potVal} ${ct(lang, 'contestedPot')}`;
             rivalHtml = `
               <div class="camp-card camp-rival-card ${state.rivalPulse ? 'is-rival-moved' : ''} ${rivalFriend ? 'is-friend' : ''}" ${rivalFriend ? `style="--friend-accent:${esc(rivalFriend.accent)};"` : ''}>
                 <div class="camp-row" style="flex-wrap:nowrap;">
@@ -3613,6 +3699,7 @@ export function createCampaignController(host) {
                   <span class="camp-pill camp-pill-gold camp-mono">${castsBadgeHtml}</span>
                 </div>
                 ${targetingBannerHtml || rescueBannerHtml}
+                ${activeSubmodeHtml}
                 <div class="camp-mobile-skill-row">
                   ${mSkills}
                   ${mVerb}
@@ -3824,6 +3911,7 @@ export function createCampaignController(host) {
         const castPreview = state.skillPreview;
         const prevSnap = state.player;
         state.player = res.player;
+        if (res.rival) state.rival = res.rival;
         state.targeting = null;
         state.skillPreview = null;
         dispatchBossEvents(prevSnap, state.player);
@@ -3854,9 +3942,9 @@ export function createCampaignController(host) {
                 cellColorsBefore: prevColors,
                 lines: res.lines,
                 streak: state.player.streak || 0,
-                allClear: false,
+                allClear: !!res.allClear,
             });
-            host.sound?.playClear?.(res.lines, state.player.streak || 1, false);
+            host.sound?.playClear?.(res.lines, state.player.streak || 1, !!res.allClear);
         }
         if ((state.player.relicsCleared || 0) > prevRelics) {
             host.sound?.playRelicCrack?.();
@@ -3865,8 +3953,18 @@ export function createCampaignController(host) {
                 source: 'skill',
             });
         }
-        if (res.pointsGained > 0) {
+        if (res.potClaimed) {
+            const potDelta = Math.max(0, (state.player.potScore || 0) - (prevSnap?.potScore || 0)) || 250;
+            host.sound?.playPotClaim?.();
+            host.spawnFloatText?.(`+${potDelta} POT!`, 'gold');
+            fx('pot_claim', [], { by: 'player', row: prevSnap?.contestedRow ?? -1, col: prevSnap?.contestedCol ?? -1 });
+        } else if (res.bossDamage > 0) {
+            host.spawnFloatText?.(`-${res.bossDamage} BOSS HP`, 'mult');
+        } else if (res.pointsGained > 0) {
             host.spawnFloatText?.(`+${res.pointsGained}`, res.lines >= 2 ? 'gold' : 'default');
+        }
+        if (res.earnedFourthCast) {
+            host.spawnFloatText?.('+1 BONUS CAST', 'gold');
         }
         syncBoardView();
         renderEncounterHud();
@@ -3957,6 +4055,7 @@ export function createCampaignController(host) {
 
     async function handlePlace(slot, x, y) {
         if (!state.player || state.rivalBusy || state.encounterResolved || state.coach.active) return null;
+        const gen = encounterGen;
         const prev = state.player;
         const prevColors = prev.cellColors ? new Uint8Array(prev.cellColors) : null;
         const prevRelics = prev.relicsCleared || 0;
@@ -4014,8 +4113,9 @@ export function createCampaignController(host) {
             });
         }
         if (out.potClaimed) {
+            const potDelta = Math.max(0, (state.player.potScore || 0) - (prev.potScore || 0)) || 250;
             host.sound?.playPotClaim?.();
-            host.spawnFloatText?.('+250 POT!', 'gold');
+            host.spawnFloatText?.(`+${potDelta} POT!`, 'gold');
             fx('pot_claim', [], { by: 'player', row: prev.contestedRow ?? -1, col: prev.contestedCol ?? -1 });
         } else if (out.bossDamage > 0) {
             host.spawnFloatText?.(`-${out.bossDamage} BOSS HP`, 'mult');
@@ -4063,11 +4163,21 @@ export function createCampaignController(host) {
                 : (reduced ? 40 : 220);
 
             await new Promise((r) => setTimeout(r, rivalDelay));
-            if (!state.active || state.view !== 'encounter') {
-                state.rivalBusy = false;
+            if (gen !== encounterGen || !state.active || state.view !== 'encounter') {
+                if (gen === encounterGen) state.rivalBusy = false;
                 return res;
             }
-            const rvRes = await bridge.stepRivalAsync(personality, beamWidth, depth);
+            let rvRes = null;
+            try {
+                rvRes = await bridge.stepRivalAsync(personality, beamWidth, depth);
+            } catch (err) {
+                if (gen === encounterGen) state.rivalBusy = false;
+                console.warn('[campaign-ui] stepRivalAsync aborted:', err);
+                return res;
+            }
+            if (gen !== encounterGen || !state.active || state.view !== 'encounter') {
+                return res;
+            }
             state.rivalBusy = false;
             state.player = rvRes.player || bridge.getPlayerState();
             state.rival = rvRes.rival || bridge.getRivalState();
@@ -4094,7 +4204,7 @@ export function createCampaignController(host) {
             syncBoardView();
             renderEncounterHud();
             checkEncounterOutcome();
-            if (state.player?.bossKind === BOSS.MATY) resetMatyTimer();
+            if (!state.encounterResolved && state.player?.bossKind === BOSS.MATY) resetMatyTimer();
         } else {
             checkEncounterOutcome();
         }
@@ -4202,7 +4312,8 @@ export function createCampaignController(host) {
                 host.sound?.playObjective?.();
                 if (!node.isAtlas) {
                     markNodeDone(node.id, true);
-                    const chDef = CHAPTERS[state.activeChapterIndex];
+                    const chIdx = chapterIndexForNode(node);
+                    const chDef = CHAPTERS[chIdx];
                     // Chapter IV has 8 boss nodes — only the chapter's final boss (Dada) completes the chapter.
                     const isChapterBoss = !chDef?.boss?.nodeId || chDef.boss.nodeId === node.id;
                     if (node.type === 'boss' && !isChapterBoss) {
@@ -4214,7 +4325,6 @@ export function createCampaignController(host) {
                         }
                     } else if (node.type === 'boss') {
                         state.profile.stats.bossesDefeated += 1;
-                        const chIdx = state.activeChapterIndex;
                         if (!state.profile.completedChapters.includes(chIdx)) {
                             state.profile.completedChapters.push(chIdx);
                         }
@@ -4235,9 +4345,9 @@ export function createCampaignController(host) {
                             bonusNotes.push('Atlas Crown Earned!');
                         }
                         // Gate Skill Slot B strictly on node metadata (Ch. 2 Roulette Queen, per V2 Blueprint!)
-                        if (node.unlocksSkillSlotB && !state.profile.secondSkillUnlocked) {
+                        if ((node.unlocksSecondSkillSlot || node.unlocksSkillSlotB) && !state.profile.secondSkillUnlocked) {
                             state.profile.secondSkillUnlocked = true;
-                            bonusNotes.push('Active Skill Slot B Unlocked!');
+                            bonusNotes.push(getLang(host) === 'it' ? 'Slot Abilità B Sbloccato!' : 'Active Skill Slot B Unlocked!');
                         }
                     }
                 }
@@ -4382,8 +4492,10 @@ export function createCampaignController(host) {
         if (!sum) return;
         state.modal = { type: 'result' };
 
-        const title = sum.isExhibition && sum.isWin
-            ? t('exhibitionVictory')
+        const title = sum.isExhibition
+            ? (sum.isWin
+                ? t('exhibitionVictory')
+                : (lang === 'it' ? 'Sconfitta in Esibizione' : 'Exhibition Bust'))
             : sum.isWin
                 ? (sum.isJackpot ? ct(lang, 'outcomeJackpot') : ct(lang, 'outcomePassed'))
                 : ct(lang, 'outcomeFailed');
@@ -4583,7 +4695,7 @@ export function createCampaignController(host) {
         const savedPlayer = state.player;
         const steps = bridge.getCoachPlan() || [];
         if (!steps.length) {
-            host.spawnFloatText?.('No legal tray line found', 'default');
+            host.spawnFloatText?.(getLang(host) === 'it' ? 'Nessuna sequenza valida' : 'No legal tray line found', 'default');
             openResultModal();
             return;
         }
@@ -4652,13 +4764,17 @@ export function createCampaignController(host) {
             if (state.active && state.view === 'encounter' && !state.encounterResolved && !state.activeNode?.isExhibition && (state.player?.placements || 0) > 0) {
                 applyChipLoss();
             }
+            encounterGen++;
             state.active = false;
+            state.rivalBusy = false;
             state.targeting = null;
             state.skillPreview = null;
             stopMatyTimer();
             clearSovereignToast();
             if (speechTimer) clearTimeout(speechTimer);
             speechTimer = 0;
+            if (stageBannerTimer) clearTimeout(stageBannerTimer);
+            stageBannerTimer = 0;
             state.bossSpeech = null;
             removeBossLiveRegion();
             teardownMapObserver();
@@ -4681,6 +4797,8 @@ export function createCampaignController(host) {
             else if (state.modal?.type === 'challengers') renderChallengersModal();
             else if (state.modal?.type === 'drill') openDrillPickerModal(state.activeNode);
             else if (state.modal?.type === 'character') renderCharacterModal();
+            else if (state.modal?.type === 'retreat') promptRetreat();
+            else if (state.modal?.type === 'new_class') openNewClassModal();
             else if (state.modal?.type === 'result') openResultModal();
         },
 

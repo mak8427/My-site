@@ -237,7 +237,7 @@ const DICT = {
         themeLight: 'Chiaro',
         themeHighContrast: 'Alto Contrasto',
         crtTexture: 'Effetto CRT',
-        colorblindPatterns: 'Simboli Daltonsmo sui Blocchi',
+        colorblindPatterns: 'Simboli Daltonismo sui Blocchi',
         sound: 'Effetti Sonori',
         haptics: 'Vibrazione',
         reducedMotion: 'Movimento Ridotto',

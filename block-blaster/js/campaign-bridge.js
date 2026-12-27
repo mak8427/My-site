@@ -104,7 +104,9 @@ const atlasCache = new Map();
  * Matches rust/src/bin/calibrate_atlas.rs exactly.
  */
 export function parseAtlasSeedsBuffer(arrayBuffer) {
-    const view = new DataView(arrayBuffer);
+    const view = ArrayBuffer.isView(arrayBuffer)
+        ? new DataView(arrayBuffer.buffer, arrayBuffer.byteOffset, arrayBuffer.byteLength)
+        : new DataView(arrayBuffer);
     if (view.byteLength < 16) {
         throw new Error('Invalid Atlas seed bank: buffer too small');
     }
@@ -274,6 +276,8 @@ export function readCampaignSnapshot(u32, u8, stateBaseWord, colorBaseByte, scra
         contestedRow: w30 & 0xff,
         contestedCol: (w30 >>> 8) & 0xff,
         contestedClaimed: ((w30 >>> 16) & 0xff) !== 0,
+        potRowClaimed: ((w30 >>> 24) & 1) !== 0,
+        potColClaimed: ((w30 >>> 25) & 1) !== 0,
         potScore: u32[b + 31] >>> 0,
         overflowShards: u32[b + 32],
         relicsCleared: w33 & 0xff,
@@ -342,8 +346,8 @@ export function packEncounterConfig(encCfg = {}, buildCfg = {}) {
     const skillB = (buildCfg.skillB ?? buildCfg.skill_b ?? SKILL.NONE) & 0xff;
     const skillBSup = (buildCfg.skillBSup ?? buildCfg.skill_b_sup ?? 0) & 0xff;
 
-    const bonusStartEnergy = (buildCfg.bonusStartEnergy ?? buildCfg.bonus_start_energy ?? 0) | 0;
-    const maxEnergyMod = (buildCfg.maxEnergyMod ?? buildCfg.max_energy_mod ?? 0) | 0;
+    const bonusStartEnergy = Math.max(-128, Math.min(127, (buildCfg.bonusStartEnergy ?? buildCfg.bonus_start_energy ?? 0) | 0));
+    const maxEnergyMod = Math.max(-128, Math.min(127, (buildCfg.maxEnergyMod ?? buildCfg.max_energy_mod ?? 0) | 0));
     const architectGlove = Boolean(buildCfg.architectGlove ?? buildCfg.architect_glove ?? false);
     const sleightGlove = Boolean(buildCfg.sleightGlove ?? buildCfg.sleight_glove ?? false);
     const gambitLens = Boolean(buildCfg.gambitLens ?? buildCfg.gambit_lens ?? false);
@@ -412,7 +416,7 @@ function resolveBrowserUrl(relOrAbs) {
 }
 
 export class CampaignBridge {
-    constructor(core, wasmUrl = 'dist/block_blaster_core.wasm?v=6', workerUrl = 'js/planner-worker.js?v=6') {
+    constructor(core, wasmUrl = 'dist/block_blaster_core.wasm?v=8', workerUrl = 'js/planner-worker.js?v=8') {
         this.core = core;
         this.exports = core.exports;
         this.memory = core.exports.memory;
@@ -424,6 +428,7 @@ export class CampaignBridge {
         this.cfgPtr = this.exports.bb_camp_cfg_ptr();
 
         this.hasRival = false;
+        this._encounterGen = 0;
         this._worker = null;
         this._workerFailed = false;
         this._workerReady = false;
@@ -432,7 +437,7 @@ export class CampaignBridge {
         this._pending = new Map();
         this._workerRivalSnap = null;
         this._playerClaimedPotTrays = new Set();
-        this._rivalClaimedPotTrays = new Set();
+        this._rivalClaimedPotTrays = new Map();
         this._workerHasStepped = false;
     }
 
@@ -480,6 +485,7 @@ export class CampaignBridge {
     _handleWorkerError(err) {
         this._workerFailed = true;
         this._workerReady = false;
+        this._workerInitPromise = null;
         if (this._worker) {
             try {
                 this._worker.terminate();
@@ -504,7 +510,9 @@ export class CampaignBridge {
             const timer = setTimeout(() => {
                 if (this._pending.has(id)) {
                     this._pending.delete(id);
-                    reject(new Error('Planner worker timeout'));
+                    const err = new Error('Planner worker timeout');
+                    this._handleWorkerError(err);
+                    reject(err);
                 }
             }, timeoutMs);
             this._pending.set(id, {
@@ -529,6 +537,14 @@ export class CampaignBridge {
     }
 
     dispose() {
+        this._encounterGen++;
+        this.hasRival = false;
+        this._workerReady = false;
+        this._workerInitPromise = null;
+        this._workerHasStepped = false;
+        this._workerRivalSnap = null;
+        this._playerClaimedPotTrays.clear();
+        this._rivalClaimedPotTrays.clear();
         if (this._worker) {
             try {
                 this._worker.terminate();
@@ -544,6 +560,7 @@ export class CampaignBridge {
     }
 
     initEncounter(encCfg, buildCfg, { useProcedural = false, withRival = false } = {}) {
+        const gen = ++this._encounterGen;
         const cfgWords = packEncounterConfig(encCfg, buildCfg);
         const u32 = this._u32();
         const cfgBase = this.cfgPtr >>> 2;
@@ -566,6 +583,7 @@ export class CampaignBridge {
                 useProcedural: Boolean(useProcedural),
             })
                 .then((res) => {
+                    if (gen !== this._encounterGen) return false;
                     this._workerReady = true;
                     if (res && res.rivalSnap) {
                         this._workerRivalSnap = res.rivalSnap;
@@ -573,6 +591,7 @@ export class CampaignBridge {
                     return true;
                 })
                 .catch(() => {
+                    if (gen !== this._encounterGen) return false;
                     this._workerFailed = true;
                     this._workerReady = false;
                     return false;
@@ -589,15 +608,27 @@ export class CampaignBridge {
 
     getPlayerState() {
         const baseWord = this.statePtr >>> 2;
-        const snap = readCampaignSnapshot(
+        let snap = readCampaignSnapshot(
             this._u32(),
             this._u8(),
             baseWord,
             this.colorsPtr,
             baseWord,
         );
-        if (this._rivalClaimedPotTrays.has(snap.trayIndex)) {
-            snap.contestedClaimed = true;
+        const rivalMask = this._rivalClaimedPotTrays.get(snap.trayIndex) ?? 0;
+        if (rivalMask !== 0 && !snap.contestedClaimed) {
+            const needRow = (rivalMask & 1) !== 0 && !snap.potRowClaimed;
+            const needCol = (rivalMask & 2) !== 0 && !snap.potColClaimed;
+            if (needRow || needCol) {
+                this.exports.bb_camp_lock_pot?.(snap.trayIndex >>> 0, (rivalMask & 0x03) << 8);
+                snap = readCampaignSnapshot(
+                    this._u32(),
+                    this._u8(),
+                    baseWord,
+                    this.colorsPtr,
+                    baseWord,
+                );
+            }
         }
         return snap;
     }
@@ -653,9 +684,10 @@ export class CampaignBridge {
 
     place(slot, x, y) {
         const prevTray = this._u32()[(this.statePtr >>> 2) + 16];
-        // Synchronize Contested Pot lock into Rust BEFORE simulation runs (prevents double 250-pt / 8-shard payout!)
-        if (this._rivalClaimedPotTrays.has(prevTray)) {
-            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, 0);
+        // Synchronize Contested Pot lock into Rust BEFORE simulation runs (lane-aware for Gambit Lens!)
+        const rivalMask = this._rivalClaimedPotTrays.get(prevTray) ?? 0;
+        if (rivalMask !== 0) {
+            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, (rivalMask & 0x03) << 8);
         }
         const ok = this.exports.bb_camp_place(slot >>> 0, x >>> 0, y >>> 0);
         const u32 = this._u32();
@@ -747,8 +779,9 @@ export class CampaignBridge {
 
     castSkill(skillSlot, arg0 = 0, arg1 = 0) {
         const prevTray = this._u32()[(this.statePtr >>> 2) + 16];
-        if (this._rivalClaimedPotTrays.has(prevTray)) {
-            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, 0);
+        const rivalMask = this._rivalClaimedPotTrays.get(prevTray) ?? 0;
+        if (rivalMask !== 0) {
+            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, (rivalMask & 0x03) << 8);
         }
         const ok = this.exports.bb_camp_cast(skillSlot >>> 0, arg0 >>> 0, arg1 >>> 0);
         const u32 = this._u32();
@@ -816,9 +849,12 @@ export class CampaignBridge {
         const w119 = moved ? u32[s + 119] : 0;
         const lines = w119 & 0xff;
         const potClaimed = moved && (((w119 >>> 8) & 0xff) !== 0);
+        const potLaneMask = (w119 >>> 16) & 0x03;
         if (potClaimed) {
-            this._rivalClaimedPotTrays.add(prevTray);
-            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, 0);
+            const prevMask = this._rivalClaimedPotTrays.get(prevTray) ?? 0;
+            const nextMask = potLaneMask !== 0 ? (prevMask | potLaneMask) : 3;
+            this._rivalClaimedPotTrays.set(prevTray, nextMask);
+            this.exports.bb_camp_lock_pot?.(prevTray >>> 0, (nextMask & 0x03) << 8);
         }
         return {
             moved,
@@ -834,6 +870,7 @@ export class CampaignBridge {
     }
 
     async stepRivalAsync(personality = AI.GREEDY, beamWidth = 12, depth = 3) {
+        const gen = this._encounterGen;
         if (!this.hasRival) {
             return {
                 moved: false,
@@ -851,6 +888,19 @@ export class CampaignBridge {
         if (!this._workerFailed && this._workerInitPromise) {
             try {
                 const ready = await this._workerInitPromise;
+                if (gen !== this._encounterGen || !this.hasRival) {
+                    return {
+                        moved: false,
+                        slot: 0,
+                        x: 0,
+                        y: 0,
+                        pointsGained: 0,
+                        lines: 0,
+                        potClaimed: false,
+                        rival: this.hasRival ? this.getRivalState() : null,
+                        player: this.getPlayerState(),
+                    };
+                }
                 if (ready && this._workerReady && this._worker) {
                     const prevSnap = this.getRivalState();
                     const prevTray = prevSnap ? prevSnap.trayIndex : 0;
@@ -866,6 +916,20 @@ export class CampaignBridge {
                         playerClaimedPotTray,
                     });
 
+                    if (gen !== this._encounterGen || !this.hasRival) {
+                        return {
+                            moved: false,
+                            slot: 0,
+                            x: 0,
+                            y: 0,
+                            pointsGained: 0,
+                            lines: 0,
+                            potClaimed: false,
+                            rival: this.hasRival ? this.getRivalState() : null,
+                            player: this.getPlayerState(),
+                        };
+                    }
+
                     this._workerHasStepped = true;
                     if (res.move?.valid && this.exports.bb_camp_rival_apply) {
                         if (playerClaimedPotTray === prevTray) {
@@ -879,8 +943,11 @@ export class CampaignBridge {
                     }
                     const potClaimed = Boolean(res.potClaimed) && playerClaimedPotTray !== prevTray;
                     if (potClaimed) {
-                        this._rivalClaimedPotTrays.add(prevTray);
-                        this.exports.bb_camp_lock_pot?.(prevTray >>> 0, 0);
+                        const laneMask = (res.potLaneMask ?? 0) & 0x03;
+                        const prevMask = this._rivalClaimedPotTrays.get(prevTray) ?? 0;
+                        const nextMask = laneMask !== 0 ? (prevMask | laneMask) : 3;
+                        this._rivalClaimedPotTrays.set(prevTray, nextMask);
+                        this.exports.bb_camp_lock_pot?.(prevTray >>> 0, (nextMask & 0x03) << 8);
                     }
 
                     return {
@@ -895,9 +962,22 @@ export class CampaignBridge {
                         player: this.getPlayerState(),
                     };
                 }
-            } catch {
-                // Seamlessly fall back to main-thread WASM planner below
-                this._workerFailed = true;
+            } catch (err) {
+                if (gen !== this._encounterGen || !this.hasRival) {
+                    return {
+                        moved: false,
+                        slot: 0,
+                        x: 0,
+                        y: 0,
+                        pointsGained: 0,
+                        lines: 0,
+                        potClaimed: false,
+                        rival: this.hasRival ? this.getRivalState() : null,
+                        player: this.getPlayerState(),
+                    };
+                }
+                // Terminate failed/timed-out worker cleanly and fall back to main-thread WASM planner
+                this._handleWorkerError(err);
             }
         }
 
@@ -909,6 +989,19 @@ export class CampaignBridge {
                 queueMicrotask(resolve);
             }
         });
+        if (gen !== this._encounterGen || !this.hasRival) {
+            return {
+                moved: false,
+                slot: 0,
+                x: 0,
+                y: 0,
+                pointsGained: 0,
+                lines: 0,
+                potClaimed: false,
+                rival: this.hasRival ? this.getRivalState() : null,
+                player: this.getPlayerState(),
+            };
+        }
         this._workerHasStepped = false;
         return this._stepRivalSync(personality, beamWidth, depth);
     }
@@ -927,12 +1020,14 @@ export class CampaignBridge {
             const slot = (w >>> 8) & 0xff;
             const x = (w >>> 16) & 0xff;
             const y = (w >>> 24) & 0xff;
+            const meta = u32[base + 128 + i] >>> 0;
+            const hasMeta = (meta & 1) !== 0;
             steps.push({
                 slot,
                 x,
                 y,
-                pieceId: player.tray[slot] ?? 0,
-                colorIdx: player.trayColors[slot] ?? 0,
+                pieceId: hasMeta ? ((meta >>> 8) & 0xff) : (player.tray[slot] ?? 0),
+                colorIdx: hasMeta ? ((meta >>> 16) & 0xff) : (player.trayColors[slot] ?? 0),
             });
         }
         steps.rewoundToTrayStart = rewound;

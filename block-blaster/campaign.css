@@ -26,16 +26,22 @@
 
 .camp-modal-foot {
   position: sticky;
-  bottom: -14px;
-  background: var(--surface);
-  border-top: 2px solid var(--border);
-  padding: 10px 0 4px;
+  bottom: -18px;
+  margin: 0 -18px -18px;
+  background: var(--camp-panel-bg);
+  border-top: 2px solid var(--camp-wood-border);
+  padding: 10px 18px 14px;
   z-index: 3;
+}
+
+@keyframes campRescuePulse {
+  0%, 100% { box-shadow: 0 2px 0 var(--camp-shadow-color); }
+  50% { box-shadow: 0 0 0 2px var(--coral), 0 2px 0 var(--camp-shadow-color); }
 }
 
 .camp-rescue-banner {
   border-color: var(--coral);
-  animation: campAvailPulse 1.6s ease-in-out infinite;
+  animation: campRescuePulse 1.6s ease-in-out infinite;
 }
 
 /* Crisp pixel-art image rendering across all sprites, portraits, banners & card backs */
@@ -582,8 +588,11 @@ html[data-theme="high-contrast"] {
   background: var(--camp-btn-disabled-bg);
   color: var(--camp-btn-disabled-text);
   border-color: var(--camp-wood-border);
-  box-shadow: 0 2px 0 var(--camp-shadow-color);
-  opacity: 0.78;
+  border-bottom-color: var(--camp-ink);
+  border-style: dashed;
+  text-shadow: none;
+  box-shadow: none;
+  opacity: 1;
 }
 
 /* Pixel Badges & Pills */
@@ -2214,8 +2223,18 @@ html[data-theme="high-contrast"] .camp-pill.is-muted {
 }
 
 .camp-wager-card:disabled {
-  opacity: 0.6;
+  background: var(--camp-btn-disabled-bg);
+  color: var(--camp-btn-disabled-text);
+  border-color: var(--camp-wood-border);
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 1;
   cursor: not-allowed;
+}
+
+.camp-wager-card:disabled .camp-muted,
+.camp-wager-card:disabled .camp-wager-name {
+  color: var(--camp-btn-disabled-text);
 }
 
 .camp-wager-head {
@@ -3266,8 +3285,15 @@ html[data-reduced-motion="true"] .camp-energy-pip {
 }
 
 .camp-toggle-pill:disabled {
+  background: var(--camp-btn-disabled-bg);
+  color: var(--camp-btn-disabled-text);
+  border-color: var(--camp-wood-border);
+  border-bottom-color: var(--camp-ink);
+  border-style: dashed;
+  text-shadow: none;
+  box-shadow: none;
   cursor: not-allowed;
-  opacity: 0.62;
+  opacity: 1;
 }
 
 .camp-toggle-pill:focus-visible,
@@ -3496,10 +3522,10 @@ html[data-reduced-motion="true"] .camp-energy-pip {
 
 .camp-friend-hud-title {
   font-size: 0.66rem;
+  line-height: 1.25;
   color: var(--camp-text-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .camp-friend-hud-head .camp-pill {
@@ -3835,10 +3861,10 @@ html[data-reduced-motion="true"] .camp-energy-pip {
   min-width: 0;
   display: flex;
   align-items: center;
+  align-content: center;
   justify-content: flex-end;
-  gap: 4px;
-  flex-wrap: nowrap;
-  overflow: hidden;
+  gap: 2px 3px;
+  flex-wrap: wrap;
 }
 
 .camp-friend-strip-gm .camp-gm-pill,
@@ -3861,26 +3887,27 @@ html[data-reduced-motion="true"] .camp-energy-pip {
 .camp-friend-strip-gm .camp-od-pip { width: 6px; height: 9px; }
 .camp-friend-strip-gm .camp-tempo-hearts { font-size: 0.8rem; padding: 0 3px; }
 
-/* Auto-fading 1-line RPG speech toast (floats below mobile HUD over board edge — never covers Score/Retreat) */
+/* Auto-fading compact RPG speech toast (floats cleanly below mobile HUD over top padding — never covers Score/Retreat) */
 .camp-speech-toast {
   position: absolute;
-  top: calc(100% + 5px);
+  top: calc(100% + 2px);
   left: 6px;
   right: 6px;
   z-index: 25;
   pointer-events: none;
-  padding: 4px 8px;
-  font-size: 0.7rem;
+  padding: 2px 7px;
+  font-size: 0.66rem;
   font-style: italic;
-  line-height: 1.25;
+  line-height: 1.2;
   color: #1d1426;
   background: #fff8e6;
   border: 2px solid var(--camp-ink);
   border-radius: 2px;
-  box-shadow: 0 3px 0 var(--camp-ink);
-  white-space: nowrap;
+  box-shadow: 0 2px 0 var(--camp-ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
 .camp-mhud-line {
@@ -3924,7 +3951,7 @@ html[data-reduced-motion="true"] .camp-energy-pip {
   position: fixed;
   top: 34%;
   left: 50%;
-  z-index: 40;
+  z-index: 35;
   transform: translate(-50%, -50%);
   pointer-events: none;
   display: flex;
@@ -4074,15 +4101,13 @@ html[data-reduced-motion="true"] .camp-system-box::after {
 
 /* --- Responsive: tablet & phone --- */
 @media (max-width: 1020px) {
-  /* Board + tray auto-shrink on short phones so strip + board + tray + Skill Dock stay above the fold */
-  html.is-campaign .bb-stage {
-    height: clamp(260px, min(124vw, calc(100dvh - 356px - var(--safe-y, 0px))), 540px);
-    min-height: 260px;
-  }
-
   .camp-challengers-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
+  }
+
+  .camp-submode-btn {
+    min-height: 40px;
   }
 
   .camp-modal {
@@ -4183,39 +4208,49 @@ html[data-reduced-motion="true"] .camp-system-box::after {
 /* The High Table */
 .camp-root .camp-hub-bar,.camp-root .camp-chapter-tabs,
 #campaignMobileBar .camp-mobile-dock,#campaignMobileHud .camp-mobile-hud {
-  background:#252c32; border:2px solid #4c5b67; color:#fff;
+  background:var(--arc-tray,#252c32); border:2px solid var(--arc-edge,#4c5b67); color:#fff;
   box-shadow:inset 0 3px #1b2126,0 4px #0c1014;
 }
-.camp-hub-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:5px }
-.camp-hub-actions .bb-btn { white-space:normal; padding:4px; font-size:.62rem }
+html[data-theme="high-contrast"] .camp-root .camp-hub-bar,
+html[data-theme="high-contrast"] .camp-root .camp-chapter-tabs,
+html[data-theme="high-contrast"] #campaignMobileBar .camp-mobile-dock,
+html[data-theme="high-contrast"] #campaignMobileHud .camp-mobile-hud {
+  background:#000; border-color:#fff; box-shadow:0 4px #000;
+}
+.camp-hub-actions { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:stretch; gap:5px }
+.camp-hub-actions .bb-btn { white-space:normal; padding:4px; font-size:.62rem; min-height:44px }
 .camp-root .camp-chapter-tabs { padding:4px; gap:3px }
-.camp-root .camp-tab-btn:disabled { opacity:1; color:#ced7df }
+.camp-root .camp-tab-btn:disabled { opacity:1; color:#ced7df; background:#222a33; border-color:#566675; border-bottom-color:#0b0e12; border-style:dashed; text-shadow:none; box-shadow:none }
 .boss-ladder {
   width:min(100%,560px); margin:auto; display:grid; gap:10px;
   background:linear-gradient(90deg,#0064a8,#8bffff,#0064a8) center/7px 100% no-repeat;
 }
 .boss-ladder h2 { justify-self:center; padding:6px 12px; background:#151d26; color:white }
 .boss-rung {
-  display:grid; grid-template-columns:32px 48px 1fr auto; align-items:center;
+  display:grid; grid-template-columns:32px 48px minmax(0,1fr) auto; align-items:center;
   gap:7px; padding:6px; position:relative; isolation:isolate; overflow:hidden;
   color:white; background:#252c32; border:3px solid #556675;
   border-left:7px solid var(--friend-accent); border-radius:5px;
   box-shadow:0 4px #0b0e12; font:bold .72rem var(--font-display);
   text-align:left; text-transform:uppercase; cursor:pointer;
 }
+.boss-rung > span { min-width:0 }
+html[data-theme="high-contrast"] .boss-rung {
+  background:#000; border-color:#fff; border-left-color:var(--friend-accent);
+}
 .boss-rung b,.seat-stripe,.camp-friend-card .camp-friend-gimmick-line {
   background:color-mix(in srgb,var(--friend-accent),white 28%);
   color:#080e15; padding:3px; text-align:center; text-shadow:none;
 }
-.boss-rung strong { display:block; font-size:.88rem }
-.boss-rung small { display:inline-block; padding:2px 5px; background:#10171e; color:white; font:700 .72rem system-ui }
-.boss-rung:disabled { cursor:default; filter:saturate(.6); opacity:1 }
+.boss-rung strong { display:block; font-size:.88rem; overflow-wrap:anywhere }
+.boss-rung small { display:inline-block; max-width:100%; padding:2px 5px; background:#10171e; color:white; font:700 .72rem system-ui; overflow-wrap:anywhere }
+.boss-rung:disabled { cursor:not-allowed; filter:saturate(.6); opacity:1 }
 .boss-rung[aria-current] { border-color:#64ffae; box-shadow:0 4px #12693b,0 0 14px #2ec46a99 }
 .boss-rung em { display:block; transform:rotate(-5deg); background:#136236; padding:4px; font-size:.6rem }
 .boss-rung.throne { border-color:#ff4264; border-left-color:cyan; background:#560923; min-height:84px; text-shadow:0 2px black }
 .throne-art { position:absolute; inset:0; opacity:.34; z-index:-1 }
 .throne-art > * { width:100%; height:100% }
-.boss-rung:active:enabled { transform:translateY(3px) }
+.boss-rung:active:enabled { transform:translateY(3px); box-shadow:0 1px #0b0e12 }
 .camp-tarot-card { --friend-accent:#009dff }
 .camp-tarot-card:nth-child(2) { --friend-accent:#fe5f55 }
 .camp-tarot-card:nth-child(3) { --friend-accent:#9b5de5 }
@@ -4225,17 +4260,22 @@ html[data-reduced-motion="true"] .camp-system-box::after {
   border:3px solid var(--friend-accent); box-shadow:0 5px #0b0e12;
   border-radius:6px; padding:7px; gap:6px;
 }
+html[data-theme="high-contrast"] .camp-class-grid .camp-tarot-card,
+html[data-theme="high-contrast"] .camp-challengers-grid .camp-friend-card {
+  background:#000; border-color:#fff; box-shadow:0 5px #000;
+}
 .camp-tarot-head { background:var(--friend-accent); padding:6px }
 .camp-tarot-head :is(.camp-h2,.camp-tarot-subtitle) { color:#090e15; text-shadow:none }
 .camp-tarot-card .camp-tarot-box { padding:4px 8px; align-self:flex-start; border-radius:14px }
 .camp-tarot-card .camp-tarot-portrait { background:repeating-conic-gradient(#fff5 0 12deg,#0002 12deg 24deg) }
-.seat-stripe { width:100%; text-align:left; font:700 .8rem var(--font-display); height:24px; display:flex; align-items:center; gap:5px }
+.seat-stripe { width:100%; text-align:left; font:700 .8rem var(--font-display); min-height:24px; display:flex; align-items:center; gap:5px }
+.camp-friend-card.is-defeated .seat-stripe { padding-right:26px }
 .camp-friend-card .camp-friend-card-name { font-size:1.04rem; color:white; text-shadow:2px 2px #000,-1px -1px #000 }
 .camp-friend-card .camp-friend-gimmick-line { border-radius:4px; font:800 .68rem system-ui; text-transform:uppercase }
 .camp-friend-card .camp-friend-gimmick-line > span:last-child { white-space:normal }
 .camp-friend-card .camp-friend-battle { margin-top:auto }
-.camp-challengers-modal .camp-modal-foot { position:static }
-.camp-challengers-modal .camp-toggle-pill { flex:1; padding:3px; font-size:.65rem }
+.camp-challengers-modal .camp-modal-foot { position:static; margin:0; padding:10px 0 4px; box-shadow:none }
+.camp-challengers-modal .camp-toggle-pill { flex:1; padding:3px 6px; font-size:.65rem }
 @media(hover:hover) and (prefers-reduced-motion:no-preference) {
   html:not([data-reduced-motion=true]) .camp-friend-card:hover { transform:rotate(-1deg) translateY(-3px) }
 }
@@ -4247,9 +4287,13 @@ html[data-reduced-motion="true"] .camp-system-box::after {
 
 /* Battle controls */
 #campMobileRetreatBtn {
-  width:40px; height:40px; flex:none; background:#394754; color:white;
+  width:42px; height:42px; min-width:42px; min-height:42px; flex:none; background:#394754; color:white;
   border:2px solid #0b0e12; box-shadow:inset 0 -4px #182029,inset 0 2px #ffffff50;
-  font:bold 24px system-ui; border-radius:5px; padding:0;
+  font:bold 22px system-ui; border-radius:5px; padding:0;
+  display:inline-flex; align-items:center; justify-content:center;
+}
+html[data-theme="high-contrast"] #campMobileRetreatBtn {
+  background:#111622; border-color:#fff;
 }
 .score-pair { display:inline-flex; align-items:center; gap:3px; font:900 .68rem system-ui; white-space:nowrap; color:white }
 .score-pair b { padding:3px 4px; background:#009dff; color:#06101c; border-radius:3px; box-shadow:0 3px #0064a8 }
@@ -4262,18 +4306,37 @@ html[data-reduced-motion="true"] .camp-system-box::after {
 .camp-mobile-skill-btn[data-skill=detonate] { --candy:var(--arc-red); --sole:#b52f28 }
 .camp-mobile-skill-btn[data-skill=exchange] { --candy:#27e2ef; --sole:#008496 }
 #campMobileRedealBtn,#campMobileChaosRerollBtn { --candy:#bd8aff; --sole:#5e2ca5 }
-html[data-theme=light] .camp-mobile-skill-btn:is([data-skill=pivot],[data-skill=mortar],[data-skill=detonate]) { --label:white }
-#campaignMobileBar .is-targeting { outline:3px solid #ffeb68 }
-.camp-mobile-dock .camp-energy-pip.is-filled { box-shadow:0 0 6px #00eaff }
+html[data-theme=light] .camp-mobile-skill-btn { --label:#ffffff; --shade:0 2px #000a }
+html[data-theme=light] .camp-mobile-skill-btn:is(#campMobileHoldBtn,[data-skill=chisel],[data-skill=midas],[data-skill=exchange],#campMobileRedealBtn,#campMobileChaosRerollBtn) { --label:#211400; --shade:none }
+#campaignMobileBar .camp-mobile-skill-btn:disabled {
+  background:var(--camp-btn-disabled-bg);
+  color:var(--camp-btn-disabled-text);
+  border-color:var(--camp-wood-border);
+  border-bottom-color:var(--camp-ink);
+  border-style:dashed;
+  text-shadow:none;
+  box-shadow:none;
+  opacity:1;
+  cursor:not-allowed;
+}
+#campaignMobileBar .is-targeting { outline:3px solid #ffeb68; outline-offset:1px }
+.camp-mobile-dock .camp-energy-pip.is-lit { box-shadow:0 0 6px #00eaff }
 @media(max-width:1020px) {
   html.is-campaign .bb-mobile-hud { padding:0; box-shadow:none; border:none; outline:none; background:none }
-  html.is-campaign .bb-stage { min-height:360px; height:min(124vw,calc(100dvh - 322px - var(--safe-y,0px))) }
+  html.is-campaign .bb-stage { min-height:290px; height:clamp(290px,min(124vw,calc(100dvh - 322px - var(--safe-y,0px))),540px) }
   #campaignMobileBar .camp-mobile-dock { padding:4px; gap:4px; margin-top:5px }
   #campaignMobileBar .camp-mobile-skill-btn { padding:2px; gap:0; font-size:.59rem }
   #campaignMobileHud .camp-mobile-hud { padding:3px 5px; gap:4px }
+  #campaignMobileHud .camp-mobile-hud > .camp-row:first-child { flex-wrap:nowrap; align-items:center }
   .camp-mobile-hud .camp-mhud-line { justify-content:space-between }
   .camp-mobile-hud .camp-mhud-obj { color:white }
   .camp-mobile-dock .camp-mobile-skill-row { grid-template-columns:repeat(auto-fit,minmax(62px,1fr)); gap:4px }
+}
+@media(max-width:400px) {
+  .camp-friend-strip-main { max-width:34% }
+  .camp-hp-track.is-mini { width:44px }
+  .camp-friend-strip-gm .camp-gm-pill,
+  .camp-friend-strip-gm .camp-starr-pill { font-size:0.56rem; padding:1px 4px; line-height:1.1 }
 }
 @media(max-width:1020px) and (max-height:720px) {
   html.is-campaign .bb-shell { gap:4px; padding:3px 8px }
@@ -4284,20 +4347,47 @@ html[data-theme=light] .camp-mobile-skill-btn:is([data-skill=pivot],[data-skill=
 .camp-root .camp-tab-btn.is-active { background:var(--arc-green); color:var(--label); border-color:#0b0e12; border-bottom-color:#197c41 }
 .camp-hp-track.is-mini { height:11px; border-width:2px }
 .camp-tempo-options .camp-tempo-btn,.camp-modal-head .bb-close-x { min-height:44px; min-width:44px }
-#campaignMobileBar .camp-targeting-banner { padding:0 4px; font-size:.7rem }
+#campaignMobileBar .camp-targeting-banner { padding:2px 6px; font-size:.7rem }
 @media(max-width:1020px) {
   html.is-campaign:has(#campaignMobileBar .camp-targeting-banner) .bb-stage {
-    height:min(124vw,calc(100dvh - 381px - var(--safe-y,0px)));
+    min-height:260px;
+    height:clamp(260px,min(124vw,calc(100dvh - 376px - var(--safe-y,0px))),500px);
+  }
+  html.is-campaign:has(#campaignMobileBar .camp-submode-row) .bb-stage {
+    min-height:240px;
+    height:clamp(240px,min(124vw,calc(100dvh - 420px - var(--safe-y,0px))),460px);
   }
 }
 @media(max-width:1020px) and (max-height:740px) {
-  html:has(#campaignMobileBar .camp-targeting-banner) .bb-topbar > .bb-modes { display:none }
+  html:has(#campaignMobileBar :is(.camp-targeting-banner,.camp-submode-row)) .bb-topbar > .bb-modes { display:none }
 }
 .camp-friend-strip-gm:has(.is-system) { flex-direction:column; gap:1px }
 .camp-friend-strip-gm:has(.is-system) .camp-gm-pill { padding:0 3px; font-size:.55rem }
 .camp-tarot-card:nth-child(3) .camp-tarot-head { background:#bc8dff }
 .camp-mobile-hud .camp-mhud-obj { justify-content:flex-end }
 @media(prefers-reduced-motion:reduce) {
-  html body button:active:enabled { transform:none!important; transition:none }
+  .camp-tarot-sheen::before,
+  .camp-tarot-card:hover .camp-tarot-portrait .px-portrait,
+  .camp-diorama-banner::after,
+  .camp-boss-portrait .px-portrait,
+  .camp-boss-hud .camp-portrait-frame .px-portrait,
+  .camp-build-strip .camp-portrait-frame .px-portrait,
+  .camp-rival-card .camp-portrait-frame .px-portrait,
+  .camp-energy-pips.is-full .camp-energy-pip.is-lit,
+  .camp-modal.is-entering,
+  .camp-rival-card.is-rival-moved,
+  .camp-rival-card.is-rival-moved .camp-rival-score-val,
+  .camp-pill.is-rival-moved,
+  .camp-hot-quad.is-shifting,
+  .camp-flip-wrap,
+  .camp-flip-card .camp-flip-front::after,
+  .camp-node-btn.is-available,
+  .camp-rescue-banner { animation:none!important }
+  .camp-tarot-card:hover,
+  .camp-friend-card:hover,
+  .boss-rung:active:enabled,
+  html body button:active:enabled { transform:none!important; transition:none!important }
 }
-html[data-reduced-motion=true] body button:active:enabled { transform:none!important; transition:none }
+html[data-reduced-motion=true] body button:active:enabled,
+html[data-reduced-motion=true] .boss-rung:active:enabled,
+html[data-reduced-motion=true] .camp-friend-card:hover { transform:none!important; transition:none!important }

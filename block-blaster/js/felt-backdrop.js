@@ -63,10 +63,10 @@ void main() {
     // Warm candlelit tabletop center lift + dithered outer edge vignette
     vec2 uvNorm = (qFrag / res) * 2.0 - 1.0;
     float dist = length(uvNorm * vec2(0.92, 1.0));
-    float candleRim = smoothstep(0.95, 0.18, dist) * 0.075;
+    float candleRim = (1.0 - smoothstep(0.18, 0.95, dist)) * 0.075;
     c += vec3(0.22, 0.15, 0.05) * candleRim;
 
-    float vig = smoothstep(1.28, 0.40, dist);
+    float vig = 1.0 - smoothstep(0.40, 1.28, dist);
     float vigDither = clamp(floor(vig * 5.0 + bayer) / 5.0, 0.0, 1.0);
     vec3 tableEdge = vec3(0.027, 0.043, 0.051);
     c = mix(tableEdge, c, mix(0.28, 1.0, vigDither));
@@ -116,29 +116,43 @@ export class FeltBackdrop {
             if (document.hidden) this._stop();
             else this._syncLoop();
         };
+        this._boundContextLost = (e) => {
+            e.preventDefault();
+            this._stop();
+        };
+        this._boundContextRestored = () => {
+            if (this._setupGL()) {
+                this.resize();
+                this.canvas.hidden = !this.active;
+                if (this.active) {
+                    this._draw();
+                    this._syncLoop();
+                }
+            } else {
+                this.gl = null;
+                this.program = null;
+                this.vao = null;
+                if (this.canvas) this.canvas.hidden = true;
+            }
+        };
+        this._listenersBound = false;
 
         this._init();
     }
 
-    _init() {
-        if (!this.canvas) return;
-        const gl = this.canvas.getContext('webgl2', {
+    _setupGL() {
+        if (!this.canvas) return false;
+        const gl = this.gl || this.canvas.getContext('webgl2', {
             alpha: false,
             antialias: false,
             depth: false,
             powerPreference: 'low-power',
             preserveDrawingBuffer: false,
         });
-        if (!gl) {
-            this.canvas.hidden = true;
-            return;
-        }
+        if (!gl) return false;
         const vs = this._compile(gl, gl.VERTEX_SHADER, VERT_SRC);
         const fs = this._compile(gl, gl.FRAGMENT_SHADER, FRAG_SRC);
-        if (!vs || !fs) {
-            this.canvas.hidden = true;
-            return;
-        }
+        if (!vs || !fs) return false;
         const prog = gl.createProgram();
         gl.attachShader(prog, vs);
         gl.attachShader(prog, fs);
@@ -147,8 +161,7 @@ export class FeltBackdrop {
         gl.deleteShader(fs);
         if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
             gl.deleteProgram(prog);
-            this.canvas.hidden = true;
-            return;
+            return false;
         }
         this.gl = gl;
         this.program = prog;
@@ -159,17 +172,22 @@ export class FeltBackdrop {
         this.uLo = gl.getUniformLocation(prog, 'lo');
         this.uMid = gl.getUniformLocation(prog, 'mid');
         this.uHi = gl.getUniformLocation(prog, 'hi');
+        return true;
+    }
 
-        this.canvas.addEventListener('webglcontextlost', (e) => {
-            e.preventDefault();
-            this._stop();
-        });
-        this.canvas.addEventListener('webglcontextrestored', () => {
-            this._init();
-        });
-
-        window.addEventListener('resize', this._boundResize, { passive: true });
-        document.addEventListener('visibilitychange', this._boundVis);
+    _init() {
+        if (!this.canvas) return;
+        if (!this._setupGL()) {
+            this.canvas.hidden = true;
+            return;
+        }
+        if (!this._listenersBound) {
+            this._listenersBound = true;
+            this.canvas.addEventListener('webglcontextlost', this._boundContextLost);
+            this.canvas.addEventListener('webglcontextrestored', this._boundContextRestored);
+            window.addEventListener('resize', this._boundResize, { passive: true });
+            document.addEventListener('visibilitychange', this._boundVis);
+        }
 
         this.resize();
         this.canvas.hidden = !this.active;
@@ -203,12 +221,12 @@ export class FeltBackdrop {
     setOptions({ theme, reducedMotion }) {
         if (typeof theme === 'string') {
             this.active = theme === 'balatro';
-            if (this.canvas) this.canvas.hidden = !this.active;
+            if (this.canvas) this.canvas.hidden = !this.active || !this.gl;
         }
         if (typeof reducedMotion === 'boolean') {
             this.reducedMotion = reducedMotion;
         }
-        if (!this.active) {
+        if (!this.active || !this.gl) {
             this._stop();
             return;
         }
@@ -245,7 +263,7 @@ export class FeltBackdrop {
     }
 
     _syncLoop() {
-        if (!this.gl || !this.active || this.reducedMotion || this.suspended || document.hidden) {
+        if (!this.gl || this.gl.isContextLost() || !this.active || this.reducedMotion || this.suspended || document.hidden) {
             this._stop();
             return;
         }
@@ -258,7 +276,7 @@ export class FeltBackdrop {
 
     _onFrame(now) {
         this._rafId = 0;
-        if (!this.gl || !this.active || this.reducedMotion || this.suspended || document.hidden) return;
+        if (!this.gl || this.gl.isContextLost() || !this.active || this.reducedMotion || this.suspended || document.hidden) return;
         const rawDt = (now - (this._lastMs || now)) * 0.001;
         this._lastMs = now;
         const dt = Math.min(0.05, Math.max(0, rawDt));
@@ -306,5 +324,23 @@ export class FeltBackdrop {
         gl.bindVertexArray(this.vao);
         gl.drawArrays(gl.TRIANGLES, 0, 3);
         gl.bindVertexArray(null);
+    }
+
+    destroy() {
+        this._stop();
+        if (this._listenersBound) {
+            this._listenersBound = false;
+            this.canvas?.removeEventListener('webglcontextlost', this._boundContextLost);
+            this.canvas?.removeEventListener('webglcontextrestored', this._boundContextRestored);
+            window.removeEventListener('resize', this._boundResize);
+            document.removeEventListener('visibilitychange', this._boundVis);
+        }
+        if (this.gl && !this.gl.isContextLost()) {
+            if (this.vao) this.gl.deleteVertexArray(this.vao);
+            if (this.program) this.gl.deleteProgram(this.program);
+        }
+        this.gl = null;
+        this.program = null;
+        this.vao = null;
     }
 }

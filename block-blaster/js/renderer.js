@@ -5,7 +5,7 @@
 import { getTheme } from './themes.js';
 import { isBitSet } from './wasm-bridge.js';
 
-const MAX_INSTANCES = 1536;
+const MAX_INSTANCES = 2048;
 const FLOATS_PER_INSTANCE = 12; // aRect(4), aColor(4), aStyle(4)
 const MAX_PARTICLES = 120;
 
@@ -58,19 +58,22 @@ export const CAMPAIGN_EFFECT_SPECS = CAMPAIGN_FX;
 
 function campaignTargets(kind, cells, opts, overlay) {
     const targets = [];
+    const safeCells = Array.isArray(cells) ? cells : [];
+    const safeOpts = opts && typeof opts === 'object' ? opts : {};
     const valid = n => Number.isInteger(n) && n >= 0 && n < 8;
-    for (const cell of cells) {
-        const x = Array.isArray(cell) ? cell[0] : cell?.x;
-        const y = Array.isArray(cell) ? cell[1] : cell?.y;
+    for (const cell of safeCells) {
+        if (!cell) continue;
+        const x = Array.isArray(cell) ? cell[0] : cell.x;
+        const y = Array.isArray(cell) ? cell[1] : cell.y;
         if (valid(x) && valid(y)) targets.push({ x, y });
     }
     if (kind === 'quadrant_shift') {
-        const q = opts.quadrant ?? opts.hotQuadrant ?? (targets.length ? null : overlay?.hotQuadrant);
+        const q = safeOpts.quadrant ?? safeOpts.hotQuadrant ?? (targets.length ? null : overlay?.hotQuadrant);
         if (valid(q) && q < 4) return [{ x: (q & 1) * 4 + 1.5, y: (q >> 1) * 4 + 1.5 }];
     }
     if (kind === 'pot_claim' && !targets.length) {
-        const lanes = opts.row != null || opts.col != null || opts.contestedRow != null || opts.contestedCol != null
-            ? opts : overlay;
+        const lanes = safeOpts.row != null || safeOpts.col != null || safeOpts.contestedRow != null || safeOpts.contestedCol != null
+            ? safeOpts : overlay;
         const row = lanes?.row ?? lanes?.contestedRow;
         const col = lanes?.col ?? lanes?.contestedCol;
         for (let i = 0; i < 8; i++) {
@@ -78,8 +81,8 @@ function campaignTargets(kind, cells, opts, overlay) {
             if (valid(col) && i !== row) targets.push({ x: col, y: i });
         }
     }
-    if (!targets.length && opts && typeof opts.lane === 'number' && opts.lane >= 0 && opts.lane <= 15) {
-        const l = opts.lane;
+    if (!targets.length && Number.isInteger(safeOpts.lane) && safeOpts.lane >= 0 && safeOpts.lane <= 15) {
+        const l = safeOpts.lane;
         for (let i = 0; i < 8; i++) {
             targets.push(l < 8 ? { x: i, y: l } : { x: l - 8, y: i });
         }
@@ -206,7 +209,8 @@ void main() {
         return;
     }
 
-    float d = sdRoundBox(p, halfSize, min(radius, min(halfSize.x, halfSize.y)));
+    float safeRadius = max(0.0, min(radius, min(halfSize.x, halfSize.y)));
+    float d = sdRoundBox(p, halfSize, safeRadius);
     float aa = max(fwidth(d), 0.75);
     float shapeAlpha = 1.0 - smoothstep(-aa * 0.5, aa * 0.5, d);
     if (shapeAlpha <= 0.002) discard;
@@ -234,10 +238,11 @@ void main() {
         float f = sdRoundBox(
             p + vec2(0.0, 0.5 * h),
             halfSize - vec2(0.0, 0.5 * h),
-            min(radius, 0.34 * vSize.y)
+            max(0.0, min(radius, 0.34 * vSize.y))
         );
         float face = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, f);
-        float edge = smoothstep(-0.085 * vSize.x, -0.012 * vSize.x, f);
+        float sx = max(vSize.x, 1.0);
+        float edge = smoothstep(-0.085 * sx, -0.012 * sx, f);
         float top = 1.0 - smoothstep(0.0, 0.32, vUv.y);
         float glint = 1.0 - smoothstep(
             0.012, 0.065,
@@ -342,6 +347,7 @@ export class StageRenderer {
         this.ctx2d = null;
         this.program = null;
         this.vao = null;
+        this.quadBuf = null;
         this.instanceBuf = null;
         this.instanceData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INSTANCE);
         this.instanceCount = 0;
@@ -443,6 +449,9 @@ export class StageRenderer {
     _fallbackToCanvas2D() {
         this.gl = null;
         this.program = null;
+        this.vao = null;
+        this.quadBuf = null;
+        this.instanceBuf = null;
         const canvas = this._createFreshCanvas();
         this.ctx2d = canvas.getContext('2d', { alpha: false });
         this.kind = 'canvas2d';
@@ -509,6 +518,7 @@ export class StageRenderer {
         gl.enable(gl.BLEND);
         gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
         this.vao = vao;
+        this.quadBuf = quadBuf;
         this.instanceBuf = instBuf;
         return true;
     }
@@ -566,7 +576,7 @@ export class StageRenderer {
         const rect = this.container.getBoundingClientRect();
         const w = Math.max(280, Math.floor(rect.width || 480));
         const h = Math.max(360, Math.floor(rect.height || 620));
-        this.dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.dpr = clamp(window.devicePixelRatio || 1, 1, 2);
         this.width = w;
         this.height = h;
         this.canvas.width = Math.round(w * this.dpr);
@@ -747,9 +757,19 @@ export class StageRenderer {
         if (this.campaignEffects.length >= 6) this.campaignEffects.shift();
         this.campaignEffects.push({ kind, spec, cx, cy, targets, particles, startMs: now });
         if (spec.shake) {
-            this.shakeMag = spec.shake;
-            this.shakeDurationMs = spec.shakeMs || (kind === 'detonate' ? 120 : 90);
-            this.shakeEndMs = now + this.shakeDurationMs;
+            const dur = spec.shakeMs || (kind === 'detonate' ? 120 : 90);
+            const end = now + dur;
+            if (now < this.shakeEndMs) {
+                this.shakeMag = Math.max(this.shakeMag, spec.shake);
+                if (end > this.shakeEndMs) {
+                    this.shakeEndMs = end;
+                    this.shakeDurationMs = Math.max(this.shakeDurationMs, dur);
+                }
+            } else {
+                this.shakeMag = spec.shake;
+                this.shakeDurationMs = dur;
+                this.shakeEndMs = end;
+            }
         }
         this.requestRender();
     }
@@ -790,6 +810,10 @@ export class StageRenderer {
 
     _onFrame(now) {
         this._rafId = 0;
+        if (this.kind === 'webgl2' && (!this.gl || this.gl.isContextLost())) {
+            this._dirty = false;
+            return;
+        }
         this._pruneEffects(now);
         this.render(now);
         this._dirty = false;
@@ -927,9 +951,12 @@ export class StageRenderer {
             const p = this.pieces[st.ghostAnchor.pieceId];
             if (p) {
                 for (const [dx, dy] of p.coords) {
-                    const bit = (st.ghostAnchor.y + dy) * 8 + (st.ghostAnchor.x + dx);
-                    if (bit < 32) ghostLo |= (1 << bit);
-                    else ghostHi |= (1 << (bit - 32));
+                    const gx = st.ghostAnchor.x + dx;
+                    const gy = st.ghostAnchor.y + dy;
+                    if (gx < 0 || gx > 7 || gy < 0 || gy > 7) continue;
+                    const bit = gy * 8 + gx;
+                    if (bit < 32) ghostLo = (ghostLo | (1 << bit)) >>> 0;
+                    else ghostHi = (ghostHi | (1 << (bit - 32))) >>> 0;
                 }
             }
         }
@@ -1046,7 +1073,7 @@ export class StageRenderer {
         scales.fill(1.0);
         for (let i = 0; i < this.settleCells.length; i++) {
             const sc = this.settleCells[i];
-            const t = Math.min(1, (now - sc.startMs) / 80);
+            const t = clamp((now - sc.startMs) / 80, 0, 1);
             scales[sc.bit] = 1.0 + 0.085 * (1 - t) * (1 - t);
         }
 
@@ -1231,7 +1258,7 @@ export class StageRenderer {
             if (p) {
                 const cIdx = (st.trayColors[drag.slot] || 0) % 6;
                 const col = T.pieceColors[cIdx];
-                const tScale = this.reducedMotion ? 1 : Math.min(1, (now - drag.startMs) / 38);
+                const tScale = this.reducedMotion ? 1 : clamp((now - drag.startMs) / 38, 0, 1);
                 const ease = 1 - (1 - tScale) * (1 - tScale);
                 const drawCell = cellSize * (0.72 + 0.28 * ease);
                 const drawGap = gap * (0.72 + 0.28 * ease);
@@ -1278,7 +1305,7 @@ export class StageRenderer {
         }
 
         for (const ring of this.allClearRings) {
-            const prog = Math.min(1, (now - ring.startMs) / 440);
+            const prog = clamp((now - ring.startMs) / 440, 0, 1);
             const rSize = L.boardSize * 1.45;
             const mixCol = [
                 T.accentMint[0] + (T.accentGold[0] - T.accentMint[0]) * prog,
@@ -1417,8 +1444,11 @@ export class StageRenderer {
 
         // 8-Friend Boss Lane Sheens (laneA / laneB: 0..7 = row y, 8..15 = col v-8, 255 = none)
         const bossKind = ov.bossKind | 0;
+        const bossFlags = ov.bossFlags | 0;
         const laneA = typeof ov.laneA === 'number' ? ov.laneA : 255;
         const laneB = typeof ov.laneB === 'number' ? ov.laneB : 255;
+        const cawaGoldDone = bossKind === 5 && (bossFlags & 1) !== 0;
+        const cawaCrimDone = bossKind === 5 && (bossFlags & 2) !== 0;
         const pushLaneWash = (lane, rgb) => {
             if (lane < 0 || lane > 15) return;
             const col = [rgb[0], rgb[1], rgb[2], (isLight ? 0.14 : 0.12) + 0.05 * pulse];
@@ -1428,26 +1458,28 @@ export class StageRenderer {
                 this._push(gridX + (lane - 8) * step, gridY - 1, cellSize, boardInner + 2, col, tileRadius, 3, -1, 0);
             }
         };
-        if (laneA >= 0 && laneA <= 15) {
+        if (laneA >= 0 && laneA <= 15 && !cawaGoldDone) {
             const rgbA = bossKind === 5 ? (isLight ? [0.85, 0.54, 0.04] : GOLD)
                 : bossKind === 6 ? (isLight ? [0.76, 0.46, 0.10] : BRASS)
                 : bossKind === 7 ? (isLight ? [0.04, 0.52, 0.88] : ELEC_BLUE)
                 : bossKind === 8 ? (isLight ? [0.04, 0.58, 0.78] : CYAN)
+                : bossKind === 9 ? (isLight ? [0.88, 0.40, 0.04] : AMBER)
                 : bossKind === 10 ? (isLight ? [0.72, 0.12, 0.76] : MAGENTA)
                 : GOLD;
             pushLaneWash(laneA, rgbA);
         }
-        if (laneB >= 0 && laneB <= 15) {
+        if (laneB >= 0 && laneB <= 15 && !cawaCrimDone) {
             const rgbB = bossKind === 5 ? (isLight ? [0.80, 0.12, 0.24] : [0.96, 0.22, 0.34])
                 : bossKind === 8 ? (isLight ? [0.85, 0.55, 0.04] : GOLD)
+                : bossKind === 9 ? (isLight ? [0.88, 0.40, 0.04] : AMBER)
                 : bossKind === 10 ? (isLight ? [0.04, 0.58, 0.78] : CYAN)
                 : RUBY;
             pushLaneWash(laneB, rgbB);
         }
 
         // Boss Telegraph Mask soft glow wash behind tiles
-        const marksLo = ov.bossMarksLo | 0;
-        const marksHi = ov.bossMarksHi | 0;
+        const marksLo = ov.bossMarksLo >>> 0;
+        const marksHi = ov.bossMarksHi >>> 0;
         if (marksLo !== 0 || marksHi !== 0) {
             const mRgb = bossKind === 4 ? (isLight ? [0.86, 0.16, 0.52] : PINK)
                 : bossKind === 5 ? (isLight ? [0.86, 0.52, 0.04] : GOLD)
@@ -1470,10 +1502,10 @@ export class StageRenderer {
         const { gridX, gridY, cellSize, gap } = L;
         const boardInner = cellSize * 8 + gap * 7;
         const isLight = T.id === 'light';
-        const relicsLo = ov.relicsLo | 0;
-        const relicsHi = ov.relicsHi | 0;
-        const gildedLo = ov.gildedLo | 0;
-        const gildedHi = ov.gildedHi | 0;
+        const relicsLo = ov.relicsLo >>> 0;
+        const relicsHi = ov.relicsHi >>> 0;
+        const gildedLo = ov.gildedLo >>> 0;
+        const gildedHi = ov.gildedHi >>> 0;
         const hasRelics = relicsLo !== 0 || relicsHi !== 0;
         const hasGilded = gildedLo !== 0 || gildedHi !== 0;
 
@@ -1611,12 +1643,12 @@ export class StageRenderer {
     }
 
     _pushBossTileOverlays(st, ov, T, L, tileRadius, step, scales, pulse, now) {
-        const hazardLo = ov.hazardLo | 0;
-        const hazardHi = ov.hazardHi | 0;
-        const armorLo = ov.armorLo | 0;
-        const armorHi = ov.armorHi | 0;
-        const marksLo = ov.bossMarksLo | 0;
-        const marksHi = ov.bossMarksHi | 0;
+        const hazardLo = ov.hazardLo >>> 0;
+        const hazardHi = ov.hazardHi >>> 0;
+        const armorLo = ov.armorLo >>> 0;
+        const armorHi = ov.armorHi >>> 0;
+        const marksLo = ov.bossMarksLo >>> 0;
+        const marksHi = ov.bossMarksHi >>> 0;
         const laneA = typeof ov.laneA === 'number' ? ov.laneA : 255;
         const laneB = typeof ov.laneB === 'number' ? ov.laneB : 255;
         const hasHazard = hazardLo !== 0 || hazardHi !== 0;
@@ -1633,9 +1665,11 @@ export class StageRenderer {
         const bossKind = ov.bossKind | 0;
         const bossPhase = ov.bossPhase | 0;
         const bossFlags = ov.bossFlags | 0;
-        const relicsLo = ov.relicsLo | 0;
-        const relicsHi = ov.relicsHi | 0;
+        const relicsLo = ov.relicsLo >>> 0;
+        const relicsHi = ov.relicsHi >>> 0;
         const preview = st.preview && st.preview.valid ? st.preview : null;
+        const skillClearRows = ov.skillPreview ? (ov.skillPreview.clearedRows | 0) : 0;
+        const skillClearCols = ov.skillPreview ? (ov.skillPreview.clearedCols | 0) : 0;
 
         // 1. Boss-owned hazard cells (distinct per bossKind) & Armored reinforced cells
         if (hasHazard || hasArmor) {
@@ -1656,7 +1690,11 @@ export class StageRenderer {
                 const cx = rx + sz * 0.5;
                 const cy = ry + sz * 0.5;
 
-                if (isHazard) {
+                // Dada's armored cells are 2-hit Armored Iron Blocks, distinct from unarmored
+                // Vault Seals (P1) and Shadow Soldiers (P2) which gate Iron Aegis / healing.
+                const drawHazardSkin = isHazard && !(bossKind === 7 && isArmored);
+
+                if (drawHazardSkin) {
                     if (bossKind === 6) {
                         // Ari: Brass Gear Relays — burnished brass border + bright cyan spark diamond core
                         const brassRim = isLight ? [0.74, 0.46, 0.08, 0.98] : [0.92, 0.68, 0.24, 0.98];
@@ -1710,8 +1748,8 @@ export class StageRenderer {
                         this._push(rx + sz - glintSz * 1.15, ry + glintSz * 0.18, glintSz, glintSz, [1.0, 0.96, 0.68, 0.92], 0, 5, -1, 0);
                         const coreSz = Math.max(5, sz * 0.20);
                         this._push(cx - coreSz * 0.5, cy - coreSz * 0.5, coreSz, coreSz, [1.0, 0.64, 0.12, 0.95], 0, 5, -1, 0);
-                    } else if (bossKind === 9) {
-                        // Ico: Titan Blocks — dark obsidian-amber heavy border + molten orange core pip
+                    } else if (bossKind === 9 && !isArmored) {
+                        // Ico: Unarmored Titan Block fallback
                         const obRim = [0.10, 0.06, 0.05, 0.98];
                         const titanAmb = isLight ? [0.86, 0.36, 0.04, 0.98] : [1.0, 0.54, 0.10, 0.98];
                         this._push(rx - 0.5, ry - 0.5, sz + 1, sz + 1, obRim, tileRadius, 0, -1, 3.8);
@@ -1722,7 +1760,7 @@ export class StageRenderer {
                         this._push(cx - coreBack * 0.5, cy - coreBack * 0.5, coreBack, coreBack, obRim, 0, 5, -1, 0);
                         this._push(cx - coreMolten * 0.5, cy - coreMolten * 0.5, coreMolten, coreMolten, [1.0, 0.44, 0.06, 0.98], 0, 5, -1, 0);
                         this._push(cx - coreHot * 0.5, cy - coreHot * 0.5, coreHot, coreHot, [1.0, 0.92, 0.62, 1.0], 0, 5, -1, 0);
-                    } else {
+                    } else if (bossKind !== 9) {
                         // Default hazard: crimson-brass tactical border
                         const crim = isLight ? [0.78, 0.12, 0.22, 0.98] : [0.92, 0.20, 0.32, 0.98];
                         const brass = isLight ? [0.82, 0.52, 0.06, 0.98] : [0.98, 0.80, 0.32, 0.96];
@@ -1735,11 +1773,28 @@ export class StageRenderer {
 
                 if (isArmored) {
                     // Armored / Reinforced Cells: crisp thick dark gunmetal riveted double-frame + 4 corner rivet pips
-                    const gunmetal = isLight ? [0.16, 0.20, 0.26, 0.98] : [0.11, 0.14, 0.19, 0.98];
-                    const steelHi = isLight ? [0.42, 0.50, 0.62, 0.98] : (isHC ? [0.84, 0.92, 1.0, 0.98] : [0.68, 0.76, 0.86, 0.96]);
-                    const rivetCol = isLight ? [0.90, 0.94, 0.98, 1.0] : [0.88, 0.94, 1.0, 0.98];
-                    this._push(rx - 0.5, ry - 0.5, sz + 1, sz + 1, gunmetal, tileRadius, 0, -1, 3.8);
-                    this._push(rx + 2.8, ry + 2.8, Math.max(2, sz - 5.6), Math.max(2, sz - 5.6), steelHi, Math.max(1.5, tileRadius - 1.5), 0, -1, 1.6);
+                    const isIcoTitan = bossKind === 9 && isHazard;
+                    const gunmetal = isIcoTitan
+                        ? [0.10, 0.06, 0.05, 0.98]
+                        : (isLight ? [0.16, 0.20, 0.26, 0.98] : [0.11, 0.14, 0.19, 0.98]);
+                    const steelHi = isIcoTitan
+                        ? (isLight ? [0.86, 0.36, 0.04, 0.98] : [1.0, 0.54, 0.10, 0.98])
+                        : (isLight ? [0.42, 0.50, 0.62, 0.98] : (isHC ? [0.84, 0.92, 1.0, 0.98] : [0.68, 0.76, 0.86, 0.96]));
+                    const rivetCol = isIcoTitan
+                        ? [1.0, 0.86, 0.42, 1.0]
+                        : (isLight ? [0.90, 0.94, 0.98, 1.0] : [0.88, 0.94, 1.0, 0.98]);
+                    this._push(rx - 0.5, ry - 0.5, sz + 1, sz + 1, gunmetal, tileRadius, 0, -1, 3.6);
+                    this._push(rx + 2.8, ry + 2.8, Math.max(2, sz - 5.6), Math.max(2, sz - 5.6), steelHi, Math.max(1.5, tileRadius - 1.5), 0, -1, isIcoTitan ? 2.0 : 1.6);
+
+                    if (isIcoTitan) {
+                        // Molten Titan core framed inside the armored obsidian-amber shell
+                        const coreBack = Math.max(9.5, sz * 0.40);
+                        const coreMolten = Math.max(6.2, sz * 0.26);
+                        const coreHot = Math.max(3.2, sz * 0.13);
+                        this._push(cx - coreBack * 0.5, cy - coreBack * 0.5, coreBack, coreBack, gunmetal, 0, 5, -1, 0);
+                        this._push(cx - coreMolten * 0.5, cy - coreMolten * 0.5, coreMolten, coreMolten, [1.0, 0.44, 0.06, 0.98], 0, 5, -1, 0);
+                        this._push(cx - coreHot * 0.5, cy - coreHot * 0.5, coreHot, coreHot, [1.0, 0.92, 0.62, 1.0], 0, 5, -1, 0);
+                    }
 
                     const rSz = Math.max(4.4, sz * 0.14);
                     const rBack = rSz + 2.0;
@@ -1757,11 +1812,19 @@ export class StageRenderer {
                         this._push(px - rSz * 0.5, py - rSz * 0.5, rSz, rSz, rivetCol, 0, 5, -1, 0);
                     }
 
-                    // If a hover placement will clear this line, indicate armor will crack (1st hit) instead of vanishing
-                    if (preview && isBitSet(preview.clearedMaskLo, preview.clearedMaskHi, bit)) {
-                        const crkCol = [1.0, 0.92, 0.52, 0.96];
+                    // If a hover placement or Mortar clear will hit this line, indicate armor will crack (1st hit) instead of vanishing
+                    const willCrack = (preview && isBitSet(preview.clearedMaskLo, preview.clearedMaskHi, bit))
+                        || ((skillClearRows & (1 << gy)) !== 0)
+                        || ((skillClearCols & (1 << gx)) !== 0);
+                    if (willCrack) {
+                        const crkBack = [0.12, 0.08, 0.04, 0.92];
+                        const crkCol = [1.0, 0.92, 0.52, 0.98];
                         const seg = Math.max(4.5, sz * 0.14);
+                        const segBack = seg + 2.2;
                         const stepCrk = seg * 0.78;
+                        this._push(cx - stepCrk - segBack * 0.5, cy - stepCrk - segBack * 0.5, segBack, segBack, crkBack, 0, 5, -1, 0);
+                        this._push(cx - segBack * 0.5, cy - segBack * 0.5, segBack, segBack, crkBack, 0, 5, -1, 0);
+                        this._push(cx + stepCrk - segBack * 0.5, cy + stepCrk - segBack * 0.5, segBack, segBack, crkBack, 0, 5, -1, 0);
                         this._push(cx - stepCrk - seg * 0.5, cy - stepCrk - seg * 0.5, seg, seg, crkCol, 0, 5, -1, 0);
                         this._push(cx - seg * 0.5, cy - seg * 0.5, seg, seg, [1.0, 1.0, 0.92, 1.0], 0, 5, -1, 0);
                         this._push(cx + stepCrk - seg * 0.5, cy + stepCrk - seg * 0.5, seg, seg, crkCol, 0, 5, -1, 0);
@@ -1784,22 +1847,40 @@ export class StageRenderer {
                 const cy = ry + cellSize * 0.5;
 
                 if (bossKind === 4) {
-                    // Isa Nudge: pink-gold double frame + diamond flourish
+                    // Isa Nudge: occupied source gets solid pink-gold double frame; empty dest gets bracketed landing zone
+                    const isSource = isBitSet(st.boardLo, st.boardHi, bit);
                     const outer = isLight ? [0.84, 0.14, 0.50, pAlpha] : [1.0, 0.42, 0.76, pAlpha];
                     const inner = isLight ? [0.86, 0.54, 0.04, pInner] : [1.0, 0.84, 0.36, pInner];
-                    this._push(rx, ry, cellSize, cellSize, outer, tileRadius, 0, -1, 2.4);
-                    this._push(rx + 2.8, ry + 2.8, Math.max(2, cellSize - 5.6), Math.max(2, cellSize - 5.6), inner, Math.max(1.5, tileRadius - 1.5), 0, -1, 1.5);
-                    const pip = Math.max(6.5, cellSize * 0.22);
-                    this._push(cx - pip * 0.5, cy - pip * 0.5, pip, pip, outer, 0, 5, -1, 0);
+                    if (isSource) {
+                        this._push(rx, ry, cellSize, cellSize, outer, tileRadius, 0, -1, 2.4);
+                        this._push(rx + 2.8, ry + 2.8, Math.max(2, cellSize - 5.6), Math.max(2, cellSize - 5.6), inner, Math.max(1.5, tileRadius - 1.5), 0, -1, 1.5);
+                        const pip = Math.max(6.5, cellSize * 0.22);
+                        this._push(cx - pip * 0.5, cy - pip * 0.5, pip, pip, outer, 0, 5, -1, 0);
+                    } else {
+                        const arm = Math.max(6.5, cellSize * 0.28);
+                        const th = 2.4;
+                        this._push(rx, ry, arm, th, outer, 1, 0, -1, 0);
+                        this._push(rx, ry, th, arm, outer, 1, 0, -1, 0);
+                        this._push(rx + cellSize - arm, ry, arm, th, outer, 1, 0, -1, 0);
+                        this._push(rx + cellSize - th, ry, th, arm, outer, 1, 0, -1, 0);
+                        this._push(rx, ry + cellSize - th, arm, th, outer, 1, 0, -1, 0);
+                        this._push(rx, ry + cellSize - arm, th, arm, outer, 1, 0, -1, 0);
+                        this._push(rx + cellSize - arm, ry + cellSize - th, arm, th, outer, 1, 0, -1, 0);
+                        this._push(rx + cellSize - th, ry + cellSize - arm, th, arm, outer, 1, 0, -1, 0);
+                        const pip = Math.max(5.5, cellSize * 0.18);
+                        this._push(cx - pip * 0.5, cy - pip * 0.5, pip, pip, inner, 0, 5, -1, 0);
+                    }
                 } else if (bossKind === 5) {
-                    // Cawa Pivot Square: glowing gold/crimson frame + crisp cross-diamond
-                    const gold = isLight ? [0.86, 0.54, 0.04, pAlpha] : [1.0, 0.84, 0.28, pAlpha];
-                    const crim = isLight ? [0.80, 0.12, 0.24, pInner] : [0.98, 0.24, 0.36, pInner];
+                    // Caua Pivot Square: glowing gold/crimson frame + crisp cross-diamond (dimmed once one half is already cleared)
+                    const halfDone = (bossFlags & 3) !== 0;
+                    const mult = halfDone ? 0.45 : 1.0;
+                    const gold = isLight ? [0.86, 0.54, 0.04, pAlpha * mult] : [1.0, 0.84, 0.28, pAlpha * mult];
+                    const crim = isLight ? [0.80, 0.12, 0.24, pInner * mult] : [0.98, 0.24, 0.36, pInner * mult];
                     this._push(rx - 0.5, ry - 0.5, cellSize + 1, cellSize + 1, gold, tileRadius, 0, -1, 2.5);
                     this._push(rx + 2.6, ry + 2.6, Math.max(2, cellSize - 5.2), Math.max(2, cellSize - 5.2), crim, Math.max(1.5, tileRadius - 1.5), 0, -1, 1.6);
                     const d = Math.max(5.5, cellSize * 0.16);
                     const off = d * 0.62;
-                    this._push(cx - d * 0.5, cy - d * 0.5, d, d, [1.0, 0.96, 0.74, pAlpha], 0, 5, -1, 0);
+                    this._push(cx - d * 0.5, cy - d * 0.5, d, d, [1.0, 0.96, 0.74, pAlpha * mult], 0, 5, -1, 0);
                     this._push(cx - off - d * 0.5, cy - off - d * 0.5, d, d, crim, 0, 5, -1, 0);
                     this._push(cx + off - d * 0.5, cy - off - d * 0.5, d, d, crim, 0, 5, -1, 0);
                     this._push(cx - off - d * 0.5, cy + off - d * 0.5, d, d, crim, 0, 5, -1, 0);
@@ -1913,9 +1994,12 @@ export class StageRenderer {
             }
         };
 
-        if (hasLaneA) {
+        const cawaGoldDone = bossKind === 5 && (bossFlags & 1) !== 0;
+        const cawaCrimDone = bossKind === 5 && (bossFlags & 2) !== 0;
+
+        if (hasLaneA && !cawaGoldDone) {
             if (bossKind === 5) {
-                // Cawa: shimmering Gold Row
+                // Caua: shimmering Gold Row
                 pushBossLane(laneA, isLight ? [0.85, 0.55, 0.04] : GOLD, isLight ? [0.92, 0.64, 0.08] : GLINT);
             } else if (bossKind === 6) {
                 // Ari: Brass Conveyor Row with directional chevron pips (bossFlags & 1: 0=right, 1=left)
@@ -1926,6 +2010,9 @@ export class StageRenderer {
             } else if (bossKind === 8) {
                 // Stefano: Ricochet Cyan-Gold Lane
                 pushBossLane(laneA, isLight ? [0.02, 0.58, 0.80] : CYAN, isLight ? [0.86, 0.55, 0.04] : GOLD);
+            } else if (bossKind === 9) {
+                // Ico: Blazing Amber 2-Lane Colossal Strike Band (laneA)
+                pushBossLane(laneA, isLight ? [0.86, 0.36, 0.02] : AMBER, isLight ? [0.92, 0.62, 0.06] : [1.0, 0.86, 0.32]);
             } else if (bossKind === 10) {
                 // Ferdi: Lane-Flip Magenta-Cyan Lane
                 pushBossLane(laneA, isLight ? [0.74, 0.12, 0.76] : MAGENTA, isLight ? [0.02, 0.58, 0.80] : CYAN);
@@ -1933,13 +2020,16 @@ export class StageRenderer {
                 pushBossLane(laneA, isLight ? [0.85, 0.55, 0.04] : GOLD, isLight ? [0.04, 0.54, 0.86] : CYAN);
             }
         }
-        if (hasLaneB) {
+        if (hasLaneB && !cawaCrimDone) {
             if (bossKind === 5) {
-                // Cawa: bold Crimson Column
+                // Caua: bold Crimson Column
                 pushBossLane(laneB, isLight ? [0.80, 0.10, 0.22] : [0.96, 0.20, 0.34], isLight ? [0.88, 0.22, 0.32] : [1.0, 0.45, 0.52]);
             } else if (bossKind === 8) {
                 // Stefano: Ricochet secondary Gold-Cyan Lane
                 pushBossLane(laneB, isLight ? [0.86, 0.55, 0.04] : GOLD, isLight ? [0.02, 0.58, 0.80] : CYAN);
+            } else if (bossKind === 9) {
+                // Ico: Blazing Amber 2-Lane Colossal Strike Band (laneB)
+                pushBossLane(laneB, isLight ? [0.86, 0.36, 0.02] : AMBER, isLight ? [0.92, 0.62, 0.06] : [1.0, 0.86, 0.32]);
             } else if (bossKind === 10) {
                 // Ferdi: Lane-Flip secondary Cyan-Magenta Lane
                 pushBossLane(laneB, isLight ? [0.02, 0.58, 0.80] : CYAN, isLight ? [0.74, 0.12, 0.76] : MAGENTA);
@@ -2201,32 +2291,46 @@ export class StageRenderer {
                 const pid = Math.round(d[o + 10]);
                 const extra = d[o + 11];
 
+                if (w <= 0 || h <= 0 || a <= 0.002) continue;
+
                 if (kind === 4) {
                     const campaign = rad > 0;
+                    const arcR = Math.max(0, campaign ? extra : w * 0.5 * extra);
+                    if (arcR <= 0) continue;
                     ctx.beginPath();
-                    ctx.arc(x + w * 0.5, y + h * 0.5, campaign ? extra : w * 0.5 * extra, 0, Math.PI * 2);
-                    ctx.strokeStyle = `rgba(${r},${g},${b},${campaign ? a : (1 - extra) * a})`;
+                    ctx.arc(x + w * 0.5, y + h * 0.5, arcR, 0, Math.PI * 2);
+                    ctx.strokeStyle = `rgba(${r},${g},${b},${campaign ? a : Math.max(0, 1 - extra) * a})`;
                     ctx.lineWidth = campaign ? 2 * rad : 6;
                     ctx.stroke();
                     continue;
                 }
                 if (kind === 5) {
+                    const s = Math.min(w, h) * 0.7071;
                     ctx.save();
                     ctx.translate(x + w * 0.5, y + h * 0.5);
                     ctx.rotate(Math.PI / 4);
                     ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
-                    ctx.fillRect(-w * 0.35, -h * 0.35, w * 0.7, h * 0.7);
+                    ctx.fillRect(-s * 0.5, -s * 0.5, s, s);
                     ctx.restore();
                     continue;
                 }
 
-                ctx.beginPath();
-                ctx.roundRect(x, y, w, h, Math.min(rad, w * 0.5, h * 0.5));
                 if (kind === 0 && extra > 0.5) {
+                    // Match WebGL2 inner-aligned stroke so concentric boss/armor/relic frames never bleed outward
+                    const lw = Math.min(extra, w * 0.5, h * 0.5);
+                    const half = lw * 0.5;
+                    const iw = Math.max(0, w - lw);
+                    const ih = Math.max(0, h - lw);
+                    const ir = Math.max(0, Math.min(rad - half, iw * 0.5, ih * 0.5));
+                    ctx.beginPath();
+                    ctx.roundRect(x + half, y + half, iw, ih, ir);
                     ctx.strokeStyle = `rgba(${r},${g},${b},${a})`;
-                    ctx.lineWidth = extra;
+                    ctx.lineWidth = lw;
                     ctx.stroke();
                 } else {
+                    const rr = Math.max(0, Math.min(rad, w * 0.5, h * 0.5));
+                    ctx.beginPath();
+                    ctx.roundRect(x, y, w, h, rr);
                     ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
                     ctx.fill();
                     if (kind === 2) {
@@ -2235,6 +2339,10 @@ export class StageRenderer {
                         ctx.fillRect(x + 2, y + h - lip, Math.max(0, w - 4), lip);
                         ctx.fillStyle = `rgba(255,255,255,${0.24 * a})`;
                         ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), Math.max(2, h * 0.16));
+                        if (extra > 0.01) {
+                            ctx.fillStyle = `rgba(255,255,255,${Math.min(0.42, extra * 0.32) * a})`;
+                            ctx.fill();
+                        }
                         if (pid >= 0) {
                             this._draw2DPattern(ctx, x, y, w, h, pid, a);
                         }
@@ -2309,9 +2417,22 @@ export class StageRenderer {
 
     destroy() {
         this._stopLoop();
+        if (this.gl && !this.gl.isContextLost()) {
+            if (this.vao) this.gl.deleteVertexArray(this.vao);
+            if (this.quadBuf) this.gl.deleteBuffer(this.quadBuf);
+            if (this.instanceBuf) this.gl.deleteBuffer(this.instanceBuf);
+            if (this.program) this.gl.deleteProgram(this.program);
+        }
+        this.gl = null;
+        this.program = null;
+        this.vao = null;
+        this.quadBuf = null;
+        this.instanceBuf = null;
+        this.ctx2d = null;
         if (this.canvas && this.canvas.parentNode) {
             this.canvas.parentNode.removeChild(this.canvas);
         }
+        this.canvas = null;
     }
 }
 
@@ -2337,12 +2458,28 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
         meta.rafId = 0;
     }
 
-    const boardLo = snap.boardLo | 0;
-    const boardHi = snap.boardHi | 0;
-    const relicsLo = snap.relicsLo | 0;
-    const relicsHi = snap.relicsHi | 0;
-    const gildedLo = snap.gildedLo | 0;
-    const gildedHi = snap.gildedHi | 0;
+    const boardLo = snap.boardLo >>> 0;
+    const boardHi = snap.boardHi >>> 0;
+    const relicsLo = snap.relicsLo >>> 0;
+    const relicsHi = snap.relicsHi >>> 0;
+    const gildedLo = snap.gildedLo >>> 0;
+    const gildedHi = snap.gildedHi >>> 0;
+    const hazardLo = (snap.hazardLo ?? snap.boss?.hazardLo ?? 0) >>> 0;
+    const hazardHi = (snap.hazardHi ?? snap.boss?.hazardHi ?? 0) >>> 0;
+    const armorLo = (snap.armorLo ?? snap.boss?.armorLo ?? 0) >>> 0;
+    const armorHi = (snap.armorHi ?? snap.boss?.armorHi ?? 0) >>> 0;
+    const marksLo = (snap.bossMarksLo ?? snap.boss?.marksLo ?? 0) >>> 0;
+    const marksHi = (snap.bossMarksHi ?? snap.boss?.marksHi ?? 0) >>> 0;
+    const bossKind = (snap.bossKind ?? 0) | 0;
+    const bossPhase = (snap.bossPhase ?? snap.boss?.phase ?? 0) | 0;
+    const bossFlags = (snap.bossFlags ?? snap.boss?.flags ?? 0) | 0;
+    const rawLaneA = snap.laneA ?? snap.boss?.laneA ?? 255;
+    const rawLaneB = snap.laneB ?? snap.boss?.laneB ?? 255;
+    const laneA = (typeof rawLaneA === 'number' && rawLaneA >= 0 && rawLaneA <= 15 && !(bossKind === 5 && (bossFlags & 1) !== 0)) ? rawLaneA : -1;
+    const laneB = (typeof rawLaneB === 'number' && rawLaneB >= 0 && rawLaneB <= 15 && !(bossKind === 5 && (bossFlags & 2) !== 0)) ? rawLaneB : -1;
+    const hasHazard = hazardLo !== 0 || hazardHi !== 0;
+    const hasArmor = armorLo !== 0 || armorHi !== 0;
+    const hasMarks = marksLo !== 0 || marksHi !== 0;
     const lastCells = Array.isArray(snap.lastMoveCells) && snap.lastMoveCells.length > 0 ? snap.lastMoveCells : null;
 
     let flashAlpha = 0;
@@ -2370,12 +2507,14 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
 
     const w = canvas.width;
     const h = canvas.height;
+    if (w <= 0 || h <= 0) return;
     const size = Math.min(w, h);
     const ox = Math.floor((w - size) * 0.5);
     const oy = Math.floor((h - size) * 0.5);
     const pad = Math.max(7, Math.round(size * 0.055));
     const gap = Math.max(1.5, Math.round(size * 0.013));
     const cell = (size - pad * 2 - gap * 7) / 8;
+    if (cell <= 0) return;
     const step = cell + gap;
     const gridX = ox + pad;
     const gridY = oy + pad;
@@ -2422,10 +2561,46 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
         ctx.fillRect(gridX + potCol * step, gridY, cell, boardInner);
     }
 
-    // 64 cells: sockets, occupied enamel tiles in theme colors, Relic crimson-gold seals, Gilded glints
+    // Boss Lane washes (behind tiles, e.g., Stefano Ricochet, Caua Gold/Crimson, Ico Strike Band)
+    const drawMiniLaneWash = (lane, fillCss) => {
+        if (lane < 0 || lane > 15) return;
+        ctx.fillStyle = fillCss;
+        if (lane < 8) ctx.fillRect(gridX, gridY + lane * step, boardInner, cell);
+        else ctx.fillRect(gridX + (lane - 8) * step, gridY, cell, boardInner);
+    };
+    if (laneA >= 0) {
+        const fillA = bossKind === 6 ? (isLight ? 'rgba(194, 117, 25, 0.18)' : 'rgba(230, 168, 56, 0.18)')
+            : bossKind === 7 ? (isLight ? 'rgba(10, 132, 224, 0.18)' : 'rgba(46, 184, 255, 0.18)')
+            : bossKind === 8 ? (isLight ? 'rgba(8, 148, 200, 0.18)' : 'rgba(56, 240, 255, 0.18)')
+            : bossKind === 9 ? (isLight ? 'rgba(224, 102, 10, 0.20)' : 'rgba(255, 143, 20, 0.20)')
+            : bossKind === 10 ? (isLight ? 'rgba(184, 30, 194, 0.18)' : 'rgba(240, 72, 245, 0.18)')
+            : (isLight ? 'rgba(217, 119, 6, 0.16)' : 'rgba(255, 211, 109, 0.16)');
+        drawMiniLaneWash(laneA, fillA);
+    }
+    if (laneB >= 0) {
+        const fillB = bossKind === 5 ? (isLight ? 'rgba(204, 30, 61, 0.18)' : 'rgba(245, 56, 87, 0.18)')
+            : bossKind === 8 ? (isLight ? 'rgba(217, 140, 10, 0.18)' : 'rgba(255, 207, 54, 0.18)')
+            : bossKind === 9 ? (isLight ? 'rgba(224, 102, 10, 0.20)' : 'rgba(255, 143, 20, 0.20)')
+            : bossKind === 10 ? (isLight ? 'rgba(8, 148, 200, 0.18)' : 'rgba(56, 240, 255, 0.18)')
+            : (isLight ? 'rgba(204, 30, 61, 0.16)' : 'rgba(235, 24, 56, 0.16)');
+        drawMiniLaneWash(laneB, fillB);
+    }
+
+    // 64 cells: sockets, occupied enamel tiles in theme colors, Relics, Boss Hazards, Armor, Gilded
     const colors = snap.cellColors;
     const goldHex = isLight ? '#D97706' : '#FFD36D';
     const crimsonHex = isLight ? '#C81E38' : '#F02E4C';
+
+    const drawMiniDiamond = (mx, my, r, fill) => {
+        ctx.fillStyle = fill;
+        ctx.beginPath();
+        ctx.moveTo(mx, my - r);
+        ctx.lineTo(mx + r, my);
+        ctx.lineTo(mx, my + r);
+        ctx.lineTo(mx - r, my);
+        ctx.closePath();
+        ctx.fill();
+    };
 
     for (let y = 0; y < 8; y++) {
         for (let x = 0; x < 8; x++) {
@@ -2433,6 +2608,8 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
             const filled = isBitSet(boardLo, boardHi, bit);
             const cx = gridX + x * step;
             const cy = gridY + y * step;
+            const mx = cx + cell * 0.5;
+            const my = cy + cell * 0.5;
 
             ctx.fillStyle = filled
                 ? (colors ? (T.pieceColorsHex[(colors[bit] || 0) % 6] || T.miniOccupiedHex) : T.miniOccupiedHex)
@@ -2450,7 +2627,11 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
             ctx.fillStyle = 'rgba(255,255,255,0.26)';
             ctx.fillRect(cx + 1, cy + 0.8, Math.max(0, cell - 2), Math.max(1.2, cell * 0.16));
 
-            if (isBitSet(relicsLo, relicsHi, bit)) {
+            const isRelic = isBitSet(relicsLo, relicsHi, bit);
+            const isHazard = !isRelic && hasHazard && isBitSet(hazardLo, hazardHi, bit);
+            const isArmored = hasArmor && isBitSet(armorLo, armorHi, bit);
+
+            if (isRelic) {
                 // Relic crimson-gold seal
                 ctx.strokeStyle = crimsonHex;
                 ctx.lineWidth = Math.max(1.6, cell * 0.13);
@@ -2458,27 +2639,28 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
                 ctx.roundRect(cx + 0.6, cy + 0.6, cell - 1.2, cell - 1.2, cellRad);
                 ctx.stroke();
 
-                const mx = cx + cell * 0.5;
-                const my = cy + cell * 0.5;
-                const dOuter = Math.max(3, cell * 0.28);
-                const dInner = Math.max(2, cell * 0.18);
-                ctx.fillStyle = crimsonHex;
+                drawMiniDiamond(mx, my, Math.max(3, cell * 0.28), crimsonHex);
+                drawMiniDiamond(mx, my, Math.max(2, cell * 0.18), '#FFE478');
+            } else if (isHazard && !(bossKind === 7 && isArmored)) {
+                // Per-boss hazard badge on rival mini-board
+                const hBorder = bossKind === 6 ? (isLight ? '#BC7514' : '#EBA83A')
+                    : (bossKind === 7 && bossPhase === 2) ? (isLight ? '#7A29E0' : '#A34DFF')
+                    : bossKind === 7 ? (isLight ? '#0D9452' : '#29E07A')
+                    : bossKind === 8 ? (isLight ? '#C72E14' : '#F04724')
+                    : bossKind === 9 ? (isLight ? '#DB5C0A' : '#FF8A1A')
+                    : crimsonHex;
+                const hCore = bossKind === 6 ? '#3DF5FF'
+                    : (bossKind === 7 && bossPhase === 2) ? '#3DF5FF'
+                    : bossKind === 7 ? '#47FFA3'
+                    : bossKind === 8 ? '#FFD36D'
+                    : bossKind === 9 ? '#FF7010'
+                    : goldHex;
+                ctx.strokeStyle = hBorder;
+                ctx.lineWidth = Math.max(1.5, cell * 0.13);
                 ctx.beginPath();
-                ctx.moveTo(mx, my - dOuter);
-                ctx.lineTo(mx + dOuter, my);
-                ctx.lineTo(mx, my + dOuter);
-                ctx.lineTo(mx - dOuter, my);
-                ctx.closePath();
-                ctx.fill();
-
-                ctx.fillStyle = '#FFE478';
-                ctx.beginPath();
-                ctx.moveTo(mx, my - dInner);
-                ctx.lineTo(mx + dInner, my);
-                ctx.lineTo(mx, my + dInner);
-                ctx.lineTo(mx - dInner, my);
-                ctx.closePath();
-                ctx.fill();
+                ctx.roundRect(cx + 0.7, cy + 0.7, cell - 1.4, cell - 1.4, cellRad);
+                ctx.stroke();
+                drawMiniDiamond(mx, my, Math.max(2.2, cell * 0.22), hCore);
             } else if (isBitSet(gildedLo, gildedHi, bit)) {
                 ctx.strokeStyle = goldHex;
                 ctx.lineWidth = 1.4;
@@ -2486,6 +2668,51 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
                 ctx.roundRect(cx + 0.5, cy + 0.5, cell - 1, cell - 1, cellRad);
                 ctx.stroke();
             }
+
+            if (isArmored) {
+                // Riveted gunmetal-steel armor frame visible even at mini-board scale
+                const gunmetalHex = isLight ? '#293342' : '#1C2430';
+                const steelHex = (bossKind === 9 && isHazard)
+                    ? (isLight ? '#DB5C0A' : '#FF8A1A')
+                    : (isLight ? '#6B809E' : '#ADC2DB');
+                ctx.strokeStyle = gunmetalHex;
+                ctx.lineWidth = Math.max(1.8, cell * 0.16);
+                ctx.beginPath();
+                ctx.roundRect(cx + 0.6, cy + 0.6, cell - 1.2, cell - 1.2, cellRad);
+                ctx.stroke();
+                ctx.strokeStyle = steelHex;
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.roundRect(cx + 1.8, cy + 1.8, Math.max(1, cell - 3.6), Math.max(1, cell - 3.6), Math.max(0.5, cellRad - 0.5));
+                ctx.stroke();
+                const rv = Math.max(1.2, cell * 0.08);
+                const ins = Math.max(2, cell * 0.18);
+                ctx.fillStyle = '#E5F0FF';
+                ctx.fillRect(cx + ins - rv * 0.5, cy + ins - rv * 0.5, rv, rv);
+                ctx.fillRect(cx + cell - ins - rv * 0.5, cy + ins - rv * 0.5, rv, rv);
+                ctx.fillRect(cx + ins - rv * 0.5, cy + cell - ins - rv * 0.5, rv, rv);
+                ctx.fillRect(cx + cell - ins - rv * 0.5, cy + cell - ins - rv * 0.5, rv, rv);
+            }
+        }
+    }
+
+    // Boss Telegraph Marks on rival mini-board (e.g., Stefano 2x2 Meteor Crater)
+    if (hasMarks) {
+        const markStroke = bossKind === 4 ? (isLight ? '#D62480' : '#FF6BC2')
+            : bossKind === 5 ? goldHex
+            : bossKind === 7 ? crimsonHex
+            : (isLight ? '#DC5810' : '#FF8F14');
+        ctx.strokeStyle = markStroke;
+        ctx.lineWidth = 1.5;
+        for (let bit = 0; bit < 64; bit++) {
+            if (!isBitSet(marksLo, marksHi, bit)) continue;
+            const gx = bit & 7;
+            const gy = bit >> 3;
+            const cx = gridX + gx * step;
+            const cy = gridY + gy * step;
+            ctx.beginPath();
+            ctx.roundRect(cx + 0.5, cy + 0.5, cell - 1, cell - 1, cellRad);
+            ctx.stroke();
         }
     }
 
@@ -2519,6 +2746,40 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
         ctx.fillRect(cx + 1, oy + size - 1.5 - mH, cell - 2, mH);
     }
 
+    // Boss Lane crisp edge markers (laneA / laneB)
+    const drawMiniLaneTicks = (lane, colorHex) => {
+        if (lane < 0 || lane > 15) return;
+        ctx.fillStyle = colorHex;
+        if (lane < 8) {
+            const ry = gridY + lane * step;
+            const mW = Math.max(2.5, pad - 3.5);
+            ctx.fillRect(ox + 1.5, ry + 1, mW, cell - 2);
+            ctx.fillRect(ox + size - 1.5 - mW, ry + 1, mW, cell - 2);
+        } else {
+            const cx = gridX + (lane - 8) * step;
+            const mH = Math.max(2.5, pad - 3.5);
+            ctx.fillRect(cx + 1, oy + 1.5, cell - 2, mH);
+            ctx.fillRect(cx + 1, oy + size - 1.5 - mH, cell - 2, mH);
+        }
+    };
+    if (laneA >= 0) {
+        const colA = bossKind === 6 ? (isLight ? '#BC7514' : '#EBA83A')
+            : bossKind === 7 ? (isLight ? '#0A84E0' : '#2EB8FF')
+            : bossKind === 8 ? (isLight ? '#0894C8' : '#38F0FF')
+            : bossKind === 9 ? (isLight ? '#DB5C0A' : '#FF8F14')
+            : bossKind === 10 ? (isLight ? '#B81EC2' : '#F048F5')
+            : goldHex;
+        drawMiniLaneTicks(laneA, colA);
+    }
+    if (laneB >= 0) {
+        const colB = bossKind === 5 ? crimsonHex
+            : bossKind === 8 ? goldHex
+            : bossKind === 9 ? (isLight ? '#DB5C0A' : '#FF8F14')
+            : bossKind === 10 ? (isLight ? '#0894C8' : '#38F0FF')
+            : crimsonHex;
+        drawMiniLaneTicks(laneB, colB);
+    }
+
     // Optional <300ms bright flash highlight on rival's lastMoveCells
     if (flashAlpha > 0.01 && lastCells) {
         const a = flashAlpha * flashAlpha;
@@ -2543,6 +2804,7 @@ export function drawCampaignMiniBoard(canvas, snap, theme) {
         if (typeof requestAnimationFrame === 'function') {
             meta.rafId = requestAnimationFrame(() => {
                 meta.rafId = 0;
+                if (canvas.isConnected === false) return;
                 drawCampaignMiniBoard(canvas, snap, theme);
             });
         }

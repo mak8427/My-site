@@ -9,14 +9,13 @@ let statePtr = 0;
 let colorsPtr = 0;
 let cfgPtr = 0;
 let loadedWasmUrl = null;
-let contestedDeductedScore = 0;
-let contestedDeductedPot = 0;
+let messageQueue = Promise.resolve();
 
 async function ensureWasm(wasmUrl) {
-    if (wasmExports && loadedWasmUrl === wasmUrl) {
+    const url = wasmUrl || new URL('../dist/block_blaster_core.wasm', import.meta.url).href;
+    if (wasmExports && loadedWasmUrl === url) {
         return wasmExports;
     }
-    const url = wasmUrl || new URL('../dist/block_blaster_core.wasm', import.meta.url).href;
     let instance;
     if (typeof WebAssembly.instantiateStreaming === 'function') {
         try {
@@ -43,23 +42,17 @@ async function ensureWasm(wasmUrl) {
     statePtr = wasmExports.bb_camp_state_ptr();
     colorsPtr = wasmExports.bb_camp_colors_ptr();
     cfgPtr = wasmExports.bb_camp_cfg_ptr();
-    loadedWasmUrl = wasmUrl;
+    loadedWasmUrl = url;
     return wasmExports;
 }
 
 function getRivalSnap() {
     const u32 = new Uint32Array(wasmMemory.buffer);
     const u8 = new Uint8Array(wasmMemory.buffer);
-    const snap = readCampaignSnapshot(u32, u8, (statePtr >>> 2) + 48, colorsPtr + 64);
-    if (contestedDeductedScore > 0) {
-        snap.score = Math.max(0, snap.score - contestedDeductedScore);
-        snap.potScore = Math.max(0, snap.potScore - contestedDeductedPot);
-    }
-    return snap;
+    return readCampaignSnapshot(u32, u8, (statePtr >>> 2) + 48, colorsPtr + 64);
 }
 
-self.onmessage = async (ev) => {
-    const msg = ev.data;
+async function handleMessage(msg) {
     if (!msg || typeof msg !== 'object') return;
     const { id, type } = msg;
 
@@ -72,8 +65,6 @@ self.onmessage = async (ev) => {
             for (let i = 0; i < 18; i++) {
                 u32[cfgBase + i] = (cfgWords[i] ?? 0) >>> 0;
             }
-            contestedDeductedScore = 0;
-            contestedDeductedPot = 0;
             exp.bb_camp_init_from_buf(msg.useProcedural ? 1 : 0, 1);
             const rivalSnap = getRivalSnap();
             self.postMessage({ type: 'ready', id, rivalSnap });
@@ -109,6 +100,7 @@ self.onmessage = async (ev) => {
             const w119 = u32[s + 119];
             const lines = w119 & 0xff;
             const potClaimed = ((w119 >>> 8) & 0xff) !== 0;
+            const potLaneMask = (w119 >>> 16) & 0x03;
 
             const rivalSnap = getRivalSnap();
 
@@ -120,6 +112,7 @@ self.onmessage = async (ev) => {
                 pointsGained,
                 lines,
                 potClaimed,
+                potLaneMask,
             });
             return;
         }
@@ -132,4 +125,9 @@ self.onmessage = async (ev) => {
             error: err instanceof Error ? err.message : String(err),
         });
     }
+}
+
+self.onmessage = (ev) => {
+    const data = ev.data;
+    messageQueue = messageQueue.then(() => handleMessage(data));
 };

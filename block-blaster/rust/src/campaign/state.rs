@@ -743,6 +743,9 @@ impl CampaignState {
         };
         let cost = self.skill_cost(sid, sup);
 
+        let mut check_dada_seals = false;
+        let mut had_seals_before = false;
+
         match sid {
             SKILL_PIVOT => {
                 if arg0 >= 3 || (self.remaining_mask & (1 << arg0)) == 0 {
@@ -803,18 +806,16 @@ impl CampaignState {
                 self.board &= !rm;
                 self.gilded &= !rm;
                 self.hazard &= !rm;
+                let mut r = rm;
+                while r != 0 {
+                    let idx = r.trailing_zeros() as usize;
+                    self.cell_colors[idx] = 0;
+                    r &= r - 1;
+                }
                 res.cleared_cells_mask = rm;
                 res.valid = true;
-                if self.cfg.boss_kind == BOSS_DADA && self.side == SIDE_PLAYER {
-                    if had_seals && (self.hazard & !self.armor) == 0 && self.gm_phase == 1 {
-                        self.gm_events |= EV_COUNTER;
-                    }
-                    if self.gm_arg == 4 && (self.hazard & !self.armor) == 0 {
-                        let mut dmg = 0u32;
-                        self.dada_complete_directive(&mut dmg, false);
-                        res.boss_damage = dmg;
-                    }
-                }
+                check_dada_seals = true;
+                had_seals_before = had_seals;
             }
             SKILL_DETONATE => {
                 // Clear 2x2 area of ordinary (non-relic, non-armor) cells, streak-neutral, never fakes natural lines or Gilded payouts!
@@ -831,18 +832,16 @@ impl CampaignState {
                 self.board &= !rm;
                 self.gilded &= !rm;
                 self.hazard &= !rm;
+                let mut r = rm;
+                while r != 0 {
+                    let idx = r.trailing_zeros() as usize;
+                    self.cell_colors[idx] = 0;
+                    r &= r - 1;
+                }
                 res.cleared_cells_mask = rm;
                 res.valid = true;
-                if self.cfg.boss_kind == BOSS_DADA && self.side == SIDE_PLAYER {
-                    if had_seals && (self.hazard & !self.armor) == 0 && self.gm_phase == 1 {
-                        self.gm_events |= EV_COUNTER;
-                    }
-                    if self.gm_arg == 4 && (self.hazard & !self.armor) == 0 {
-                        let mut dmg = 0u32;
-                        self.dada_complete_directive(&mut dmg, false);
-                        res.boss_damage = dmg;
-                    }
-                }
+                check_dada_seals = true;
+                had_seals_before = had_seals;
             }
             SKILL_MIDAS => {
                 // Mark up to 2x2 occupied ordinary cells Gilded (Precision: +1 adjacent cell)
@@ -891,7 +890,7 @@ impl CampaignState {
                         let ny = arg1 as i8 + dy;
                         if (0..8).contains(&nx) && (0..8).contains(&ny) {
                             let b = 1u64 << ((ny as u8) * 8 + (nx as u8));
-                            if (self.board & b) != 0 && (self.relics & b) == 0 && (self.gilded & b) == 0 {
+                            if (self.board & b) != 0 && (self.relics & b) == 0 && (self.hazard & b) == 0 && (self.gilded & b) == 0 {
                                 self.gilded |= b;
                                 added += 1;
                             }
@@ -903,7 +902,16 @@ impl CampaignState {
             _ => return res,
         }
 
-        // Apply Gilded Edge support on non-Mortar board skills
+        // Deduct cost & usage BEFORE boss hooks (so Dada directive/phase energy rewards refill spent energy instead of overflowing!)
+        self.energy -= cost;
+        self.casts_used += 1;
+        self.cast_this_turn = true;
+        if skill_slot == 0 { self.skill_a_uses += 1; } else { self.skill_b_uses += 1; }
+        if (sup & SUP_ECHO) != 0 && !self.echo_used {
+            self.echo_armed_cost = cost;
+        }
+
+        // Apply Gilded Edge support on non-Mortar board skills (ordinary non-relic, non-hazard cells only)
         if (sup & SUP_GILDED_EDGE) != 0 && (sid == SKILL_CHISEL || sid == SKILL_DETONATE || sid == SKILL_MIDAS) {
             let mut added = 0u8;
             for dy in -1i8..=2 {
@@ -913,7 +921,7 @@ impl CampaignState {
                     let ny = arg1 as i8 + dy;
                     if (0..8).contains(&nx) && (0..8).contains(&ny) {
                         let b = 1u64 << ((ny as u8) * 8 + (nx as u8));
-                        if (self.board & b) != 0 && (self.relics & b) == 0 && (self.gilded & b) == 0 {
+                        if (self.board & b) != 0 && (self.relics & b) == 0 && (self.hazard & b) == 0 && (self.gilded & b) == 0 {
                             self.gilded |= b;
                             added += 1;
                         }
@@ -922,13 +930,18 @@ impl CampaignState {
             }
         }
 
-        self.energy -= cost;
-        self.casts_used += 1;
-        self.cast_this_turn = true;
-        if skill_slot == 0 { self.skill_a_uses += 1; } else { self.skill_b_uses += 1; }
-        if (sup & SUP_ECHO) != 0 && !self.echo_used {
-            self.echo_armed_cost = cost;
+        // Dada Iron Seal break & Directive 4 check after Chisel/Detonate (after energy deduction & Gilded Edge)
+        if check_dada_seals && self.cfg.boss_kind == BOSS_DADA && self.side == SIDE_PLAYER {
+            if had_seals_before && (self.hazard & !self.armor) == 0 && self.gm_phase == 1 {
+                self.gm_events |= EV_COUNTER;
+            }
+            if self.gm_arg == 4 && (self.hazard & !self.armor) == 0 {
+                let mut dmg = 0u32;
+                self.dada_complete_directive(&mut dmg, false);
+                res.boss_damage = dmg;
+            }
         }
+
         self.update_outcome();
         res.outcome = self.outcome;
         res
@@ -1161,7 +1174,7 @@ impl CampaignState {
         let mut boss_damage = 0u32;
         // Check Ico Guard Break / Parry BEFORE computing natural boss_damage so 150% applies to THIS clear!
         if self.cfg.boss_kind == BOSS_ICO && self.side == SIDE_PLAYER && self.gm_pending == 1 && sim.lines > 0 {
-            self.ico_on_clear_while_charged(&sim, is_cross);
+            self.ico_on_clear_while_charged(&sim, is_cross, advance_tray_and_turn);
         }
         if self.cfg.objective_kind == OBJ_BOSS_HP && sim.lines > 0 {
             let precision_ok = (self.cfg.wager_flags & WAGER_PRECISION) == 0 || sim.lines >= 2;
@@ -1214,7 +1227,20 @@ impl CampaignState {
         if self.build.capacitor_core && sim.lines > 0 {
             self.cap_core_clears = self.cap_core_clears.wrapping_add(1);
             if self.cap_core_clears % 3 == 0 {
+                let pre_laser_seals = (self.hazard & !self.armor) != 0;
                 self.fire_capacitor_core_laser(&sim);
+                if pre_laser_seals
+                    && (self.hazard & !self.armor) == 0
+                    && self.cfg.boss_kind == BOSS_DADA
+                    && self.side == SIDE_PLAYER
+                {
+                    if self.gm_phase == 1 {
+                        self.gm_events |= EV_COUNTER;
+                    }
+                    if self.gm_arg == 4 {
+                        self.dada_complete_directive(&mut boss_damage, advance_tray_and_turn);
+                    }
+                }
             }
         }
         // Dada's System Interface Unique: mini-directive check
@@ -1374,7 +1400,7 @@ impl CampaignState {
         // 7a & 7b. Friends Boss execution & next telegraph (natural placements only, AFTER tray advance!)
         if advance_tray_and_turn {
             if self.cfg.boss_kind >= BOSS_ISA {
-                self.boss_execute_due(tray_completed, sim.lines);
+                self.boss_execute_due(tray_completed, sim.lines, &mut boss_damage);
                 self.boss_telegraph_next(tray_completed);
             }
             if self.build.system_interface && self.side == SIDE_PLAYER && tray_completed {
@@ -1617,9 +1643,12 @@ impl CampaignState {
         true
     }
 
-    /// Swap tray[slot] with next_tray[0] (including colors); reverts if it would lose the last legal move.
+    /// Swap tray[slot] with next_tray[0] (including colors); reverts if it would lose the last legal move or is a no-op.
     fn safe_tray_swap_next0(&mut self, slot: usize) -> bool {
         if slot >= 3 || (self.remaining_mask & (1 << slot)) == 0 {
+            return false;
+        }
+        if self.tray[slot] == self.next_tray[0] {
             return false;
         }
         let was_fit = self.any_remaining_fits();
@@ -1798,12 +1827,17 @@ impl CampaignState {
                     }
                 }
             }
+            BOSS_ICO => {
+                if self.side == SIDE_PLAYER && self.boss_hp <= self.cfg.boss_hp / 2 {
+                    self.gm_flags |= ICO_FLAG_ENRAGED;
+                }
+            }
             _ => {}
         }
     }
 
     // --- 7a: Execute due boss actions (natural placement, AFTER tray advance!) ---
-    fn boss_execute_due(&mut self, tray_completed: bool, lines_cleared: u8) {
+    fn boss_execute_due(&mut self, tray_completed: bool, lines_cleared: u8, boss_damage: &mut u32) {
         match self.cfg.boss_kind {
             BOSS_ISA => {
                 if self.side == SIDE_PLAYER {
@@ -1825,12 +1859,12 @@ impl CampaignState {
                 }
             }
             BOSS_ARI => {
-                if self.side == SIDE_PLAYER && tray_completed && self.lane_a < 8 {
-                    self.ari_execute_conveyor();
+                if self.side == SIDE_PLAYER && self.boss_hp > 0 && tray_completed && self.lane_a < 8 {
+                    self.ari_execute_conveyor(boss_damage);
                 }
             }
             BOSS_DADA => {
-                if self.side == SIDE_PLAYER {
+                if self.side == SIDE_PLAYER && self.boss_hp > 0 {
                     let just_arose = (self.gm_flags & DADA_FLAG_PENDING_ARISE) != 0;
                     if just_arose {
                         self.gm_flags &= !DADA_FLAG_PENDING_ARISE;
@@ -1875,7 +1909,7 @@ impl CampaignState {
                 }
             }
             BOSS_ICO => {
-                if self.side == SIDE_PLAYER {
+                if self.side == SIDE_PLAYER && self.boss_hp > 0 {
                     self.ico_execute_due(lines_cleared);
                 }
             }
@@ -1903,6 +1937,9 @@ impl CampaignState {
 
     // --- 7b: Telegraph next boss action (natural placement, AFTER 7a) ---
     fn boss_telegraph_next(&mut self, tray_completed: bool) {
+        if self.placements >= self.cfg.max_placements {
+            return;
+        }
         match self.cfg.boss_kind {
             BOSS_ISA => {
                 if self.side == SIDE_PLAYER {
@@ -1910,16 +1947,12 @@ impl CampaignState {
                 }
             }
             BOSS_CAWA => {
-                if self.side == SIDE_PLAYER
-                    && tray_completed
-                    && (self.tray_index % 2 == 0)
-                    && self.placements < self.cfg.max_placements
-                {
+                if self.side == SIDE_PLAYER && tray_completed && (self.tray_index % 2 == 0) {
                     self.cawa_open_fork();
                 }
             }
             BOSS_ARI => {
-                if self.side == SIDE_PLAYER && tray_completed {
+                if self.side == SIDE_PLAYER && tray_completed && self.boss_hp > 0 {
                     self.ari_telegraph_tray_start();
                 }
             }
@@ -1939,7 +1972,7 @@ impl CampaignState {
                 }
             }
             BOSS_ICO => {
-                if self.side == SIDE_PLAYER {
+                if self.side == SIDE_PLAYER && self.boss_hp > 0 {
                     self.ico_telegraph_next();
                 }
             }
@@ -2271,8 +2304,12 @@ impl CampaignState {
         self.gm_gauge = self.gm_gauge.saturating_add(amt);
         if self.gm_gauge >= 3 {
             self.gm_gauge = 0;
-            self.dmg_mult_pct = 200;
-            self.dmg_mult_left = 1;
+            if self.dmg_mult_pct == 200 && self.dmg_mult_left > 0 {
+                self.dmg_mult_left = self.dmg_mult_left.saturating_add(1);
+            } else {
+                self.dmg_mult_pct = 200;
+                self.dmg_mult_left = 1;
+            }
             self.gm_events |= EV_ACTION;
         }
     }
@@ -2357,7 +2394,7 @@ impl CampaignState {
         }
     }
 
-    fn ari_execute_conveyor(&mut self) {
+    fn ari_execute_conveyor(&mut self, boss_damage: &mut u32) {
         let y = self.lane_a;
         let dir = self.gm_flags & 1;
         self.lane_a = LANE_NONE;
@@ -2374,13 +2411,16 @@ impl CampaignState {
         if completes_col || breaks_fit {
             // JAMMED! 150 mechanical damage + +1 Capacitor
             self.boss_hp = self.boss_hp.saturating_sub(150);
+            *boss_damage = boss_damage.saturating_add(150);
             self.ari_add_capacitor(1);
             self.gm_events |= EV_COUNTER;
             self.gm_event_mask |= ROW_MASKS[y as usize];
         } else {
             self.shift_row(y, dir);
             self.gm_events |= EV_ACTION;
-            self.gm_event_arg = y | (dir << 4);
+            if (self.gm_events & EV_CHAIN) == 0 {
+                self.gm_event_arg = y | (dir << 4);
+            }
             self.gm_event_mask |= ROW_MASKS[y as usize];
         }
     }
@@ -2496,7 +2536,9 @@ impl CampaignState {
             self.tray_index as u8
         };
         self.gm_events |= EV_TELEGRAPH;
-        self.gm_event_arg = kind;
+        if (self.gm_events & EV_ACTION) == 0 {
+            self.gm_event_arg = kind;
+        }
         self.gm_event_mask |= pzone;
     }
 
@@ -2699,7 +2741,12 @@ impl CampaignState {
     }
 
     // ==================== ICO (9): Overdrive Charge -> Colossal Strike ====================
-    fn ico_on_clear_while_charged(&mut self, sim: &crate::board::PlacementSim, is_cross: bool) {
+    fn ico_on_clear_while_charged(
+        &mut self,
+        sim: &crate::board::PlacementSim,
+        is_cross: bool,
+        advance_tray_and_turn: bool,
+    ) {
         if sim.lines >= 2 || is_cross {
             // GUARD BREAK!
             self.gm_pending = 0;
@@ -2710,7 +2757,10 @@ impl CampaignState {
             self.gm_count = 2; // Stun 2 placements
             self.dmg_mult_pct = 150;
             self.dmg_mult_left = 3; // Applies to THIS clear + next 2 clears
-            self.gm_flags |= ICO_FLAG_GUARD_BROKE;
+            self.gm_flags &= !ICO_FLAG_PARRIED;
+            if advance_tray_and_turn {
+                self.gm_flags |= ICO_FLAG_GUARD_BROKE;
+            }
             self.gm_events |= EV_COUNTER;
             self.gm_event_arg = 2;
         } else if sim.lines == 1 {
@@ -3010,17 +3060,32 @@ impl CampaignState {
         self.gm_events = 0;
         self.gm_event_arg = 0;
         self.gm_event_mask = 0;
+        let old_pid = self.tray[slot as usize];
         let start = (mix32(self.cfg.seed ^ (self.placements as u32)) as usize) % WILD_POOL.len();
+        let mut fallback = None;
         for i in 0..WILD_POOL.len() {
             let pid = WILD_POOL[(start + i) % WILD_POOL.len()];
             if piece_fits_anywhere(self.board, pid) {
-                self.tray[slot as usize] = pid;
-                self.chaos_die_used = true;
-                self.gm_events |= EV_ACTION;
-                self.gm_event_arg = pid;
-                self.update_outcome();
-                return true;
+                if pid != old_pid {
+                    self.tray[slot as usize] = pid;
+                    self.chaos_die_used = true;
+                    self.gm_events |= EV_ACTION;
+                    self.gm_event_arg = pid;
+                    self.update_outcome();
+                    return true;
+                }
+                if fallback.is_none() {
+                    fallback = Some(pid);
+                }
             }
+        }
+        if let Some(pid) = fallback {
+            self.tray[slot as usize] = pid;
+            self.chaos_die_used = true;
+            self.gm_events |= EV_ACTION;
+            self.gm_event_arg = pid;
+            self.update_outcome();
+            return true;
         }
         false
     }
@@ -3107,6 +3172,7 @@ impl CampaignState {
             if self.cfg.boss_kind < BOSS_ISA {
                 self.gm_arg = 0;
                 self.lane_a = LANE_NONE;
+                self.gm_deadline = 0;
             }
         }
         ok
@@ -3119,9 +3185,10 @@ impl CampaignState {
             if self.cfg.boss_kind < BOSS_ISA {
                 self.gm_arg = 0;
                 self.lane_a = LANE_NONE;
+                self.gm_deadline = 0;
             }
         }
-        if self.tray_index % 3 == 0 {
+        if self.placements < self.cfg.max_placements && self.tray_index % 3 == 0 {
             self.sys_iface_issue();
         }
     }

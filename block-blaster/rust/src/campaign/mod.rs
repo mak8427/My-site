@@ -688,4 +688,333 @@ mod tests {
         let mut st_maty_off = CampaignState::new(mcfg_off, BuildConfig::default());
         assert!(!st_maty_off.tempo_timeout());
     }
+
+    #[test]
+    fn test_dada_phase2_no_postmortem_resurrection_and_heal_event_arg() {
+        // 1. Killing Dada in Phase 2 on tray-end with an uncompleted Directive MUST NOT resurrect Dada!
+        let mut st = CampaignState::new(friend_cfg(BOSS_DADA, 9001), BuildConfig::default());
+        st.gm_phase = 2;
+        st.boss_hp = 80;
+        st.hot_quadrant = 255;
+        st.gm_arg = 3; // CROSS-CLEAR directive (will NOT be satisfied by a single-line clear)
+        st.gm_deadline = st.tray_index as u8;
+        st.marks = 0x0000_0000_0007_0707; // 3x3 Penalty Zone
+        st.hazard = 1u64 << 63; // 1 Shadow Soldier alive
+        st.armor = 0;
+        st.board = 0x7Fu64 | (1u64 << 63); // Row 0 missing (7,0)
+        st.tray = [0, 0, 0];
+        st.remaining_mask = 0b001; // Last piece of tray -> tray_completed = true!
+
+        let out = st.place(0, 7, 0);
+        assert!(out.valid);
+        assert_eq!(st.boss_hp, 0, "Dead Dada must NEVER be resurrected by Directive fail or Shadow heal");
+        assert!(
+            st.outcome == OUTCOME_PASSED || st.outcome == OUTCOME_JACKPOT,
+            "Killing blow on Dada Phase 2 must immediately win, got outcome {}",
+            st.outcome
+        );
+        assert_eq!(st.gm_events & EV_FAIL, 0, "Dead Dada must not fire Penalty Zone fail");
+        assert_eq!(st.armor, 0, "Dead Dada must not inject Penalty Zone armored blocks");
+
+        // 2. Alive Dada Phase 2: Shadow heal event_arg must NOT be overwritten by next directive telegraph!
+        let mut st2 = CampaignState::new(friend_cfg(BOSS_DADA, 9002), BuildConfig::default());
+        st2.gm_phase = 2;
+        st2.boss_hp = 2000;
+        st2.gm_arg = 0; // No failing directive
+        st2.gm_count = 1; // Ensure next directive isn't accidentally equal to 1
+        st2.hazard = 1u64 << 63; // Exactly 1 Shadow Soldier -> heals +40 HP
+        st2.armor = 0;
+        st2.board = 1u64 << 63;
+        st2.tray = [0, 0, 0];
+        st2.remaining_mask = 0b001; // Last piece of tray -> tray completes!
+        let out2 = st2.place(0, 0, 0);
+        assert!(out2.valid);
+        assert_eq!(st2.boss_hp, 2040, "1 Shadow Soldier must heal +40 HP");
+        assert_ne!(st2.gm_events & EV_ACTION, 0, "Shadow heal must emit EV_ACTION");
+        assert_ne!(st2.gm_events & EV_TELEGRAPH, 0, "New Phase 2 directive must emit EV_TELEGRAPH");
+        assert_ne!(st2.gm_arg, 0, "New Phase 2 directive kind must be stored in gm_arg");
+        assert_eq!(
+            st2.gm_event_arg, 1,
+            "gm_event_arg must preserve exact shadow count (1) for UI heal display, not directive kind {}",
+            st2.gm_arg
+        );
+    }
+
+    #[test]
+    fn test_ico_dead_no_strike_mortar_guard_break_stun_and_parry_flag_clear() {
+        // 1. Killing Ico while Strike is charged (gm_pending == 1) must NOT unleash Colossal Strike post-mortem!
+        let mut st = CampaignState::new(friend_cfg(BOSS_ICO, 9101), BuildConfig::default());
+        st.boss_hp = 80;
+        st.gm_gauge = 6;
+        st.gm_pending = 1;
+        st.lane_a = 6;
+        st.lane_b = 7;
+        st.marks = crate::board::ROW_MASKS[6] | crate::board::ROW_MASKS[7];
+        st.board = 0x7Fu64 | (1u64 << 40); // Row 0 (outside Strike zone 6..7) missing (7,0)
+        st.hazard = 0;
+        st.armor = 0;
+        st.tray = [0, 0, 0];
+        st.remaining_mask = 0b111;
+        let orig_max = st.cfg.max_placements;
+
+        let out = st.place(0, 7, 0);
+        assert!(out.valid);
+        assert_eq!(st.boss_hp, 0);
+        assert!(st.outcome == OUTCOME_PASSED || st.outcome == OUTCOME_JACKPOT);
+        assert_eq!(st.gm_events & EV_STRIKE, 0, "Dead Ico must not fire Colossal Strike");
+        assert_eq!(st.armor, 0, "Dead Ico must not inject armored Titan Blocks");
+        assert_eq!(st.cfg.max_placements, orig_max, "Dead Ico must not burn moves");
+
+        // 2. Mortar Guard Break must stun for exactly 2 natural placements (NOT 3!)
+        let mut build = BuildConfig::default();
+        build.focus = 6;
+        build.skill_a = SKILL_MORTAR;
+        let mut st2 = CampaignState::new(friend_cfg(BOSS_ICO, 9102), build);
+        st2.gm_gauge = 6;
+        st2.gm_pending = 1;
+        st2.lane_a = 0;
+        st2.lane_b = 1;
+        st2.marks = crate::board::ROW_MASKS[0] | crate::board::ROW_MASKS[1];
+        // Cross-clear at (0,0) via Mortar!
+        let mut ib = 1u64 << 63;
+        for x in 1..8 { ib |= 1u64 << x; }
+        for y in 1..8 { ib |= 1u64 << (y * 8); }
+        st2.board = ib;
+        st2.hazard = 0;
+        st2.armor = 0;
+        st2.tray = [0, 0, 0];
+        st2.remaining_mask = 0b111;
+
+        let m = st2.cast_skill(0, 0, 0);
+        assert!(m.valid);
+        assert_ne!(st2.gm_events & EV_COUNTER, 0, "Mortar cross-clear must Guard Break Ico");
+        assert_eq!(st2.gm_count, 2);
+        // Placement 1 (non-clear): stun 2 -> 1, gauge stays 0
+        assert!(st2.place(0, 2, 2).valid);
+        assert_eq!(st2.gm_count, 1);
+        assert_eq!(st2.gm_gauge, 0);
+        // Placement 2 (non-clear): stun 1 -> 0, gauge stays 0
+        assert!(st2.place(1, 3, 2).valid);
+        assert_eq!(st2.gm_count, 0);
+        assert_eq!(st2.gm_gauge, 0);
+        // Placement 3 (non-clear): stun expired -> gauge MUST increment to 1!
+        assert!(st2.place(2, 4, 2).valid);
+        assert_eq!(st2.gm_gauge, 1, "Mortar Guard Break must stun for exactly 2 placements, not 3");
+
+        // 3. Mortar Parry followed by Guard Break must clear ICO_FLAG_PARRIED so next Strike isn't free-parried!
+        let mut st3 = CampaignState::new(friend_cfg(BOSS_ICO, 9103), build);
+        st3.gm_gauge = 6;
+        st3.gm_pending = 1;
+        st3.lane_a = 0;
+        st3.lane_b = 1;
+        st3.marks = crate::board::ROW_MASKS[0] | crate::board::ROW_MASKS[1];
+        // Row 0 missing (7,0) for 1-line Mortar Parry; plus rows 3 & 4 missing (0,3),(0,4) for 2-line Guard Break!
+        let mut b3 = 0x7Fu64 | (0xFEu64 << 24) | (0xFEu64 << 32);
+        b3 |= 1u64 << 63;
+        st3.board = b3;
+        st3.hazard = 0;
+        st3.armor = 0;
+        st3.tray = [2, 0, 0]; // 1x2 vertical domino
+        st3.remaining_mask = 0b111;
+
+        assert!(st3.cast_skill(0, 7, 0).valid); // 1-line clear in row 0 -> sets ICO_FLAG_PARRIED
+        let gb = st3.place(0, 0, 3); // 2-line clear -> GUARD BREAK! Must clear ICO_FLAG_PARRIED!
+        assert!(gb.valid);
+        assert_ne!(st3.gm_events & EV_COUNTER, 0);
+        // Re-arm a fresh Colossal Strike and do a non-clear placement -> MUST fire full Strike (3 blocks), NOT Parry (1)!
+        st3.gm_gauge = 6;
+        st3.gm_pending = 1;
+        st3.gm_count = 0;
+        st3.lane_a = 6;
+        st3.lane_b = 7;
+        st3.marks = crate::board::ROW_MASKS[6] | crate::board::ROW_MASKS[7];
+        st3.board = 0;
+        st3.hazard = 0;
+        st3.armor = 0;
+        let strike = st3.place(1, 0, 0);
+        assert!(strike.valid);
+        assert_ne!(st3.gm_events & EV_STRIKE, 0);
+        assert_eq!(st3.gm_events & EV_COUNTER, 0, "Stale Parry flag must NOT leak onto next Colossal Strike");
+        assert_eq!(st3.armor.count_ones(), 3, "Unparried Colossal Strike must inject 3 armored Titan Blocks");
+    }
+
+    #[test]
+    fn test_chisel_dada_energy_refill_and_gilded_edge_never_gilds_hazards() {
+        // 1. Casting Chisel at 6/6 energy on Dada's last Seal (Directive 4 + Phase 2) must refill spent energy!
+        let mut build = BuildConfig::default();
+        build.focus = 6;
+        build.skill_a = SKILL_CHISEL;
+        build.skill_a_sup = SUP_GILDED_EDGE;
+        let mut st = CampaignState::new(friend_cfg(BOSS_DADA, 9201), build);
+        st.energy = 6;
+        st.boss_hp = 3100;
+        st.gm_phase = 1;
+        st.gm_arg = 4; // Purge Seals
+        // Single Seal at (2,2), plus adjacent Armored block at (3,2) and ordinary cell at (2,3)
+        st.board = (1u64 << 18) | (1u64 << 19) | (1u64 << 26);
+        st.hazard = (1u64 << 18) | (1u64 << 19);
+        st.armor = 1u64 << 19;
+        st.cell_colors[18] = HAZARD_COLOR;
+
+        let res = st.cast_skill(0, 2, 2);
+        assert!(res.valid);
+        assert_eq!(st.cell_colors[18], 0, "Chisel must clear cell_colors of removed cell");
+        assert_eq!(st.gm_phase, 2, "Completing Directive 4 at 3100 HP must transition to Phase 2");
+        assert_eq!(res.boss_damage, 100, "Phase 1 clamp damage must be reported in res.boss_damage");
+        // Cost 3 (6 -> 3), +1 Directive (3 -> 4), +2 Phase 2 (4 -> 6) -> MUST end at 6/6, NOT 3/6!
+        assert_eq!(st.energy, 6, "Dada Directive + Phase 2 energy must refill spent Chisel cost instead of overflowing");
+        // Gilded Edge must gild ordinary (2,3), NEVER armored hazard (3,2)!
+        assert_eq!(st.gilded & (1u64 << 19), 0, "Gilded Edge must NEVER gild armored/hazard cells");
+        assert_ne!(st.gilded & (1u64 << 26), 0, "Gilded Edge must gild adjacent ordinary cell");
+        assert_eq!(st.gilded & st.hazard, 0, "Gilded Edge must never overlap any hazard cell");
+    }
+
+    #[test]
+    fn test_capacitor_core_breaks_dada_seals_and_completes_directive4() {
+        let mut build = BuildConfig::default();
+        build.capacitor_core = true;
+        let mut st = CampaignState::new(friend_cfg(BOSS_DADA, 9301), build);
+        st.gm_phase = 1;
+        st.boss_hp = 5000;
+        st.gm_arg = 4; // Purge Seals
+        st.cap_core_clears = 2; // Next natural clear is 3rd -> fires Capacitor Core Rivet Laser!
+        // Put Seal on both centre cols (x=3 and x=4 at y=5) — wait, put just 1 Seal on the exact centre col that fires!
+        // Row 0 clears -> laser fires COL_MASKS[3 + (roll & 1)]; test deterministically by checking both cells in row 5:
+        let mut probe = st;
+        probe.placements += 1;
+        let centre = (3 + (probe.boss_roll(0xA21_C02E) & 1)) as u32;
+        let seal_bit = 1u64 << (5 * 8 + centre);
+        st.board = 0x7Fu64 | seal_bit; // Row 0 missing (7,0) + single Seal in laser column
+        st.hazard = seal_bit;
+        st.armor = 0;
+        st.tray = [0, 0, 0];
+        st.remaining_mask = 0b111;
+
+        let out = st.place(0, 7, 0);
+        assert!(out.valid);
+        assert_eq!(st.hazard & !st.armor, 0, "Capacitor Core laser must destroy the Seal");
+        assert_ne!(st.gm_events & EV_COUNTER, 0, "Capacitor Core destroying last Seal must break Iron Aegis");
+        assert_ne!(st.gm_events & EV_SUCCESS, 0, "Capacitor Core destroying last Seal must complete Directive 4");
+        assert_eq!(st.gm_arg, 0, "Directive 4 must be marked complete");
+        assert!(out.boss_damage >= 450, "Directive 4 +450 damage must be awarded");
+    }
+
+    #[test]
+    fn test_ari_conveyor_jam_damage_event_arg_and_overclock_stack() {
+        // 1. Conveyor Jam must report 150 in CampaignStepResult.boss_damage!
+        let mut st = CampaignState::new(friend_cfg(BOSS_ARI, 9401), BuildConfig::default());
+        st.boss_hp = 2000;
+        st.lane_a = 0; // Conveyor on row 0
+        st.gm_flags = 0; // Shift right (bit 0 -> bit 1)
+        // Column 1 has rows 1..7 filled (7 cells), row 0 has cell at (0,0) -> shifting right completes Column 1 -> JAM!
+        let mut b = 1u64 << 0;
+        for y in 1..8 { b |= 1u64 << (y * 8 + 1); }
+        st.board = b;
+        st.hazard = 0;
+        st.tray = [0, 0, 0];
+        st.remaining_mask = 0b001; // Tray completes -> Conveyor executes and JAMS!
+
+        let out = st.place(0, 7, 7);
+        assert!(out.valid);
+        assert_ne!(st.gm_events & EV_COUNTER, 0, "Conveyor must jam");
+        assert_eq!(st.boss_hp, 1850, "Conveyor jam must deal 150 HP");
+        assert_eq!(out.boss_damage, 150, "CampaignStepResult.boss_damage must include 150 Conveyor Jam damage");
+
+        // 2. Rivet Laser + Conveyor shift on same move must preserve laser chain count in gm_event_arg!
+        let mut st2 = CampaignState::new(friend_cfg(BOSS_ARI, 9402), BuildConfig::default());
+        st2.boss_hp = 2000;
+        st2.lane_a = 5; // Conveyor on row 5
+        st2.gm_flags = 1; // Shift left -> y | (dir<<4) would be 21!
+        st2.board = 0x7Fu64 | (1u64 << (5 * 8 + 2)); // Row 0 missing (7,0), Relay at (3,0), ordinary at (2,5)
+        st2.hazard = 1u64 << 3;
+        st2.tray = [0, 0, 0];
+        st2.remaining_mask = 0b001; // Completes tray -> row 0 laser fires AND row 5 shifts!
+
+        let out2 = st2.place(0, 7, 0);
+        assert!(out2.valid);
+        assert_ne!(st2.gm_events & EV_CHAIN, 0);
+        assert_ne!(st2.gm_events & EV_ACTION, 0);
+        assert_eq!(st2.gm_event_arg, 1, "Conveyor shift must NOT overwrite Rivet Laser chain count in gm_event_arg");
+
+        // 3. Double Overclock in one move must stack dmg_mult_left to 2 instead of clobbering to 1!
+        let mut st3 = CampaignState::new(friend_cfg(BOSS_ARI, 9403), BuildConfig::default());
+        st3.gm_gauge = 2; // Needs only 1 more for 1st Overclock!
+        st3.lane_a = 0; // Snap Conveyor on row 0 (+1 -> Overclock #1!)
+        // Plus 3 Relays on row 0 (+3 -> Overclock #2!)
+        st3.board = 0x7Fu64 | (1u64 << 63);
+        st3.hazard = (1u64 << 1) | (1u64 << 3) | (1u64 << 5);
+        st3.tray = [0, 0, 0];
+        st3.remaining_mask = 0b111;
+
+        let out3 = st3.place(0, 7, 0);
+        assert!(out3.valid);
+        assert_eq!(st3.dmg_mult_pct, 200);
+        assert_eq!(st3.dmg_mult_left, 2, "Double Overclock in one turn must stack 2 Overclocked clears");
+    }
+
+    #[test]
+    fn test_isa_switcheroo_noop_fizzles_and_chaos_die_avoids_same_piece() {
+        // 1. Isa Switcheroo with identical piece in tray[slot] == next_tray[0] must fizzle (no +60 Cheat Tax!)
+        let mut st = CampaignState::new(friend_cfg(BOSS_ISA, 9501), BuildConfig::default());
+        st.gm_pending = 2; // ISA_TRICK_SWITCH
+        st.gm_arg = 1;
+        st.tray = [0, 9, 0]; // slot 1 is 2x2 square (id 9)
+        st.next_tray = [9, 0, 0]; // next_tray[0] is ALSO 2x2 square (id 9)!
+        st.remaining_mask = 0b111;
+        st.board = 0;
+
+        let out = st.place(0, 0, 0); // non-clear placement -> executes Switcheroo
+        assert!(out.valid);
+        assert_ne!(st.gm_events & EV_FIZZLE, 0, "No-op Switcheroo must fizzle");
+        assert_eq!(st.rival_bonus, 0, "No-op Switcheroo must NOT charge +60 Cheat Tax");
+
+        // 2. Chaos Die must prefer a DIFFERENT fitting piece from WILD_POOL when one exists!
+        let mut build = BuildConfig::default();
+        build.chaos_die = true;
+        for seed in 1..40u32 {
+            let mut st_cd = CampaignState::new(friend_cfg(BOSS_FERDI, seed), build);
+            st_cd.board = 0; // Every WILD_POOL piece fits
+            let start = (crate::rng::mix32(st_cd.cfg.seed ^ (st_cd.placements as u32)) as usize) % WILD_POOL.len();
+            let first_wild = WILD_POOL[start];
+            st_cd.tray[0] = first_wild; // Force tray[0] to match the very first WILD_POOL candidate!
+            assert!(st_cd.chaos_reroll(0));
+            assert_ne!(
+                st_cd.tray[0], first_wild,
+                "Chaos Die must not waste 1/enc reroll returning the exact same piece when other fitting Wild pieces exist"
+            );
+        }
+    }
+
+    #[test]
+    fn test_armor_only_stuck_board_and_no_postgame_telegraphs() {
+        // 1. Armor-only stuck board with Chisel/Detonate affordable must NOT claim rescue (prevents softlock)
+        let mut b = BuildConfig::default();
+        b.focus = 6;
+        b.has_hold = false;
+        b.skill_a = SKILL_CHISEL;
+        b.skill_b = SKILL_DETONATE;
+        let mut st = CampaignState::new(friend_cfg(BOSS_ICO, 9601), b);
+        st.board = u64::MAX ^ 1u64;
+        st.hazard = st.board;
+        st.armor = st.board;
+        st.tray = [36, 36, 36];
+        st.remaining_mask = 0b111;
+        assert!(!st.can_rescue_stuck_board(), "Armor-only board has no legal Chisel/Detonate target");
+
+        // 2. Final placement (placements == max_placements) on Ferdi must NOT spin Chaos Wheel on game over!
+        let mut fcfg = friend_cfg(BOSS_FERDI, 9602);
+        fcfg.max_placements = 3;
+        let mut st_f = CampaignState::new(fcfg, BuildConfig { system_interface: true, ..BuildConfig::default() });
+        st_f.board = 0;
+        st_f.tray = [0, 0, 0];
+        st_f.remaining_mask = 0b001;
+        st_f.placements = 2; // Next placement hits max_placements = 3 and completes tray!
+        st_f.tray_index = 2; // tray_index becomes 3 (multiple of 3 for System Interface!)
+        st_f.sys_dir_kind = 0;
+        let out_f = st_f.place(0, 0, 0);
+        assert!(out_f.valid);
+        assert_eq!(st_f.outcome, OUTCOME_RACE_DONE);
+        assert_eq!(st_f.gm_events & EV_WHEEL, 0, "Ferdi must not spin Chaos Wheel after final placement");
+        assert_eq!(st_f.sys_dir_kind, 0, "System Interface must not issue a new directive after final placement");
+    }
 }

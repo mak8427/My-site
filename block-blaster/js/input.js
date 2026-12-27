@@ -36,12 +36,36 @@ export class InputController {
 
     refreshRect() {
         const c = this._canvas();
-        if (c) this._rect = c.getBoundingClientRect();
+        if (!c) {
+            this._rect = null;
+            return;
+        }
+        const r = c.getBoundingClientRect();
+        const bl = c.clientLeft || 0;
+        const bt = c.clientTop || 0;
+        const cw = Math.max(1, c.clientWidth || (r.width - bl * 2));
+        const ch = Math.max(1, c.clientHeight || (r.height - bt * 2));
+        const logicalW = this.renderer.width || cw;
+        const logicalH = this.renderer.height || ch;
+        this._rect = {
+            left: r.left + bl,
+            top: r.top + bt,
+            scaleX: logicalW / cw,
+            scaleY: logicalH / ch,
+        };
+    }
+
+    invalidateRect() {
+        this._rect = null;
     }
 
     _toLocal(e) {
         if (!this._rect) this.refreshRect();
-        return { x: e.clientX - this._rect.left, y: e.clientY - this._rect.top };
+        if (!this._rect) return { x: 0, y: 0 };
+        return {
+            x: (e.clientX - this._rect.left) * this._rect.scaleX,
+            y: (e.clientY - this._rect.top) * this._rect.scaleY,
+        };
     }
 
     _hitSlot(lx, ly) {
@@ -155,24 +179,72 @@ export class InputController {
 
     clearInteraction() {
         const wasDragging = this.drag.active;
+        const prevPointerId = this.drag.pointerId;
         this.drag.active = false;
         this.drag.slot = -1;
         this.drag.pointerId = -1;
+        this.drag.moved = false;
         this.selectedSlot = -1;
         this.keyboardCursor = null;
         this.lastAnchor = null;
         this.lastPreview = null;
+        this._rect = null;
+        if (wasDragging && prevPointerId >= 0) {
+            try {
+                this._canvas()?.releasePointerCapture?.(prevPointerId);
+            } catch {}
+        }
         if (wasDragging) this.hooks.onDragStateChange?.(false);
         this._emitHoverIfChanged(true);
+    }
+
+    _clearSkillHover(st) {
+        if (!st?.skillTargeting) return;
+        if (st.skillTargeting === 'tray') {
+            this.hooks.onSkillTrayHover?.(-1);
+        } else {
+            this.hooks.onSkillBoardHover?.(null);
+        }
     }
 
     _bind() {
         const container = this.renderer.container;
         window.addEventListener('resize', () => { this._rect = null; }, { passive: true });
         window.addEventListener('scroll', () => { this._rect = null; }, { passive: true });
+        window.addEventListener('blur', () => {
+            if (this.drag.active) {
+                this.clearInteraction();
+                this.hooks.onCancel();
+            }
+        });
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && this.drag.active) {
+                this.clearInteraction();
+                this.hooks.onCancel();
+            }
+        });
+
+        container.addEventListener('pointerenter', () => {
+            this._rect = null;
+        }, { passive: true });
+
+        container.addEventListener('pointerleave', (e) => {
+            const st = this.hooks.getState();
+            if (st?.skillTargeting) {
+                this._clearSkillHover(st);
+                return;
+            }
+            if (!this.drag.active && this.selectedSlot >= 0 && e.pointerType === 'mouse') {
+                this.lastAnchor = null;
+                this.lastPreview = null;
+                this._emitHoverIfChanged(false);
+            }
+        }, { passive: true });
 
         container.addEventListener('pointerdown', (e) => {
             if (e.button !== 0 && e.pointerType === 'mouse') return;
+            // Multi-touch guard: ignore secondary pointers while a primary drag is active
+            if (this.drag.active) return;
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
 
@@ -194,6 +266,9 @@ export class InputController {
                 const cell = this.renderer.hitBoardCell?.(x, y);
                 if (cell) {
                     e.preventDefault();
+                    if (e.pointerType !== 'mouse') {
+                        this.hooks.onSkillBoardHover?.(cell);
+                    }
                     this.hooks.onSkillBoardTap?.(cell.x, cell.y);
                     return;
                 }
@@ -205,7 +280,9 @@ export class InputController {
 
             if (slot >= 0 && (st.remainingMask & (1 << slot)) !== 0) {
                 e.preventDefault();
-                this._canvas().setPointerCapture?.(e.pointerId);
+                try {
+                    this._canvas()?.setPointerCapture?.(e.pointerId);
+                } catch {}
                 this.keyboardCursor = null;
                 this.drag = {
                     active: true,
@@ -230,9 +307,9 @@ export class InputController {
 
             if (this.selectedSlot >= 0 && (st.remainingMask & (1 << this.selectedSlot)) !== 0) {
                 const pid = st.tray[this.selectedSlot];
-                const cIdx = st.trayColors[this.selectedSlot];
                 const hit = this._computeAnchor(this.selectedSlot, pid, x, y);
                 if (hit) {
+                    e.preventDefault();
                     const commitSlot = this.selectedSlot;
                     this.clearInteraction();
                     this.hooks.onCommit(commitSlot, hit.ax, hit.ay);
@@ -245,7 +322,13 @@ export class InputController {
 
         container.addEventListener('pointermove', (e) => {
             const st = this.hooks.getState();
-            if (!st || st.gameOver || st.locked || st.witnessActive) return;
+            if (!st || st.gameOver || st.locked || st.witnessActive) {
+                if (this.drag.active && e.pointerId === this.drag.pointerId) {
+                    this.clearInteraction();
+                    this.hooks.onCancel();
+                }
+                return;
+            }
 
             if (st.skillTargeting) {
                 const { x, y } = this._toLocal(e);
@@ -260,11 +343,21 @@ export class InputController {
             }
 
             if (this.drag.active && e.pointerId === this.drag.pointerId) {
+                if ((st.remainingMask & (1 << this.drag.slot)) === 0) {
+                    this.clearInteraction();
+                    this.hooks.onCancel();
+                    return;
+                }
                 e.preventDefault();
                 // Always use latest pointer position with zero layout thrash
                 const { x, y } = this._toLocal(e);
                 const dist = Math.hypot(x - this.drag.startX, y - this.drag.startY);
-                if (dist > 4) this.drag.moved = true;
+                if (dist > 4) {
+                    this.drag.moved = true;
+                    if (this.selectedSlot >= 0 && this.selectedSlot !== this.drag.slot) {
+                        this.selectedSlot = -1;
+                    }
+                }
 
                 // Snappy cell-scaled touch lift offset: ramps cleanly over just 14px (no rubbery catch-up!)
                 let lift = 0;
@@ -296,12 +389,17 @@ export class InputController {
             this.drag.active = false;
             this.drag.pointerId = -1;
             this.drag.slot = -1;
+            this.drag.moved = false;
             this.hooks.onDragStateChange?.(false);
             try {
-                this._canvas().releasePointerCapture?.(e.pointerId);
+                this._canvas()?.releasePointerCapture?.(e.pointerId);
             } catch {}
 
-            if (cancelled) {
+            const st = this.hooks.getState();
+            const invalidState = !st || st.gameOver || st.locked || st.witnessActive || (st.remainingMask & (1 << d.slot)) === 0;
+
+            if (cancelled || invalidState) {
+                this.selectedSlot = -1;
                 this.lastAnchor = null;
                 this.lastPreview = null;
                 this._emitHoverIfChanged(true);
@@ -337,13 +435,34 @@ export class InputController {
         };
 
         container.addEventListener('pointerup', (e) => finishDrag(e, false));
-        container.addEventListener('pointercancel', (e) => finishDrag(e, true));
+        container.addEventListener('pointercancel', (e) => {
+            this._clearSkillHover(this.hooks.getState());
+            finishDrag(e, true);
+        });
+        container.addEventListener('lostpointercapture', (e) => finishDrag(e, true));
 
         window.addEventListener('keydown', (e) => {
             if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
-            if (document.querySelector('[role="dialog"]:not([hidden]), .bb-modal-backdrop:not([hidden])')) return;
+            const modalOpen = Array.from(
+                document.querySelectorAll('[role="dialog"], .bb-modal-backdrop, .camp-modal-backdrop'),
+            ).some((el) => !el.hidden && !el.closest('[hidden]'));
+            if (modalOpen) return;
             const st = this.hooks.getState();
             if (!st || st.gameOver || st.locked || st.witnessActive) return;
+
+            if (st.skillTargeting) {
+                if (e.key === 'Escape') {
+                    e.preventDefault();
+                    this.hooks.onSkillCancel?.();
+                } else if (st.skillTargeting === 'tray' && (e.key === '1' || e.key === '2' || e.key === '3')) {
+                    const s = Number(e.key) - 1;
+                    if ((st.remainingMask & (1 << s)) !== 0) {
+                        e.preventDefault();
+                        this.hooks.onSkillTrayTap?.(s);
+                    }
+                }
+                return;
+            }
 
             if (e.key === '1' || e.key === '2' || e.key === '3') {
                 const s = Number(e.key) - 1;
@@ -357,11 +476,6 @@ export class InputController {
                 return;
             }
             if (e.key === 'Escape') {
-                if (st.skillTargeting) {
-                    e.preventDefault();
-                    this.hooks.onSkillCancel?.();
-                    return;
-                }
                 if (this.selectedSlot >= 0 || this.drag.active) {
                     e.preventDefault();
                     this.clearInteraction();
@@ -374,7 +488,7 @@ export class InputController {
                 return;
             }
 
-            if (this.selectedSlot < 0) return;
+            if (this.selectedSlot < 0 || (st.remainingMask & (1 << this.selectedSlot)) === 0) return;
             const dirs = {
                 ArrowLeft: [-1, 0], a: [-1, 0], A: [-1, 0],
                 ArrowRight: [1, 0], d: [1, 0], D: [1, 0],

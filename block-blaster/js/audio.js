@@ -23,10 +23,21 @@ export class SoundEngine {
         this.activeClearGains = [];
         this.soundEnabled = true;
         this.hapticsEnabled = true;
+        this._suspendedQueued = 0;
     }
 
     setOptions({ sound, haptics }) {
-        if (typeof sound === 'boolean') this.soundEnabled = sound;
+        if (typeof sound === 'boolean') {
+            this.soundEnabled = sound;
+            if (this.ctx && this.master && this.ctx.state !== 'closed') {
+                try {
+                    const now = this.ctx.currentTime;
+                    this.master.gain.cancelScheduledValues(now);
+                    this.master.gain.setValueAtTime(Math.max(0.0001, this.master.gain.value || 0.0001), now);
+                    this.master.gain.linearRampToValueAtTime(sound ? 0.72 : 0.0001, now + 0.015);
+                } catch {}
+            }
+        }
         if (typeof haptics === 'boolean') this.hapticsEnabled = haptics;
     }
 
@@ -34,6 +45,13 @@ export class SoundEngine {
         if (!this.soundEnabled) return null;
         const AudioCtx = window.AudioContext || window.webkitAudioContext;
         if (!AudioCtx) return null;
+        if (this.ctx && this.ctx.state === 'closed') {
+            this.ctx = null;
+            this.master = null;
+            this.noiseBuf = null;
+            this.activeClearGains = [];
+            this._suspendedQueued = 0;
+        }
         if (!this.ctx) {
             try {
                 const ctx = new AudioCtx();
@@ -54,6 +72,11 @@ export class SoundEngine {
         }
         if (this.ctx.state === 'suspended') {
             this.ctx.resume().catch(() => {});
+            // Allow first gesture-initiated sound on Safari while preventing background timers from stacking bursts at t=0
+            if (this._suspendedQueued >= 1) return null;
+            this._suspendedQueued++;
+        } else {
+            this._suspendedQueued = 0;
         }
         return this.ctx;
     }
@@ -175,8 +198,9 @@ export class SoundEngine {
             const old = this.activeClearGains.shift();
             try {
                 old.gain.cancelScheduledValues(now);
-                old.gain.setValueAtTime(old.gain.value, now);
+                old.gain.setValueAtTime(Math.max(0.0001, old.gain.value || 0.0001), now);
                 old.gain.linearRampToValueAtTime(0.0001, now + 0.012);
+                setTimeout(() => { try { old.disconnect(); } catch {} }, 40);
             } catch {}
         }
         const seqGain = ctx.createGain();
@@ -200,7 +224,8 @@ export class SoundEngine {
             tickStep = 0.036;
         }
 
-        const baseIdx = Math.min(5, Math.max(0, streak - 1));
+        const safeStreak = Number.isFinite(streak) ? streak : 1;
+        const baseIdx = Math.min(5, Math.max(0, safeStreak - 1));
         const baseFreq = PENTATONIC_HZ[baseIdx];
 
         // Ascending tally ticks
@@ -236,24 +261,32 @@ export class SoundEngine {
             osc.stop(t + dur + 0.01);
         };
 
-        const root = PENTATONIC_HZ[Math.min(PENTATONIC_HZ.length - 1, Math.max(0, streak - 1))];
+        const root = PENTATONIC_HZ[Math.min(PENTATONIC_HZ.length - 1, Math.max(0, safeStreak - 1))];
         if (allClear) {
             playVoice(523.25, 0, 0.42, 0.14, 'triangle');
             playVoice(783.99, 0.065, 0.48, 0.13, 'triangle');
             playVoice(1174.66, 0.13, 0.56, 0.12, 'sine');
-            if (streak >= 6) playVoice(261.63, 0, 0.46, 0.08, 'sine');
+            if (safeStreak >= 6) playVoice(261.63, 0, 0.46, 0.08, 'sine');
         } else if (lines >= 3) {
             playVoice(root, 0, 0.28, 0.13, 'triangle');
             playVoice(root * 1.25, 0.035, 0.30, 0.11, 'triangle');
             playVoice(root * 1.5, 0.07, 0.34, 0.11, 'sine');
-            if (streak >= 6) playVoice(root * 0.5, 0, 0.32, 0.08, 'sine');
+            if (safeStreak >= 6) playVoice(root * 0.5, 0, 0.32, 0.08, 'sine');
         } else if (lines === 2) {
             playVoice(root, 0, 0.25, 0.13, 'triangle');
             playVoice(root * 1.5, 0.04, 0.28, 0.11, 'triangle');
-            if (streak >= 6) playVoice(root * 0.5, 0, 0.28, 0.075, 'sine');
-        } else if (streak >= 6) {
+            if (safeStreak >= 6) playVoice(root * 0.5, 0, 0.28, 0.075, 'sine');
+        } else if (safeStreak >= 6) {
             playVoice(root * 0.5, 0, 0.22, 0.07, 'sine');
         }
+
+        // Release GainNode once sequence tail completes
+        const tailMs = Math.ceil(((chimeStart - now) + (allClear ? 0.72 : 0.45)) * 1000);
+        setTimeout(() => {
+            const idx = this.activeClearGains.indexOf(seqGain);
+            if (idx >= 0) this.activeClearGains.splice(idx, 1);
+            try { seqGain.disconnect(); } catch {}
+        }, tailMs);
     }
 
     playStreakLost() {
@@ -328,18 +361,22 @@ export class SoundEngine {
     _scheduleNoiseBurst(ctx, dest, startTime, dur, freqStart, freqEnd, q, gainPeak, filterType = 'bandpass') {
         if (!this.noiseBuf) return;
         const clampedDur = Math.max(0.008, Math.min(0.078, dur));
+        const maxFreq = Math.max(2000, (ctx.sampleRate || 44100) * 0.48);
+        const f0 = Math.max(40, Math.min(maxFreq, freqStart));
+        const f1 = Math.max(40, Math.min(maxFreq, freqEnd));
+        const safePeak = Math.max(0.001, gainPeak);
         const src = ctx.createBufferSource();
         src.buffer = this.noiseBuf;
         const filt = ctx.createBiquadFilter();
         filt.type = filterType;
         filt.Q.value = q;
-        filt.frequency.setValueAtTime(freqStart, startTime);
-        if (freqEnd !== freqStart) {
-            filt.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), startTime + clampedDur);
+        filt.frequency.setValueAtTime(f0, startTime);
+        if (f1 !== f0) {
+            filt.frequency.exponentialRampToValueAtTime(f1, startTime + clampedDur);
         }
         const ng = ctx.createGain();
         ng.gain.setValueAtTime(0.0001, startTime);
-        ng.gain.linearRampToValueAtTime(gainPeak, startTime + Math.min(0.004, clampedDur * 0.25));
+        ng.gain.linearRampToValueAtTime(safePeak, startTime + Math.min(0.004, clampedDur * 0.25));
         ng.gain.exponentialRampToValueAtTime(0.0001, startTime + clampedDur);
         src.connect(filt).connect(ng).connect(dest);
         src.start(startTime);
@@ -347,19 +384,25 @@ export class SoundEngine {
     }
 
     _scheduleTone(ctx, dest, startTime, freqStart, freqEnd, dur, vol, type = 'triangle', attack = 0.005) {
+        const safeDur = Math.max(0.008, dur);
+        const safeAttack = Math.max(0.001, Math.min(attack, safeDur * 0.45));
+        const maxFreq = Math.max(2000, (ctx.sampleRate || 44100) * 0.48);
+        const f0 = Math.max(20, Math.min(maxFreq, freqStart));
+        const f1 = Math.max(20, Math.min(maxFreq, freqEnd));
+        const safeVol = Math.max(0.001, vol);
         const osc = ctx.createOscillator();
         const g = ctx.createGain();
         osc.type = type;
-        osc.frequency.setValueAtTime(freqStart, startTime);
-        if (freqEnd !== freqStart) {
-            osc.frequency.exponentialRampToValueAtTime(Math.max(25, freqEnd), startTime + dur);
+        osc.frequency.setValueAtTime(f0, startTime);
+        if (f1 !== f0) {
+            osc.frequency.exponentialRampToValueAtTime(f1, startTime + safeDur);
         }
         g.gain.setValueAtTime(0.0001, startTime);
-        g.gain.linearRampToValueAtTime(vol, startTime + attack);
-        g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+        g.gain.linearRampToValueAtTime(safeVol, startTime + safeAttack);
+        g.gain.exponentialRampToValueAtTime(0.0001, startTime + safeDur);
         osc.connect(g).connect(dest);
         osc.start(startTime);
-        osc.stop(startTime + dur + 0.01);
+        osc.stop(startTime + safeDur + 0.01);
     }
 
     playSkillCast(skillId) {
