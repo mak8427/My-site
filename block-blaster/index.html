@@ -7,14 +7,19 @@
   <meta name="description" content="Ultra-fast, ad-free WebGL2 + Rust WASM block puzzle game with fair solvable deals, Daily Challenge, 1v1 Blitz Duel, and verified global leaderboards.">
   <link rel="canonical" href="https://www.davidemattioli.net/block-blaster/">
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect x='1' y='2' width='7' height='13' fill='%230c0912'/%3E%3Crect x='1' y='8' width='13' height='7' fill='%230c0912'/%3E%3Crect x='10' y='1' width='3' height='7' fill='%230c0912'/%3E%3Crect x='11' y='0' width='1' height='9' fill='%230c0912'/%3E%3Crect x='8' y='3' width='7' height='3' fill='%230c0912'/%3E%3Crect x='7' y='4' width='9' height='1' fill='%230c0912'/%3E%3Crect x='9' y='2' width='5' height='5' fill='%230c0912'/%3E%3Crect x='2' y='3' width='5' height='5' fill='%2350DDF8'/%3E%3Crect x='2' y='3' width='5' height='1' fill='%23A6F2FF'/%3E%3Crect x='2' y='4' width='1' height='3' fill='%23A6F2FF'/%3E%3Crect x='2' y='7' width='5' height='1' fill='%231E8EB5'/%3E%3Crect x='2' y='9' width='5' height='5' fill='%23BFA0FF'/%3E%3Crect x='2' y='9' width='5' height='1' fill='%23E2D1FF'/%3E%3Crect x='2' y='10' width='1' height='3' fill='%23E2D1FF'/%3E%3Crect x='2' y='13' width='5' height='1' fill='%237B59C2'/%3E%3Crect x='8' y='9' width='5' height='5' fill='%23FF86BD'/%3E%3Crect x='8' y='9' width='5' height='1' fill='%23FFC2DF'/%3E%3Crect x='8' y='10' width='1' height='3' fill='%23FFC2DF'/%3E%3Crect x='8' y='13' width='5' height='1' fill='%23B83B78'/%3E%3Crect x='11' y='1' width='1' height='7' fill='%23FFD36D'/%3E%3Crect x='8' y='4' width='7' height='1' fill='%23FFD36D'/%3E%3Crect x='10' y='3' width='3' height='3' fill='%23FFD36D'/%3E%3Crect x='11' y='4' width='1' height='1' fill='%23FFF8D6'/%3E%3Crect x='12' y='5' width='1' height='1' fill='%23D99326'/%3E%3C/svg%3E">
-  <link rel="preload" href="dist/block_blaster_core.wasm?v=10" as="fetch" crossorigin="anonymous">
+  <link rel="preload" href="dist/block_blaster_core.wasm?v=11" as="fetch" crossorigin="anonymous">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&display=swap">
-  <link rel="stylesheet" href="app.css?v=10">
+  <link rel="stylesheet" href="app.css?v=11">
 </head>
 <body>
   <canvas id="feltCanvas" aria-hidden="true"></canvas>
+  <div id="battleBgLayer" class="bb-battle-bg-layer" aria-hidden="true" hidden>
+    <div class="bb-battle-bg-img"></div>
+    <canvas class="bb-battle-fx-canvas"></canvas>
+    <div class="bb-battle-bg-vignette"></div>
+  </div>
 
   <div class="bb-shell">
     <header class="bb-topbar">
@@ -470,6 +475,6 @@
 
   <div id="campaignModalRoot"></div>
 
-  <script type="module" src="dist/app.js?v=10"></script>
+  <script type="module" src="dist/app.js?v=11"></script>
 </body>
 </html>

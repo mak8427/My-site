@@ -416,7 +416,7 @@ function resolveBrowserUrl(relOrAbs) {
 }
 
 export class CampaignBridge {
-    constructor(core, wasmUrl = 'dist/block_blaster_core.wasm?v=10', workerUrl = 'js/planner-worker.js?v=10') {
+    constructor(core, wasmUrl = 'dist/block_blaster_core.wasm?v=11', workerUrl = 'js/planner-worker.js?v=11') {
         this.core = core;
         this.exports = core.exports;
         this.memory = core.exports.memory;

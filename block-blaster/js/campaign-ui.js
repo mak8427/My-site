@@ -7,6 +7,7 @@ import { drawCampaignMiniBoard } from './renderer.js';
 import { PIXEL_PORTRAITS, pixelIcon, pixelPortrait } from './pixel-sprites.js';
 // Namespace import lets us feature-detect optional exports (e.g. animated pixelBanner) without hard-import breakage.
 import * as pxSprites from './pixel-sprites.js';
+import { BATTLE_BGS } from '../assets/pixel/bgs/bgs_manifest.js';
 import {
     AI,
     BOSS,
@@ -630,6 +631,16 @@ export function createCampaignController(host) {
         bossSpeech: null, // { text, key, at }
         bossStatus: '',
         dropPopAt: 0, // Stefano Starr Drop reveal pop timestamp
+        battleTheme: null,
+        combat: {
+            heroState: 'idle',
+            enemyState: 'idle',
+            vfxKind: null,
+            vfxKey: 0,
+            dmgPop: null,
+            prevHpPct: 100,
+            timerId: 0,
+        },
     };
 
 
@@ -1213,6 +1224,9 @@ export function createCampaignController(host) {
         stopMatyTimer();
         clearSovereignToast();
         removeBossLiveRegion();
+        clearCombatTimer();
+        state.battleTheme = null;
+        host.setBattleTheme?.(null);
         state.view = 'hub';
         host.setView('hub');
         clearEncounterHud();
@@ -2408,6 +2422,18 @@ export function createCampaignController(host) {
         });
         state.player = initRes.player;
         state.rival = initRes.rival;
+        clearCombatTimer();
+        state.battleTheme = pickBattleTheme(node, state.profile);
+        state.combat = {
+            heroState: 'idle',
+            enemyState: 'idle',
+            vfxKind: null,
+            vfxKey: 0,
+            dmgPop: null,
+            prevHpPct: 100,
+            timerId: 0,
+        };
+        host.setBattleTheme?.(state.battleTheme);
 
         const startFriend = friendForKind(encCfg.bossKind);
         if (startFriend) {
@@ -2450,8 +2476,165 @@ export function createCampaignController(host) {
     }
 
     // =========================================================================
-    // 5b. Friend Boss HUD, Gimmick Widgets, Tabletop Dialogue, Event Dispatcher & Maty Tempo Clock
+    // 5b. Living 16-Bit RPG Combat Stage, Theme Picker & Friend Boss HUD
     // =========================================================================
+
+    function pickBattleTheme(node, profile) {
+        if (!Array.isArray(BATTLE_BGS) || BATTLE_BGS.length === 0) return null;
+        if (node?.isEndless) {
+            if (node.isEndlessWarden && node.friendId && FRIENDS[node.friendId]) {
+                const idx = ((FRIENDS[node.friendId].seat * 5) - 1 + BATTLE_BGS.length) % BATTLE_BGS.length;
+                return BATTLE_BGS[idx];
+            }
+            const floor = Math.max(1, Number(node.endlessFloor || 1));
+            const rs = (profile?.runSeed || 0) >>> 0;
+            const idx = (((floor - 1) * 7) + (rs % BATTLE_BGS.length)) % BATTLE_BGS.length;
+            return BATTLE_BGS[idx];
+        }
+        if (node?.isExhibition && node.friendId && FRIENDS[node.friendId]) {
+            const idx = ((FRIENDS[node.friendId].seat * 5) - 1 + BATTLE_BGS.length) % BATTLE_BGS.length;
+            return BATTLE_BGS[idx];
+        }
+        if (node?.isAtlas) {
+            const seed = (node.encounter?.seed || 1) >>> 0;
+            return BATTLE_BGS[seed % BATTLE_BGS.length];
+        }
+        if (node?.levelNum >= 1) {
+            return BATTLE_BGS[(node.levelNum - 1) % BATTLE_BGS.length];
+        }
+        if (node?.friendId && FRIENDS[node.friendId]) {
+            const idx = ((FRIENDS[node.friendId].seat * 5) - 1 + BATTLE_BGS.length) % BATTLE_BGS.length;
+            return BATTLE_BGS[idx];
+        }
+        return BATTLE_BGS[0];
+    }
+
+    function clearCombatTimer() {
+        if (state.combat?.timerId) {
+            clearTimeout(state.combat.timerId);
+            state.combat.timerId = 0;
+        }
+    }
+
+    function computeCombatHp(st) {
+        if (!st) return { cur: 100, max: 100, pct: 100, isOverkill: false, unit: '' };
+        if (st.objectiveKind === OBJ.BOSS_HP && st.bossMaxHp > 0) {
+            const max = Math.max(1, st.bossMaxHp);
+            const cur = Math.max(0, st.bossHp || 0);
+            return { cur, max, pct: Math.max(0, Math.min(100, Math.round((cur / max) * 100))), isOverkill: cur === 0, unit: 'HP' };
+        }
+        const prog = computeObjectiveProgress(st);
+        const max = Math.max(1, prog.pass || 100);
+        const cur = Math.max(0, max - (prog.cur || 0));
+        const pct = Math.max(0, Math.min(100, Math.round((cur / max) * 100)));
+        return { cur, max, pct, isOverkill: (prog.cur || 0) >= max, unit: 'HP' };
+    }
+
+    function triggerCombatExchange({
+        heroState = 'attack',
+        enemyState = 'hurt',
+        vfxKind = 'slash',
+        dmgText = null,
+        dmgTone = 'hit',
+        prevHpPct = null,
+        keepFinal = false,
+    } = {}) {
+        clearCombatTimer();
+        const curHp = computeCombatHp(state.player);
+        state.combat.heroState = heroState;
+        state.combat.enemyState = enemyState;
+        state.combat.vfxKind = vfxKind || null;
+        state.combat.vfxKey = (state.combat.vfxKey || 0) + 1;
+        state.combat.dmgPop = dmgText ? { text: dmgText, tone: dmgTone, key: state.combat.vfxKey } : null;
+        state.combat.prevHpPct = prevHpPct != null ? prevHpPct : curHp.pct;
+
+        if (!keepFinal) {
+            state.combat.timerId = setTimeout(() => {
+                state.combat.timerId = 0;
+                if (state.encounterResolved) return;
+                state.combat.heroState = 'idle';
+                state.combat.enemyState = curHp.cur === 0 ? 'ko' : 'idle';
+                state.combat.vfxKind = null;
+                state.combat.dmgPop = null;
+                state.combat.prevHpPct = computeCombatHp(state.player).pct;
+                if (state.view === 'encounter') renderEncounterHud();
+            }, 520);
+        }
+    }
+
+    function renderCombatStage(st, lang, { compact = false } = {}) {
+        const node = state.activeNode || {};
+        const monster = MONSTERS[node.monsterId];
+        const friend = node.friendId ? FRIENDS[node.friendId] : friendForKind(st.bossKind);
+        if (!monster && !friend) return '';
+        const it = lang === 'it';
+        const isBoss = !!friend;
+        const theme = state.battleTheme || BATTLE_BGS[0];
+        const combat = state.combat || { heroState: 'idle', enemyState: 'idle', vfxKind: null, dmgPop: null, prevHpPct: 100 };
+        const hp = computeCombatHp(st);
+        const lagPct = Math.max(hp.pct, combat.prevHpPct ?? hp.pct);
+        const heroId = state.profile?.classId || 'croupier';
+        const enemyKey = isBoss ? friend.spriteKey : monster.spriteKey;
+        const enemyTitle = isBoss
+            ? `${node.isEndless ? `∞ F${node.endlessFloor} · ` : ''}${friendName(friend, lang)}`
+            : (node.isEndless ? `∞ ${adventureName(node, lang)}` : `LV. ${node.levelNum} · ${adventureName(node, lang)}`);
+        const roleSub = isBoss
+            ? (node.isEndlessWarden ? (it ? 'CUSTODE' : 'WARDEN') : `BOSS #0${friend.seat}`)
+            : (node.isSubBoss ? (it ? 'MINI-BOSS' : 'SUB-BOSS') : loc(node.minionRole, lang, ''));
+        const heroSize = compact ? 48 : 56;
+        const enemySize = compact ? (isBoss ? 54 : 50) : (isBoss ? 64 : 58);
+        const dadaFloor = st.bossKind === BOSS.DADA && (st.boss?.phase ?? 1) !== 2;
+        const gmHtml = isBoss ? renderFriendGimmick(st, lang, true) : '';
+        const rivalPill = state.rival
+            ? `<span class="camp-gm-pill is-danger camp-mono ${state.rivalPulse ? 'is-rival-moved' : ''}">${it ? 'RIV' : 'RIV'} ${rivalEffectiveScore()}${rivalBonusHtml()}</span>`
+            : '';
+        const hpText = hp.isOverkill
+            ? (it ? 'KO! ★ SPINGI JACKPOT' : 'KO! ★ PUSH JACKPOT')
+            : `HP ${hp.cur.toLocaleString()} / ${hp.max.toLocaleString()}`;
+        const speech = isBoss
+            ? speechToastHtml(lang)
+            : (!st.placements && (performance.now() - (state.monsterIntroAt || 0)) < SPEECH_TOAST_MS
+                ? `<span class="camp-speech-toast" style="animation-delay:-${Math.round(performance.now() - state.monsterIntroAt)}ms">“${esc(loc(node.taunt || monster.taunt, lang))}”</span>`
+                : '');
+        const accentStyle = `--combat-accent:${esc(isBoss ? friend.accent : (theme?.accent || '#ffd46c'))};`;
+
+        return `
+          <div class="combat-arena ${compact ? 'is-compact' : ''} ${isBoss ? 'is-boss' : ''} ${combat.enemyState === 'hurt' ? 'is-shake' : ''}"
+            style="${accentStyle}background-image:linear-gradient(180deg,rgba(7,9,20,0.52) 0%,rgba(7,9,20,0.12) 48%,rgba(7,9,20,0.82) 100%),url('${esc(theme?.url || '')}')">
+            <div class="combat-head">
+              <div class="combat-title-wrap">
+                <strong class="combat-enemy-name">${esc(enemyTitle)}</strong>
+                ${roleSub ? `<span class="combat-role-tag ${node.isSubBoss ? 'is-sub' : ''}">${esc(roleSub)}</span>` : ''}
+              </div>
+              ${compact ? mobileRetreat() : ''}
+            </div>
+            <div class="combat-floor">
+              <div class="combat-fighter is-hero state-${esc(combat.heroState)}">
+                ${pxSprites.pixelCombatSprite('hero', heroId, { state: combat.heroState, size: heroSize })}
+                <span class="combat-shadow" aria-hidden="true"></span>
+              </div>
+              <div class="combat-mid">
+                ${rivalPill}
+                ${gmHtml || `<span class="combat-vs-crest" aria-hidden="true">VS</span>`}
+              </div>
+              <div class="combat-fighter is-enemy state-${esc(combat.enemyState)}">
+                ${pxSprites.pixelCombatSprite(isBoss ? 'boss' : 'mon', enemyKey, { state: combat.enemyState, size: enemySize, alt: enemyTitle })}
+                <span class="combat-shadow" aria-hidden="true"></span>
+                ${combat.vfxKind ? `<span class="combat-vfx-overlay" data-vfx-key="${combat.vfxKey}">${pxSprites.pixelCombatVfx(combat.vfxKind, { size: enemySize + 6 })}</span>` : ''}
+                ${combat.dmgPop ? `<span class="combat-dmg-pop tone-${esc(combat.dmgPop.tone)}" data-dmg-key="${combat.dmgPop.key}">${esc(combat.dmgPop.text)}</span>` : ''}
+              </div>
+            </div>
+            <div class="combat-hp-wrap">
+              <div class="combat-hp-track ${dadaFloor ? 'has-floor' : ''}" aria-hidden="true">
+                <span class="combat-hp-lag" style="width:${lagPct}%"></span>
+                <span class="combat-hp-fill ${hp.pct <= 25 ? 'is-low' : ''}" style="width:${hp.pct}%"></span>
+              </div>
+              <span class="combat-hp-label camp-mono">${esc(hpText)}</span>
+            </div>
+            ${speech}
+          </div>
+        `;
+    }
 
     function rivalEffectiveScore() {
         return (state.rival?.score || 0) + (state.player?.boss?.rivalBonus || 0);
@@ -3210,7 +3393,9 @@ export function createCampaignController(host) {
               ${!st.placements && elapsed < SPEECH_TOAST_MS ? `<span class="camp-speech-toast" style="animation-delay:-${elapsed}ms">${esc(loc(node.taunt || monster.taunt, lang))}</span>` : ''}
               ${withRetreat ? mobileRetreat() : ''}</div>`;
         };
-        let bossHtml = monster ? monsterStrip(52) : '';
+        let bossHtml = (monster || isFriendBossKind(st.bossKind))
+            ? renderCombatStage(st, lang, { compact: false })
+            : '';
         if (st.bossKind === BOSS.PIT_BOSS) {
             const remRelics = Math.max(0, (st.relicsInitial || 3) - (st.relicsCleared || 0));
             bossHtml = `
@@ -3259,8 +3444,6 @@ export function createCampaignController(host) {
                 <p class="camp-muted" style="font-size:0.75rem;">${lang === 'it' ? 'I modificatori ruotano ogni 3 set · Duello VS-IA Esperto!' : 'Shifting Modifiers rotate every 3 trays · Expert VS-AI Race!'}</p>
               </div>
             `;
-        } else if (isFriendBossKind(st.bossKind)) {
-            bossHtml = renderFriendBossCard(st, lang);
         }
 
         const fusePips = [0, 1, 2].map((i) => {
@@ -3620,23 +3803,18 @@ export function createCampaignController(host) {
             `;
         }
 
-        // Compact Mobile Top HUD
+        // Compact Mobile Top HUD — Living 16-Bit RPG Combat Stage + ultra-tight score strip!
         if (mobileHudEl && (monster || isFriendBossKind(st.bossKind))) {
-            // Phone-first Friend Boss layout: 1 tight strip (portrait · HP/Rival · gimmick) + 1 stat row + 6px bar.
             const objShort = passedTowardJackpot
                 ? `${pixelIcon('ui_check', { size: 12 })} ${st.objectiveValue}/${st.jackpotTarget}`
                 : `${prog.cur}/${prog.pass}`;
             mobileHudEl.innerHTML = `
-              <div class="camp-mobile-hud is-friend">
-                ${monster ? monsterStrip(38, true) : renderFriendStrip(st, lang)}
+              <div class="camp-mobile-hud is-friend is-combat-stage">
+                ${renderCombatStage(st, lang, { compact: true })}
                 <div class="camp-mhud-line">
                   <span class="score-pair"><b>PTS ${st.score || 0}</b> × <b>MULT ${fmtMult(st.multQuarter)}</b></span>
                   <span class="camp-pill camp-mono">${movesLeft} ${lang === 'it' ? 'mosse' : 'moves'}</span>
                   <span class="camp-mhud-obj camp-mono" title="${esc(objectiveLabel(st.objectiveKind, lang))}">${objShort}</span>
-                </div>
-                <div class="camp-obj-bar-wrap" style="height:6px;" aria-hidden="true">
-                  <div class="camp-obj-bar-fill" style="width:${prog.pct}%;"></div>
-                  <span class="camp-obj-tick" style="left:${prog.passTickPct}%;"></span>
                 </div>
               </div>
             `;
@@ -3941,6 +4119,7 @@ export function createCampaignController(host) {
         }
 
         if (res.lines > 0) {
+            host.pulseBattleClear?.(res.lines, state.battleTheme?.fxColor);
             host.renderer?.triggerPlacementEffects?.({
                 placedMaskLo: 0,
                 placedMaskHi: 0,
@@ -3975,6 +4154,18 @@ export function createCampaignController(host) {
         if (res.earnedFourthCast) {
             host.spawnFloatText?.('+1 BONUS CAST', 'gold');
         }
+        const prevHpSkill = computeCombatHp(prevSnap);
+        const nextHpSkill = computeCombatHp(state.player);
+        const skillDmg = Math.max(0, prevHpSkill.cur - nextHpSkill.cur);
+        triggerCombatExchange({
+            heroState: 'attack',
+            enemyState: nextHpSkill.cur === 0 ? 'ko' : 'hurt',
+            vfxKind: nextHpSkill.cur === 0 ? 'ko' : 'void',
+            dmgText: skillDmg > 0 ? `-${skillDmg}!` : 'SKILL!',
+            dmgTone: 'skill',
+            prevHpPct: prevHpSkill.pct,
+            keepFinal: nextHpSkill.cur === 0,
+        });
         syncBoardView();
         renderEncounterHud();
         checkEncounterOutcome();
@@ -4043,6 +4234,18 @@ export function createCampaignController(host) {
         state.skillPreview = null;
         dispatchBossEvents(prevSnap, state.player);
         host.sound?.playSkillCast?.(SKILL_BY_WASM_ID[skillId]?.id || 'pivot');
+        const prevHpSkill = computeCombatHp(prevSnap);
+        const nextHpSkill = computeCombatHp(state.player);
+        const skillDmg = Math.max(0, prevHpSkill.cur - nextHpSkill.cur);
+        triggerCombatExchange({
+            heroState: 'attack',
+            enemyState: nextHpSkill.cur === 0 ? 'ko' : 'hurt',
+            vfxKind: nextHpSkill.cur === 0 ? 'ko' : 'void',
+            dmgText: skillDmg > 0 ? `-${skillDmg}!` : 'SKILL!',
+            dmgTone: 'skill',
+            prevHpPct: prevHpSkill.pct,
+            keepFinal: nextHpSkill.cur === 0,
+        });
         syncBoardView();
         renderEncounterHud();
         checkEncounterOutcome();
@@ -4083,8 +4286,34 @@ export function createCampaignController(host) {
         const out = res?.outcome;
         if (!out || !out.valid) return res;
 
+        const prevHp = computeCombatHp(prev);
         state.player = res.player;
         if (res.rival) state.rival = res.rival;
+        const nextHp = computeCombatHp(state.player);
+        const hpDmg = Math.max(0, prevHp.cur - nextHp.cur);
+        const displayDmg = hpDmg > 0 ? hpDmg : (out.bossDamage || out.pointsGained || 0);
+        if (hpDmg > 0 || (out.lines || 0) > 0 || out.bossDamage > 0) {
+            const koNow = nextHp.cur === 0 && prevHp.cur > 0;
+            const vfxKind = koNow ? 'ko'
+                : ((out.lines || 0) >= 3 || out.allClear) ? 'lightning'
+                    : (out.lines || 0) === 2 ? 'fire'
+                        : out.potClaimed ? 'star' : 'slash';
+            const dmgText = koNow
+                ? 'KO!!'
+                : (out.lines >= 2 ? `CRIT -${displayDmg}!` : `-${displayDmg}`);
+            triggerCombatExchange({
+                heroState: 'attack',
+                enemyState: koNow ? 'ko' : 'hurt',
+                vfxKind,
+                dmgText,
+                dmgTone: koNow ? 'ko' : (out.lines >= 2 ? 'crit' : 'hit'),
+                prevHpPct: prevHp.pct,
+                keepFinal: koNow,
+            });
+            if ((out.lines || 0) > 0) {
+                host.pulseBattleClear?.(out.lines, state.battleTheme?.fxColor);
+            }
+        }
         dispatchBossEvents(prev, state.player);
         if (state.player.bossKind === BOSS.MATY) resetMatyTimer();
 
@@ -4284,6 +4513,16 @@ export function createCampaignController(host) {
         }
 
         if (isWin) {
+            triggerCombatExchange({
+                heroState: 'victory',
+                enemyState: 'ko',
+                vfxKind: 'ko',
+                dmgText: 'KO!!',
+                dmgTone: 'ko',
+                prevHpPct: 0,
+                keepFinal: true,
+            });
+            renderEncounterHud();
             const firstClaim = !state.profile.claimedNodeIds.includes(node.id);
             const bonusNotes = [];
             state.profile.stats.encountersWon += 1;
@@ -4850,6 +5089,9 @@ export function createCampaignController(host) {
             state.skillPreview = null;
             stopMatyTimer();
             clearSovereignToast();
+            clearCombatTimer();
+            state.battleTheme = null;
+            host.setBattleTheme?.(null);
             if (speechTimer) clearTimeout(speechTimer);
             speechTimer = 0;
             if (stageBannerTimer) clearTimeout(stageBannerTimer);

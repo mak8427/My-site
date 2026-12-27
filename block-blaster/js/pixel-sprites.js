@@ -237,3 +237,31 @@ export function pixelWorldProp(id, { size = 24, animated = true, cls = '' } = {}
         `background-position:0 ${-row * px}px;--bb-fx-end:200%;background-repeat:no-repeat;image-rendering:pixelated`;
     return `<span class="${classes}" aria-hidden="true" style="${style}"></span>`;
 }
+
+// 4-frame RPG combat sheets: [0] Idle, [1] Attack, [2] Hurt, [3] KO/Victory
+const COMBAT_STATES = Object.freeze({ idle: 0, attack: 1, hurt: 2, ko: 3, victory: 3 });
+
+export function pixelCombatSprite(kind, id, { state = 'idle', size = 56, cls = '', alt = '' } = {}) {
+    const cleanId = String(id || '').replace(/^(mon|boss|friend|hero)_/, '');
+    const prefix = kind === 'boss' ? 'boss' : kind === 'hero' ? 'hero' : 'mon';
+    const url = `assets/pixel/combat/${prefix}_${cleanId}_combat.png?v=1`;
+    const frame = COMBAT_STATES[state] ?? 0;
+    const px = pixels(size, 56);
+    const label = alt ? `role="img" aria-label="${encode(alt)}"` : 'aria-hidden="true"';
+    const style = `display:inline-block;vertical-align:middle;flex-shrink:0;width:${px}px;height:${px}px;` +
+        `background-image:url('${url}');background-size:400% 100%;background-repeat:no-repeat;` +
+        `background-position:${-frame * px}px 0;image-rendering:pixelated`;
+    return `<span class="px-combat px-combat-${encode(state)}${cls ? ' ' + encode(cls) : ''}" ${label} style="${style}"></span>`;
+}
+
+export function pixelCombatVfx(vfxKind = 'slash', { size = 56, cls = '' } = {}) {
+    const allowed = new Set(['slash', 'fire', 'lightning', 'star', 'void', 'ko']);
+    const key = allowed.has(vfxKind) ? vfxKind : 'slash';
+    const px = pixels(size, 56);
+    ensureStripAnimation();
+    const url = `assets/pixel/combat/vfx_${key}.png?v=1`;
+    const style = `display:inline-block;width:${px}px;height:${px}px;` +
+        `background-image:url('${url}');background-size:400% 100%;background-repeat:no-repeat;` +
+        `background-position:0 0;--bb-fx-end:${-4 * px}px;image-rendering:pixelated`;
+    return `<span class="px-friend-fx px-combat-vfx${cls ? ' ' + encode(cls) : ''}" aria-hidden="true" style="${style}"></span>`;
+}

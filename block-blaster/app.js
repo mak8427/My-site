@@ -14,6 +14,7 @@ import {
 } from './js/wasm-bridge.js';
 import { StageRenderer } from './js/renderer.js';
 import { FeltBackdrop } from './js/felt-backdrop.js';
+import { BattleBackdrop } from './js/battle-backdrop.js';
 import { InputController } from './js/input.js';
 import { SoundEngine } from './js/audio.js';
 import { createI18n } from './js/i18n.js';
@@ -83,6 +84,10 @@ async function boot() {
     const reducedMotionMq = window.matchMedia?.('(prefers-reduced-motion: reduce)') || null;
     const isEffectiveReducedMotion = () => !!(settings.reducedMotion || reducedMotionMq?.matches);
 
+    let battleBg = $('battleBgLayer')
+        ? new BattleBackdrop($('battleBgLayer'), { reducedMotion: isEffectiveReducedMotion() })
+        : null;
+
     const applyVisualEnvironment = (felt, renderer) => {
         const rm = isEffectiveReducedMotion();
         const crtAvailable = settings.theme === 'balatro' && !rm;
@@ -102,11 +107,12 @@ async function boot() {
 
         if (renderer) renderer.setOptions({ theme: settings.theme, colorblind: settings.colorblind, reducedMotion: rm });
         if (felt) felt.setOptions({ theme: settings.theme, reducedMotion: rm });
+        if (battleBg) battleBg.setReducedMotion(rm);
     };
 
     applyVisualEnvironment(null, null);
 
-    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=10';
+    const wasmUrl = params.get('wasmUrl') || 'dist/block_blaster_core.wasm?v=11';
     const core = await loadCoreFromUrl(wasmUrl);
 
     const renderer = new StageRenderer($('stageContainer'), core.pieces, {
@@ -200,7 +206,7 @@ async function boot() {
         return new Promise((resolve) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = 'campaign.css?v=10';
+            link.href = 'campaign.css?v=11';
             link.onload = () => resolve();
             link.onerror = () => {
                 campaignCssLoaded = false;
@@ -241,11 +247,16 @@ async function boot() {
                 renderer.resize();
                 input.invalidateRect();
             });
-        } else if (!active) {
-            requestAnimationFrame(() => {
-                renderer.resize();
-                input.invalidateRect();
-            });
+        } else {
+            battleBg?.hide();
+            renderer.setBattleTheme(null);
+            felt?.setSuspended?.(false);
+            if (!active) {
+                requestAnimationFrame(() => {
+                    renderer.resize();
+                    input.invalidateRect();
+                });
+            }
         }
     }
 
@@ -271,6 +282,18 @@ async function boot() {
                     showStageBanner,
                     hideStageBanner,
                     openMenu: () => openBurgerDrawer(),
+                    setBattleTheme: (spec) => {
+                        if (spec) {
+                            battleBg?.show(spec);
+                            renderer.setBattleTheme(spec);
+                            felt?.setSuspended?.(true);
+                        } else {
+                            battleBg?.hide();
+                            renderer.setBattleTheme(null);
+                            felt?.setSuspended?.(false);
+                        }
+                    },
+                    pulseBattleClear: (lines, accent) => battleBg?.pulseClear?.(lines, accent),
                     spawnFloatText: (text, tone) => spawnFloatCallout(text, 50, 34, tone === 'default' ? '' : tone),
                     containers: {
                         overlayRoot: $('campaignOverlayRoot'),

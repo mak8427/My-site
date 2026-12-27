@@ -4323,8 +4323,8 @@ html[data-theme=light] .camp-mobile-skill-btn:is(#campMobileHoldBtn,[data-skill=
 .camp-mobile-dock .camp-energy-pip.is-lit { box-shadow:0 0 6px #00eaff }
 @media(max-width:1020px) {
   html.is-campaign .bb-mobile-hud { padding:0; box-shadow:none; border:none; outline:none; background:none }
-  html.is-campaign .bb-stage { min-height:330px; height:clamp(330px,min(126vw,calc(100dvh - 216px - var(--safe-y,0px))),580px) }
-  #campaignMobileBar .camp-mobile-dock { padding:4px; gap:4px; margin-top:5px }
+  html.is-campaign .bb-stage { min-height:285px; height:clamp(285px,min(118vw,calc(100dvh - 252px - var(--safe-y,0px))),535px) }
+  #campaignMobileBar .camp-mobile-dock { padding:4px; gap:4px; margin-top:4px }
   #campaignMobileBar .camp-mobile-skill-btn { padding:2px; gap:0; font-size:.59rem }
   #campaignMobileHud .camp-mobile-hud { padding:3px 5px; gap:4px }
   #campaignMobileHud .camp-mobile-hud > .camp-row:first-child { flex-wrap:nowrap; align-items:center }
@@ -4510,4 +4510,342 @@ html[data-reduced-motion=true] :is(.adventure,.monster-strip,.monster-intro) *{a
 }
 @media(max-width:600px) and (max-height:720px){
  .world-stone small{font-size:9px}
+}
+
+/* =========================================================================
+   Living 16-Bit RPG Combat Stage Arena (Top of Phone & Desktop Battles)
+   ========================================================================= */
+.combat-arena {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 5px 7px 6px;
+  border: 2px solid var(--combat-accent, #ffd46c);
+  outline: 2px solid #060817;
+  border-radius: 7px;
+  background-color: #101324;
+  background-size: 100% auto;
+  background-position: center top;
+  image-rendering: pixelated;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), 0 4px #060817;
+  overflow: visible;
+}
+
+.combat-arena.is-shake {
+  animation: combatArenaShake 260ms steps(4);
+}
+
+@keyframes combatArenaShake {
+  0%   { transform: translate3d(0, 0, 0); }
+  25%  { transform: translate3d(-4px, 1px, 0); }
+  50%  { transform: translate3d(4px, -1px, 0); }
+  75%  { transform: translate3d(-2px, 0, 0); }
+  100% { transform: translate3d(0, 0, 0); }
+}
+
+.combat-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 24px;
+}
+
+.combat-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.combat-enemy-name {
+  font-family: var(--camp-font-px);
+  font-size: 0.72rem;
+  line-height: 1.1;
+  color: #fff8e6;
+  text-shadow: 0 2px #050712, 1px 0 #050712;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.combat-role-tag {
+  font-family: var(--camp-font-px);
+  font-size: 0.56rem;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: rgba(10, 14, 28, 0.88);
+  color: #ffe487;
+  border: 1px solid var(--combat-accent, #ffd46c);
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-transform: uppercase;
+}
+
+.combat-role-tag.is-sub {
+  color: #f3d1ff;
+  border-color: #c084fc;
+}
+
+.combat-arena #campMobileRetreatBtn {
+  width: 34px;
+  height: 30px;
+  min-width: 34px;
+  min-height: 30px;
+  font-size: 16px;
+}
+
+.combat-floor {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 2px 6px 2px;
+  min-height: 58px;
+}
+
+.combat-arena.is-compact .combat-floor {
+  min-height: 52px;
+  padding: 0 4px 1px;
+}
+
+.combat-fighter {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+.combat-shadow {
+  width: 78%;
+  height: 6px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: rgba(4, 6, 16, 0.65);
+  z-index: 0;
+}
+
+.combat-fighter .px-combat {
+  position: relative;
+  z-index: 1;
+}
+
+.combat-fighter.state-idle .px-combat {
+  animation: combatIdleBob 1.3s steps(2) infinite alternate;
+}
+
+.combat-fighter.is-hero.state-attack .px-combat {
+  animation: combatHeroLunge 360ms steps(3);
+}
+
+.combat-fighter.is-enemy.state-attack .px-combat {
+  animation: combatEnemyLunge 360ms steps(3);
+}
+
+.combat-fighter.state-hurt .px-combat {
+  animation: combatHurtRecoil 380ms steps(4);
+  filter: brightness(1.45) drop-shadow(0 0 6px #ff4d6d);
+}
+
+.combat-fighter.state-ko .px-combat {
+  filter: saturate(0.75) drop-shadow(0 0 6px #ffd46c);
+}
+
+.combat-fighter.state-victory .px-combat {
+  animation: heroHop 0.6s ease-in-out infinite alternate;
+}
+
+@keyframes combatIdleBob {
+  from { transform: translateY(0); }
+  to   { transform: translateY(-2px); }
+}
+
+@keyframes combatHeroLunge {
+  0%   { transform: translateX(0) scale(1); }
+  40%  { transform: translateX(18px) translateY(-4px) scale(1.06); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes combatEnemyLunge {
+  0%   { transform: translateX(0) scale(1); }
+  40%  { transform: translateX(-16px) translateY(-3px) scale(1.06); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes combatHurtRecoil {
+  0%   { transform: translateX(0); }
+  25%  { transform: translateX(9px) translateY(-3px); }
+  55%  { transform: translateX(-4px) translateY(1px); }
+  100% { transform: translateX(0); }
+}
+
+.combat-mid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.combat-vs-crest {
+  font-family: var(--camp-font-px);
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #ffe487;
+  padding: 2px 7px;
+  background: rgba(8, 10, 24, 0.76);
+  border: 1px solid rgba(255, 228, 135, 0.5);
+  border-radius: 99px;
+  text-shadow: 0 2px #050712;
+}
+
+.combat-vfx-overlay {
+  position: absolute;
+  inset: -4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.combat-dmg-pop {
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  font-family: var(--camp-font-px);
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(10, 10, 22, 0.9);
+  border: 2px solid #060817;
+  color: #ffffff;
+  text-shadow: 0 2px #050712;
+  animation: combatDmgFloat 520ms cubic-bezier(0.2, 0.9, 0.3, 1) forwards;
+}
+
+.combat-dmg-pop.tone-crit {
+  color: #ffe45e;
+  border-color: #ff6b35;
+  font-size: 0.96rem;
+}
+
+.combat-dmg-pop.tone-skill {
+  color: #7df9ff;
+  border-color: #c084fc;
+}
+
+.combat-dmg-pop.tone-ko {
+  color: #ffda50;
+  background: #8f142b;
+  border-color: #ffe487;
+  font-size: 1.02rem;
+}
+
+@keyframes combatDmgFloat {
+  0%   { opacity: 0; transform: translate(-50%, 6px) scale(0.75); }
+  22%  { opacity: 1; transform: translate(-50%, -6px) scale(1.12); }
+  80%  { opacity: 1; transform: translate(-50%, -18px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -26px) scale(0.95); }
+}
+
+.combat-hp-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.combat-hp-track {
+  position: relative;
+  flex: 1;
+  height: 12px;
+  background: #140914;
+  border: 2px solid #060817;
+  border-radius: 4px;
+  overflow: hidden;
+  box-shadow: inset 0 2px rgba(0, 0, 0, 0.65);
+}
+
+.combat-hp-track.has-floor::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 2px;
+  background: #38f8ff;
+  z-index: 3;
+}
+
+.combat-hp-lag {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: #fff4c2;
+  transition: width 460ms ease-out;
+  z-index: 1;
+}
+
+.combat-hp-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: linear-gradient(180deg, #ff6b6b 0%, #d9263c 65%, #991327 100%);
+  transition: width 160ms ease-out;
+  z-index: 2;
+}
+
+.combat-hp-fill.is-low {
+  background: linear-gradient(180deg, #ffbe3b 0%, #ef4444 70%, #991327 100%);
+}
+
+.combat-hp-label {
+  font-size: 0.66rem;
+  font-weight: 800;
+  color: #fff6db;
+  text-shadow: 0 1px #050712;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.camp-mobile-hud.is-combat-stage {
+  background: rgba(14, 18, 32, 0.86);
+  padding: 4px;
+  gap: 3px;
+}
+
+.camp-mobile-hud.is-combat-stage .combat-arena .camp-speech-toast {
+  top: calc(100% + 26px);
+}
+
+@media(max-width:1020px) and (max-height:700px) {
+  .combat-arena.is-compact { padding: 3px 5px 4px; gap: 2px; }
+  .combat-arena.is-compact .combat-floor { min-height: 44px; }
+  .combat-arena.is-compact .px-combat { width: 42px !important; height: 42px !important; }
+  html.is-campaign .bb-stage { min-height: 256px; height: clamp(256px, min(115vw, calc(100dvh - 224px - var(--safe-y, 0px))), 490px); }
+}
+
+html[data-reduced-motion="true"] .combat-arena,
+html[data-reduced-motion="true"] .combat-arena * {
+  animation: none !important;
+  transition: none !important;
+}
+@media(prefers-reduced-motion:reduce) {
+  .combat-arena,
+  .combat-arena * {
+    animation: none !important;
+    transition: none !important;
+  }
 }

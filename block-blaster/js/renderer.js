@@ -137,6 +137,8 @@ uniform float uFoil;
 uniform float uSweep;
 uniform vec4 uSocketRim;
 uniform vec3 uEmblemInks[6];
+uniform sampler2D uTileAtlas;
+uniform float uTileRow;
 
 out vec4 outColor;
 
@@ -225,37 +227,59 @@ void main() {
             alpha *= inner;
         }
     } else if (kind == 1) {
-        // Recessed felt socket: crisp 1px inside rim, darkened upper edge, restrained lower reflection
-        float topShadow = (1.0 - smoothstep(0.0, 0.34, vUv.y)) * 0.18;
-        float botRim = smoothstep(0.78, 1.0, vUv.y) * 0.08;
-        float innerRim = smoothstep(-1.6 - aa, -1.0, d) * (1.0 - smoothstep(-0.2, 0.4, d));
-        col = col * (1.0 - topShadow) + vec3(botRim);
-        col = mix(col, uSocketRim.rgb, innerRim * uSocketRim.a);
-        col += vec3(0.05, 0.11, 0.12) * extra;
+        if (uTileRow >= 0.0) {
+            vec2 texUv = vec2((6.0 + clamp(vUv.x, 0.002, 0.998)) / 7.0, (uTileRow + clamp(vUv.y, 0.002, 0.998)) / 16.0);
+            vec4 tex = texture(uTileAtlas, texUv);
+            col = tex.rgb + vec3(0.08, 0.14, 0.16) * extra;
+            alpha = tex.a * vColor.a;
+        } else {
+            // Recessed felt socket: crisp 1px inside rim, darkened upper edge, restrained lower reflection
+            float topShadow = (1.0 - smoothstep(0.0, 0.34, vUv.y)) * 0.18;
+            float botRim = smoothstep(0.78, 1.0, vUv.y) * 0.08;
+            float innerRim = smoothstep(-1.6 - aa, -1.0, d) * (1.0 - smoothstep(-0.2, 0.4, d));
+            col = col * (1.0 - topShadow) + vec3(botRim);
+            col = mix(col, uSocketRim.rgb, innerRim * uSocketRim.a);
+            col += vec3(0.05, 0.11, 0.12) * extra;
+        }
     } else if (kind == 2) {
-        // Polished enamel counter with card-thickness bottom lip & streak foil sheen
-        float h = clamp(0.10 * vSize.y, 1.0, 4.0);
-        float f = sdRoundBox(
-            p + vec2(0.0, 0.5 * h),
-            halfSize - vec2(0.0, 0.5 * h),
-            max(0.0, min(radius, 0.34 * vSize.y))
-        );
-        float face = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, f);
-        float sx = max(vSize.x, 1.0);
-        float edge = smoothstep(-0.085 * sx, -0.012 * sx, f);
-        float top = 1.0 - smoothstep(0.0, 0.32, vUv.y);
+        bool hasAtlasTile = (uTileRow >= 0.0 && patternId >= 0.0);
         float glint = 1.0 - smoothstep(
             0.012, 0.065,
             abs(vUv.y + 0.31 * vUv.x - 0.31 - 1.10 * uSweep)
         );
+        if (hasAtlasTile) {
+            float rawCol = patternId >= 15.5 ? (patternId - 16.0) : patternId;
+            float cCol = clamp(floor(rawCol + 0.5), 0.0, 5.0);
+            vec2 texUv = vec2((cCol + clamp(vUv.x, 0.002, 0.998)) / 7.0, (uTileRow + clamp(vUv.y, 0.002, 0.998)) / 16.0);
+            vec4 tex = texture(uTileAtlas, texUv);
+            col = mix(tex.rgb, vec3(1.0), min(0.45, 0.30 * extra + 0.24 * uFoil * glint));
+            alpha = tex.a * vColor.a;
+            if (patternId >= 15.5) {
+                int pIdx = clamp(int(cCol + 0.5), 0, 5);
+                col = mix(col, uEmblemInks[pIdx], patternMask(vUv, cCol));
+            }
+        } else {
+            // Polished enamel counter with card-thickness bottom lip & streak foil sheen
+            float h = clamp(0.10 * vSize.y, 1.0, 4.0);
+            float f = sdRoundBox(
+                p + vec2(0.0, 0.5 * h),
+                halfSize - vec2(0.0, 0.5 * h),
+                max(0.0, min(radius, 0.34 * vSize.y))
+            );
+            float face = 1.0 - smoothstep(-0.5 * aa, 0.5 * aa, f);
+            float sx = max(vSize.x, 1.0);
+            float edge = smoothstep(-0.085 * sx, -0.012 * sx, f);
+            float top = 1.0 - smoothstep(0.0, 0.32, vUv.y);
 
-        vec3 enamel = mix(col, vec3(1.0), 0.06 + 0.18 * top + 0.19 * edge * (1.0 - vUv.y));
-        enamel = mix(enamel, vec3(1.0), min(0.45, 0.32 * extra + 0.22 * uFoil * glint));
-        col = mix(0.56 * col, enamel, face);
+            vec3 enamel = mix(col, vec3(1.0), 0.06 + 0.18 * top + 0.19 * edge * (1.0 - vUv.y));
+            enamel = mix(enamel, vec3(1.0), min(0.45, 0.32 * extra + 0.22 * uFoil * glint));
+            col = mix(0.56 * col, enamel, face);
 
-        if (patternId >= 0.0) {
-            int pIdx = clamp(int(patternId + 0.5), 0, 5);
-            col = mix(col, uEmblemInks[pIdx], patternMask(vUv, patternId));
+            if (patternId >= 15.5) {
+                float cCol = clamp(floor(patternId - 16.0 + 0.5), 0.0, 5.0);
+                int pIdx = clamp(int(cCol + 0.5), 0, 5);
+                col = mix(col, uEmblemInks[pIdx], patternMask(vUv, cCol));
+            }
         }
     } else if (kind == 3) {
         // Soft luminous seam / glow / drop shadow
@@ -396,10 +420,68 @@ export class StageRenderer {
         };
 
         this.renderState = null;
+        this.battleTheme = null;
+        this.battleTileRow = -1;
+        this.tileAtlasImg = null;
+        this.tileAtlasTex = null;
+        this.tileAtlasReady = false;
         this._rafId = 0;
         this._dirty = true;
         this._boundFrame = (ts) => this._onFrame(ts);
         this._initBackend();
+    }
+
+    _ensureTileAtlasLoaded() {
+        if (this.tileAtlasImg || typeof Image === 'undefined') return;
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+            this.tileAtlasReady = img.naturalWidth >= 112 && img.naturalHeight >= 256;
+            if (this.tileAtlasReady && this.gl && !this.gl.isContextLost()) {
+                this._uploadTileAtlasGl(this.gl, img);
+            }
+            this.requestRender();
+        };
+        img.src = 'assets/pixel/block_tiles_16.png?v=1';
+        this.tileAtlasImg = img;
+    }
+
+    _uploadTileAtlasGl(gl, img) {
+        if (!gl || !img) return;
+        if (!this.tileAtlasTex) this.tileAtlasTex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.tileAtlasTex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+    }
+
+    setBattleTheme(themeSpec) {
+        if (!themeSpec) {
+            this.battleTheme = null;
+            this.battleTileRow = -1;
+            this.requestRender();
+            return;
+        }
+        const parseRgba = (hex, a = 1) => {
+            if (typeof hex !== 'string') return null;
+            const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+            if (!m) return null;
+            const n = parseInt(m[1], 16);
+            return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a];
+        };
+        this.battleTheme = {
+            ...themeSpec,
+            frameRgba: parseRgba(themeSpec.boardBg, 0.90),
+            borderRgba: parseRgba(themeSpec.boardFrame || themeSpec.accent, 0.96),
+            wellRgba: parseRgba(themeSpec.boardBg, 0.84),
+        };
+        this.battleTileRow = Number.isInteger(themeSpec.tileRow) ? clamp(themeSpec.tileRow, 0, 15) : -1;
+        if (this.battleTileRow >= 0) this._ensureTileAtlasLoaded();
+        this.requestRender();
     }
 
     _createFreshCanvas() {
@@ -418,7 +500,7 @@ export class StageRenderer {
         const canvas = this._createFreshCanvas();
         if (!this.forceCanvas2d) {
             const gl = canvas.getContext('webgl2', {
-                alpha: false,
+                alpha: true,
                 antialias: true,
                 depth: false,
                 powerPreference: 'high-performance',
@@ -453,7 +535,7 @@ export class StageRenderer {
         this.quadBuf = null;
         this.instanceBuf = null;
         const canvas = this._createFreshCanvas();
-        this.ctx2d = canvas.getContext('2d', { alpha: false });
+        this.ctx2d = canvas.getContext('2d', { alpha: true });
         this.kind = 'canvas2d';
         this.resize();
         this.requestRender();
@@ -494,6 +576,18 @@ export class StageRenderer {
         this.uSweep = gl.getUniformLocation(prog, 'uSweep');
         this.uSocketRim = gl.getUniformLocation(prog, 'uSocketRim');
         this.uEmblemInks = gl.getUniformLocation(prog, 'uEmblemInks');
+        this.uTileAtlas = gl.getUniformLocation(prog, 'uTileAtlas');
+        this.uTileRow = gl.getUniformLocation(prog, 'uTileRow');
+        // Initialize 1x1 dummy texture so sampler2D is always complete before atlas loads
+        this.tileAtlasTex = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, this.tileAtlasTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 0]));
+        if (this.tileAtlasReady && this.tileAtlasImg) {
+            this._uploadTileAtlasGl(gl, this.tileAtlasImg);
+        }
 
         const vao = gl.createVertexArray();
         gl.bindVertexArray(vao);
@@ -930,11 +1024,12 @@ export class StageRenderer {
         this._updateDragTilt(drag, now);
 
         // --- PASS 1: Layered board table (3px dark lower lip -> frame -> 1px inner shadow -> 2px brass perimeter), 64 sockets, 3 tray wells ---
+        const bt = this.battleTheme;
         this._push(L.boardX, L.boardY + 3, L.boardSize, L.boardSize, T.boardOuterLip, 4, 0, -1, 0);
-        this._push(L.boardX, L.boardY, L.boardSize, L.boardSize, T.boardFrame, 4, 0, -1, 0);
+        this._push(L.boardX, L.boardY, L.boardSize, L.boardSize, bt?.frameRgba || T.boardFrame, 4, 0, -1, 0);
         this._push(L.boardX + 2, L.boardY + 2, L.boardSize - 4, L.boardSize - 4, T.boardInnerShadow, 3, 0, -1, 1.2);
 
-        let borderColor = T.boardBorder;
+        let borderColor = bt?.borderRgba || T.boardBorder;
         let borderWidth = 2.0;
         if (preview && preview.allClear) {
             borderColor = [T.accentGold[0], T.accentGold[1], T.accentGold[2], 0.78 + 0.22 * pulse];
@@ -999,7 +1094,7 @@ export class StageRenderer {
             const isSkillTarget = traySkillActive && (st.remainingMask & (1 << s)) !== 0;
             const isSkillHovered = isSkillTarget && hoveredSkillSlot === s;
             this._push(slot.x, slot.y + 2, slot.w, slot.h, T.boardOuterLip, 4, 0, -1, 0);
-            this._push(slot.x, slot.y, slot.w, slot.h, (isSelected || isSkillHovered) ? T.trayWellActive : T.trayWell, 4, 0, -1, 0);
+            this._push(slot.x, slot.y, slot.w, slot.h, (isSelected || isSkillHovered) ? T.trayWellActive : (bt?.wellRgba || T.trayWell), 4, 0, -1, 0);
             if (isSkillTarget) {
                 const ringA = isSkillHovered ? 0.98 : (0.62 + 0.32 * pulse);
                 const goldMix = [
@@ -1095,7 +1190,7 @@ export class StageRenderer {
                 baseCol,
                 tileRadius,
                 2,
-                this.colorblind ? cIdx : -1,
+                this.colorblind ? (cIdx + 16) : cIdx,
                 willClear ? (0.45 + 0.2 * pulse) : 0.0
             );
         }
@@ -1116,7 +1211,7 @@ export class StageRenderer {
                     const gy = st.ghostAnchor.y + dy;
                     const rx = gridX + gx * step;
                     const ry = gridY + gy * step;
-                    this._push(rx, ry, cellSize, cellSize, [col[0], col[1], col[2], 0.44], tileRadius, 2, this.colorblind ? cIdx : -1, preview.lines > 0 ? 0.35 : 0.0);
+                    this._push(rx, ry, cellSize, cellSize, [col[0], col[1], col[2], 0.44], tileRadius, 2, this.colorblind ? (cIdx + 16) : cIdx, preview.lines > 0 ? 0.35 : 0.0);
                     this._push(rx, ry, cellSize, cellSize, [col[0], col[1], col[2], 0.92], tileRadius, 0, -1, 1.5);
                 }
             }
@@ -1243,7 +1338,7 @@ export class StageRenderer {
                     [col[0], col[1], col[2], alpha],
                     r,
                     2,
-                    this.colorblind ? cIdx : -1,
+                    this.colorblind ? (cIdx + 16) : cIdx,
                     0
                 );
             }
@@ -1296,7 +1391,7 @@ export class StageRenderer {
                         col,
                         r,
                         2,
-                        this.colorblind ? cIdx : -1,
+                        this.colorblind ? (cIdx + 16) : cIdx,
                         0.1
                     );
                 }
@@ -2231,11 +2326,18 @@ export class StageRenderer {
             sweep = -0.4 + 1.5 * prog;
         }
 
+        const activeTileRow = (this.tileAtlasReady && this.battleTileRow >= 0) ? this.battleTileRow : -1;
+        const transparentClear = !!this.battleTheme;
+
         if (this.kind === 'webgl2' && this.gl && !this.gl.isContextLost()) {
             const gl = this.gl;
             const bg = this.theme.canvasBg;
             gl.viewport(0, 0, this.canvas.width, this.canvas.height);
-            gl.clearColor(bg[0], bg[1], bg[2], 1.0);
+            if (transparentClear) {
+                gl.clearColor(0, 0, 0, 0);
+            } else {
+                gl.clearColor(bg[0], bg[1], bg[2], 1.0);
+            }
             gl.clear(gl.COLOR_BUFFER_BIT);
 
             if (this.instanceCount > 0) {
@@ -2252,6 +2354,10 @@ export class StageRenderer {
                 gl.uniform1f(this.uSweep, sweep);
                 gl.uniform4fv(this.uSocketRim, this.theme.socketRim);
                 gl.uniform3fv(this.uEmblemInks, this._emblemInksBuf);
+                gl.activeTexture(gl.TEXTURE0);
+                gl.bindTexture(gl.TEXTURE_2D, this.tileAtlasTex);
+                gl.uniform1i(this.uTileAtlas, 0);
+                gl.uniform1f(this.uTileRow, activeTileRow);
 
                 gl.bindVertexArray(this.vao);
                 gl.bindBuffer(gl.ARRAY_BUFFER, this.instanceBuf);
@@ -2271,8 +2377,12 @@ export class StageRenderer {
             const ctx = this.ctx2d;
             ctx.save();
             ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
-            ctx.fillStyle = this.theme.canvasBgHex;
-            ctx.fillRect(0, 0, this.width, this.height);
+            if (transparentClear) {
+                ctx.clearRect(0, 0, this.width, this.height);
+            } else {
+                ctx.fillStyle = this.theme.canvasBgHex;
+                ctx.fillRect(0, 0, this.width, this.height);
+            }
             ctx.translate(sx, sy);
 
             const d = this.instanceData;
@@ -2328,23 +2438,44 @@ export class StageRenderer {
                     ctx.lineWidth = lw;
                     ctx.stroke();
                 } else {
-                    const rr = Math.max(0, Math.min(rad, w * 0.5, h * 0.5));
-                    ctx.beginPath();
-                    ctx.roundRect(x, y, w, h, rr);
-                    ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
-                    ctx.fill();
-                    if (kind === 2) {
-                        const lip = Math.max(1, Math.min(4, h * 0.1));
-                        ctx.fillStyle = `rgba(0,0,0,${0.32 * a})`;
-                        ctx.fillRect(x + 2, y + h - lip, Math.max(0, w - 4), lip);
-                        ctx.fillStyle = `rgba(255,255,255,${0.24 * a})`;
-                        ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), Math.max(2, h * 0.16));
-                        if (extra > 0.01) {
-                            ctx.fillStyle = `rgba(255,255,255,${Math.min(0.42, extra * 0.32) * a})`;
-                            ctx.fill();
+                    const useAtlas = activeTileRow >= 0 && this.tileAtlasImg && (kind === 1 || (kind === 2 && pid >= 0));
+                    if (useAtlas) {
+                        const rawCol = kind === 1 ? 6 : (pid >= 16 ? pid - 16 : pid);
+                        const cCol = Math.max(0, Math.min(6, rawCol));
+                        ctx.save();
+                        ctx.globalAlpha = a;
+                        ctx.imageSmoothingEnabled = false;
+                        ctx.drawImage(this.tileAtlasImg, cCol * 16, activeTileRow * 16, 16, 16, x, y, w, h);
+                        if (kind === 1 && extra > 0.01) {
+                            ctx.fillStyle = 'rgba(200,245,255,0.16)';
+                            ctx.fillRect(x, y, w, h);
+                        } else if (kind === 2 && extra > 0.01) {
+                            ctx.fillStyle = `rgba(255,255,255,${Math.min(0.42, extra * 0.30)})`;
+                            ctx.fillRect(x, y, w, h);
                         }
-                        if (pid >= 0) {
-                            this._draw2DPattern(ctx, x, y, w, h, pid, a);
+                        if (kind === 2 && pid >= 16) {
+                            this._draw2DPattern(ctx, x, y, w, h, cCol, a);
+                        }
+                        ctx.restore();
+                    } else {
+                        const rr = Math.max(0, Math.min(rad, w * 0.5, h * 0.5));
+                        ctx.beginPath();
+                        ctx.roundRect(x, y, w, h, rr);
+                        ctx.fillStyle = `rgba(${r},${g},${b},${a})`;
+                        ctx.fill();
+                        if (kind === 2) {
+                            const lip = Math.max(1, Math.min(4, h * 0.1));
+                            ctx.fillStyle = `rgba(0,0,0,${0.32 * a})`;
+                            ctx.fillRect(x + 2, y + h - lip, Math.max(0, w - 4), lip);
+                            ctx.fillStyle = `rgba(255,255,255,${0.24 * a})`;
+                            ctx.fillRect(x + 2, y + 1, Math.max(0, w - 4), Math.max(2, h * 0.16));
+                            if (extra > 0.01) {
+                                ctx.fillStyle = `rgba(255,255,255,${Math.min(0.42, extra * 0.32) * a})`;
+                                ctx.fill();
+                            }
+                            if (pid >= 16) {
+                                this._draw2DPattern(ctx, x, y, w, h, pid - 16, a);
+                            }
                         }
                     }
                 }
