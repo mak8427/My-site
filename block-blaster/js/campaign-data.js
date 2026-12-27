@@ -181,6 +181,103 @@ export const CLASSES = Object.freeze({
 export const CLASS_LIST = Object.freeze([CLASSES.croupier, CLASSES.high_roller, CLASSES.cardsharp]);
 
 // ---------------------------------------------------------------------------
+// 2b. 20 D&D Hero Sprites, Random Names & 4d6-Drop-Lowest Stat Roller
+// ---------------------------------------------------------------------------
+export const HERO_SPRITES = Object.freeze([
+    { id: 'paladin',     name: { en: 'Sun Paladin',       it: 'Paladino Solare' },    archetype: { en: 'Oath of Dawn',        it: 'Giuramento dell’Alba' },   accent: '#ffd46c', recClass: 'high_roller', recSkill: 'detonate' },
+    { id: 'wizard',      name: { en: 'Astral Wizard',     it: 'Mago Astrale' },       archetype: { en: 'School of Stars',     it: 'Scuola delle Stelle' },    accent: '#60a5fa', recClass: 'croupier',    recSkill: 'pivot' },
+    { id: 'rogue',       name: { en: 'Shadow Rogue',      it: 'Ladro d’Ombra' },      archetype: { en: 'Nightblade',          it: 'Lama Notturna' },          accent: '#f43f5e', recClass: 'cardsharp',   recSkill: 'pivot' },
+    { id: 'ranger',      name: { en: 'Sylvan Ranger',     it: 'Ranger Silvano' },     archetype: { en: 'Wildwood Archer',     it: 'Arciere Silvano' },        accent: '#4ade80', recClass: 'croupier',    recSkill: 'mortar' },
+    { id: 'barbarian',   name: { en: 'Frost Barbarian',   it: 'Barbaro dei Ghiacci' },archetype: { en: 'Path of Fury',        it: 'Via della Furia' },        accent: '#fb923c', recClass: 'high_roller', recSkill: 'detonate' },
+    { id: 'cleric',      name: { en: 'Dawn Cleric',       it: 'Chierico dell’Alba' }, archetype: { en: 'Light Domain',        it: 'Dominio della Luce' },     accent: '#facc15', recClass: 'high_roller', recSkill: 'chisel' },
+    { id: 'bard',        name: { en: 'Crimson Bard',      it: 'Bardo Cremisi' },      archetype: { en: 'College of Luck',     it: 'Collegio della Fortuna' }, accent: '#ec4899', recClass: 'cardsharp',   recSkill: 'midas' },
+    { id: 'necromancer', name: { en: 'Soul Necromancer',  it: 'Negromante' },         archetype: { en: 'Grave Weaver',        it: 'Tessitore d’Anime' },      accent: '#34d399', recClass: 'croupier',    recSkill: 'exchange' },
+    { id: 'monk',        name: { en: 'Dragon Monk',       it: 'Monaco Drago' },       archetype: { en: 'Way of Chi',          it: 'Via del Chi' },            accent: '#f97316', recClass: 'cardsharp',   recSkill: 'pivot' },
+    { id: 'artificer',   name: { en: 'Brass Artificer',   it: 'Artefice d’Ottone' },  archetype: { en: 'Gearsmith',           it: 'Ingegnere Arcano' },       accent: '#38bdf8', recClass: 'croupier',    recSkill: 'mortar' },
+    { id: 'tiefling',    name: { en: 'Tiefling Warlock',  it: 'Warlock Tiefling' },   archetype: { en: 'Fiend Pact',          it: 'Patto Infernale' },        accent: '#c084fc', recClass: 'high_roller', recSkill: 'detonate' },
+    { id: 'dragonborn',  name: { en: 'Gold Dragonborn',   it: 'Dragonide d’Oro' },    archetype: { en: 'Flame Vanguard',      it: 'Avanguardia di Fuoco' },   accent: '#f59e0b', recClass: 'high_roller', recSkill: 'mortar' },
+    { id: 'dwarf',       name: { en: 'Rune Dwarf',        it: 'Nano delle Rune' },    archetype: { en: 'Runesmith',           it: 'Fabbro di Rune' },         accent: '#38bdf8', recClass: 'high_roller', recSkill: 'chisel' },
+    { id: 'elf_mage',    name: { en: 'High Elf Enchanter',it: 'Elfo Incantatore' },   archetype: { en: 'Prism Weaver',        it: 'Tessitore Prismatico' },   accent: '#5ce1e6', recClass: 'croupier',    recSkill: 'exchange' },
+    { id: 'druid',       name: { en: 'Moss Druid',        it: 'Druido del Muschio' }, archetype: { en: 'Circle of Roots',     it: 'Circolo delle Radici' },   accent: '#22c55e', recClass: 'croupier',    recSkill: 'chisel' },
+    { id: 'samurai',     name: { en: 'Ronin Blade',       it: 'Lama Ronin' },         archetype: { en: 'Wind Duelist',        it: 'Duellante del Vento' },    accent: '#ef4444', recClass: 'cardsharp',   recSkill: 'pivot' },
+    { id: 'pirate',      name: { en: 'Sky Corsair',       it: 'Corsaro dei Cieli' },  archetype: { en: 'Lucky Captain',       it: 'Capitano Fortunato' },     accent: '#fbbf24', recClass: 'cardsharp',   recSkill: 'midas' },
+    { id: 'alchemist',   name: { en: 'Plague Alchemist',  it: 'Alchimista' },         archetype: { en: 'Venom Brewer',        it: 'Distillatore Arcano' },    accent: '#a3e635', recClass: 'croupier',    recSkill: 'detonate' },
+    { id: 'valkyrie',    name: { en: 'Storm Valkyrie',    it: 'Valchiria Tempesta' }, archetype: { en: 'Thunder Spear',       it: 'Lancia del Tuono' },       accent: '#38f8ff', recClass: 'high_roller', recSkill: 'mortar' },
+    { id: 'knight_dark', name: { en: 'Oathbreaker',       it: 'Spezzagiuramento' },   archetype: { en: 'Cursed Greatsword',   it: 'Spadone Maledetto' },      accent: '#e879f9', recClass: 'high_roller', recSkill: 'detonate' },
+]);
+
+export const HERO_SPRITE_BY_ID = Object.freeze(
+    Object.fromEntries(HERO_SPRITES.map((h) => [h.id, h])),
+);
+
+export const FANTASY_HERO_NAMES = Object.freeze([
+    'Kaelen', 'Lyra', 'Thorn', 'Vexia', 'Bram', 'Seraphina', 'Aldric', 'Nyx',
+    'Dorian', 'Freya', 'Orin', 'Isolde', 'Tarek', 'Mira', 'Caspian', 'Zara',
+    'Garrick', 'Elara', 'Ronan', 'Vesper',
+]);
+
+export function rollSingle4d6DropLowest() {
+    const dice = [1, 2, 3, 4].map(() => 1 + Math.floor(Math.random() * 6));
+    const sorted = [...dice].sort((a, b) => a - b);
+    const dropped = sorted[0];
+    const total = sorted[1] + sorted[2] + sorted[3]; // 3..18
+    return { dice, dropped, total };
+}
+
+/**
+ * Roll a balanced D&D 4d6-drop-lowest stat block mapped to Campaign Insight / Resolve / Focus.
+ * Guarantees a fun, fair starting rank sum of 4–6 (each rank 1..3) so every hero starts strong!
+ */
+export function rollDndStatBlock() {
+    const keys = ['insight', 'resolve', 'focus'];
+    const raw = {};
+    for (const k of keys) {
+        let r = rollSingle4d6DropLowest();
+        // Reroll ultra-low outliers (<8) like generous D&D table rules
+        if (r.total < 8) r = rollSingle4d6DropLowest();
+        raw[k] = r;
+    }
+    const mapRank = (tot) => (tot >= 16 ? 3 : tot >= 12 ? 2 : 1);
+    const ranks = {
+        insight: mapRank(raw.insight.total),
+        resolve: mapRank(raw.resolve.total),
+        focus: mapRank(raw.focus.total),
+    };
+    // Ensure starting total is within 4..6 (generous & balanced)
+    let sum = ranks.insight + ranks.resolve + ranks.focus;
+    const order = [...keys].sort((a, b) => raw[b].total - raw[a].total);
+    while (sum < 4) {
+        const k = order.find((x) => ranks[x] < 3) || order[0];
+        ranks[k] += 1;
+        sum += 1;
+    }
+    while (sum > 6) {
+        const k = [...order].reverse().find((x) => ranks[x] > 1) || order[2];
+        ranks[k] -= 1;
+        sum -= 1;
+    }
+    const mod = (tot) => {
+        const m = Math.floor((tot - 10) / 2);
+        return m >= 0 ? `+${m}` : `${m}`;
+    };
+    return {
+        rolls: {
+            insight: { ...raw.insight, mod: mod(raw.insight.total), rank: ranks.insight },
+            resolve: { ...raw.resolve, mod: mod(raw.resolve.total), rank: ranks.resolve },
+            focus: { ...raw.focus, mod: mod(raw.focus.total), rank: ranks.focus },
+        },
+        attributes: ranks,
+    };
+}
+
+export function getHeroSpriteId(profile) {
+    if (profile?.heroSpriteId && HERO_SPRITE_BY_ID[profile.heroSpriteId]) {
+        return profile.heroSpriteId;
+    }
+    return profile?.classId || 'croupier';
+}
+
+// ---------------------------------------------------------------------------
 // 3. Active Skill Gems (6 Gems, 100% deterministic preview before cast)
 // ---------------------------------------------------------------------------
 export const SKILLS = Object.freeze({
@@ -2685,11 +2782,29 @@ function generateRunSeed() {
     return s;
 }
 
-export function createNewCampaignProfile(classId = 'croupier') {
+export function createNewCampaignProfile(classId = 'croupier', custom = null) {
     const cls = CLASSES[classId] || CLASSES.croupier;
+    const spriteId = (custom?.heroSpriteId && HERO_SPRITE_BY_ID[custom.heroSpriteId])
+        ? custom.heroSpriteId
+        : cls.id;
+    const starterSkill = (custom?.starterSkill && SKILLS[custom.starterSkill])
+        ? custom.starterSkill
+        : cls.starterSkill;
+    const cleanName = typeof custom?.heroName === 'string' && custom.heroName.trim()
+        ? custom.heroName.trim().slice(0, 18)
+        : (HERO_SPRITE_BY_ID[spriteId]?.name?.en || cls.name.en);
+    const attrs = {
+        insight: Math.max(0, Math.min(3, Number(custom?.attributes?.insight ?? cls.baseStats.insight) || 0)),
+        resolve: Math.max(0, Math.min(3, Number(custom?.attributes?.resolve ?? cls.baseStats.resolve) || 0)),
+        focus: Math.max(0, Math.min(3, Number(custom?.attributes?.focus ?? cls.baseStats.focus) || 0)),
+    };
     const profile = {
         version: 2,
         classId: cls.id,
+        heroSpriteId: spriteId,
+        heroName: cleanName,
+        starterSkill,
+        dndRolls: custom?.dndRolls || null,
         heroLevel: 1,
         xp: 0,
         endless: {
@@ -2709,15 +2824,11 @@ export function createNewCampaignProfile(classId = 'croupier') {
         completedChapters: [],
         secondSkillUnlocked: false,
         atlasCrown: false,
-        attributes: {
-            insight: cls.baseStats.insight,
-            resolve: cls.baseStats.resolve,
-            focus: cls.baseStats.focus,
-        },
-        ownedSkills: [cls.starterSkill],
+        attributes: attrs,
+        ownedSkills: [starterSkill],
         ownedSupports: [],
         loadout: {
-            skillA: cls.starterSkill,
+            skillA: starterSkill,
             skillASupports: [],
             skillB: null,
             skillBSupports: [],
@@ -2863,6 +2974,14 @@ export function loadCampaignProfile() {
             return null;
         }
         const cls = CLASSES[parsed.classId];
+        parsed.heroSpriteId = (parsed.heroSpriteId && HERO_SPRITE_BY_ID[parsed.heroSpriteId])
+            ? parsed.heroSpriteId
+            : cls.id;
+        parsed.heroName = typeof parsed.heroName === 'string' && parsed.heroName.trim()
+            ? parsed.heroName.trim().slice(0, 18)
+            : (HERO_SPRITE_BY_ID[parsed.heroSpriteId]?.name?.en || cls.name.en);
+        const startSk = (parsed.starterSkill && SKILLS[parsed.starterSkill]) ? parsed.starterSkill : cls.starterSkill;
+        parsed.starterSkill = startSk;
         // Normalize optional fields and migrate legacy Chapter 4 node IDs / Unique copy safely
         parsed.claimedNodeIds = normalizeNodeIdList(parsed.claimedNodeIds);
         parsed.completedRunNodes = normalizeNodeIdList(parsed.completedRunNodes);
@@ -2870,9 +2989,9 @@ export function loadCampaignProfile() {
         parsed.completedChapters = Array.isArray(parsed.completedChapters) ? parsed.completedChapters : [];
         parsed.ownedSkills = Array.isArray(parsed.ownedSkills)
             ? [...new Set(parsed.ownedSkills.filter((id) => Boolean(SKILLS[id])))]
-            : [cls.starterSkill];
-        if (!parsed.ownedSkills.includes(cls.starterSkill)) {
-            parsed.ownedSkills.unshift(cls.starterSkill);
+            : [startSk];
+        if (!parsed.ownedSkills.includes(startSk)) {
+            parsed.ownedSkills.unshift(startSk);
         }
         parsed.ownedSupports = Array.isArray(parsed.ownedSupports)
             ? [...new Set(parsed.ownedSupports.filter((id) => Boolean(SUPPORTS[id])))]
@@ -3150,6 +3269,8 @@ export function canToggleSupport(profile, slotKey, supId) {
 export function meetsSkillRequirements(profile, skillId) {
     const sk = SKILLS[skillId];
     if (!sk) return false;
+    // The hero's chosen starter skill from D&D Character Creation is ALWAYS usable on Turn 1!
+    if (profile?.starterSkill && profile.starterSkill === skillId) return true;
     const eff = computeEffectiveStats(profile);
     const req = sk.reqAttr || {};
     return (

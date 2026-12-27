@@ -4849,3 +4849,1286 @@ html[data-reduced-motion="true"] .combat-arena * {
     transition: none !important;
   }
 }
+
+/* ==========================================================================
+   14. D&D Character Creation Tavern (20 Pixel Heroes + 4d6 Stat Roller)
+   ========================================================================== */
+
+.dnd-creator {
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 6px 6px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dnd-top-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-brass-px);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.dnd-title-group {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.dnd-eyebrow {
+  font-family: var(--camp-font-px);
+  font-size: 0.58rem;
+  letter-spacing: 0.08em;
+  color: var(--camp-eyebrow);
+  text-transform: uppercase;
+}
+
+.dnd-title-group h1,
+.dnd-title-group h2 {
+  margin: 0;
+  font-family: var(--camp-font-px);
+  font-size: 0.96rem;
+  color: var(--camp-text);
+  line-height: 1.15;
+}
+
+.dnd-sheet-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dnd-card {
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.dnd-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dnd-sec-head strong {
+  font-family: var(--camp-font-px);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  color: var(--camp-eyebrow);
+  text-transform: uppercase;
+}
+
+.dnd-hero-preview {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  background:
+    radial-gradient(circle at 18% 50%, color-mix(in srgb, var(--hero-accent, #fbbf24) 24%, transparent), transparent 64%),
+    var(--camp-panel-bg);
+  border-color: var(--camp-brass-px);
+}
+
+.dnd-pedestal {
+  position: relative;
+  width: 90px;
+  height: 92px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 220, 120, 0.14), rgba(8, 10, 22, 0.85) 75%);
+  border: 2px solid var(--hero-accent, var(--camp-brass-px));
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0;
+  box-shadow: inset 0 -10px 18px rgba(0, 0, 0, 0.55), var(--camp-px-shadow-sm);
+}
+
+.dnd-pedestal .px-combat {
+  position: relative;
+  z-index: 2;
+  animation: combatIdleBob 1.3s steps(2) infinite alternate;
+}
+
+.dnd-pedestal-base {
+  position: absolute;
+  bottom: 8px;
+  width: 62px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--hero-accent, #fbbf24) 48%, #090b18), #070914 76%);
+  border: 1px solid rgba(255, 228, 135, 0.45);
+  z-index: 1;
+}
+
+.dnd-identity {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dnd-name-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dnd-name-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 9px;
+  font-family: var(--camp-font-px);
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--camp-text);
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-brass-px);
+  border-radius: 2px;
+  box-shadow: var(--camp-px-inset);
+}
+
+.dnd-name-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dnd-dice-mini {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 2px;
+  cursor: pointer;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.dnd-hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dnd-trait-note {
+  margin: 0;
+  font-size: 0.72rem;
+  line-height: 1.28;
+  color: var(--camp-muted);
+}
+
+/* 20-Hero Pixel Sprite Gallery: 5x4 on phone, 10x2 on desktop */
+.dnd-sprite-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.dnd-sprite-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 2px 3px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  box-shadow: 0 2px 0 var(--camp-ink);
+  min-width: 0;
+  transition: transform 90ms steps(2), border-color 90ms linear;
+}
+
+.dnd-sprite-btn .px-portrait {
+  width: 42px !important;
+  height: 42px !important;
+}
+
+.dnd-sprite-btn span {
+  font-family: var(--camp-font-px);
+  font-size: 0.5rem;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--camp-muted);
+}
+
+.dnd-sprite-btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--hero-accent, var(--camp-brass-px));
+}
+
+.dnd-sprite-btn.is-selected {
+  background: color-mix(in srgb, var(--hero-accent, #fbbf24) 22%, var(--camp-panel-sub));
+  border-color: var(--hero-accent, var(--camp-brass-px));
+  box-shadow: 0 0 0 2px var(--camp-ink), 0 0 10px color-mix(in srgb, var(--hero-accent, #fbbf24) 55%, transparent);
+}
+
+.dnd-sprite-btn.is-selected span {
+  color: var(--camp-text);
+  font-weight: 700;
+}
+
+/* 4d6 Drop-Lowest Stat Roller */
+.dnd-roll-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dnd-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dnd-stat-card {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  padding: 7px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  text-align: center;
+}
+
+.dnd-stat-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.dnd-stat-tag {
+  font-family: var(--camp-font-px);
+  font-size: 0.54rem;
+  padding: 1px 5px;
+  border-radius: 2px;
+  background: var(--camp-felt-deep);
+  color: var(--camp-eyebrow);
+  border: 1px solid var(--camp-brass-px);
+}
+
+.dnd-stat-top strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  color: var(--camp-text);
+}
+
+.dnd-stat-score {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 5px;
+}
+
+.dnd-stat-score b {
+  font-family: var(--camp-font-px);
+  font-size: 1.24rem;
+  line-height: 1;
+  color: var(--camp-text);
+}
+
+.dnd-stat-score em {
+  font-style: normal;
+  font-family: var(--camp-font-px);
+  font-size: 0.68rem;
+  color: var(--camp-mint);
+}
+
+.dnd-dice-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+
+.dnd-die {
+  width: 19px;
+  height: 19px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--camp-font-px);
+  font-size: 0.62rem;
+  font-weight: 700;
+  border-radius: 2px;
+  background: var(--camp-panel-bg);
+  color: var(--camp-text);
+  border: 1px solid var(--camp-brass-px);
+}
+
+.dnd-die.is-drop {
+  background: transparent;
+  color: var(--camp-muted);
+  border-style: dashed;
+  border-color: var(--camp-wood-border);
+  text-decoration: line-through;
+}
+
+.dnd-stat-foot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.dnd-swap-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--camp-text);
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.dnd-swap-btn:hover {
+  border-color: var(--camp-brass-px);
+}
+
+/* House Trait + Starter Skill Pickers */
+.dnd-trait-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dnd-choice-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+  padding: 7px 5px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.dnd-choice-pill strong {
+  font-family: var(--camp-font-px);
+  font-size: 0.66rem;
+}
+
+.dnd-choice-pill small {
+  font-size: 0.64rem;
+  color: var(--camp-muted);
+}
+
+.dnd-choice-pill.is-selected {
+  border-color: var(--camp-brass-px);
+  background: color-mix(in srgb, var(--camp-brass-px) 18%, var(--camp-panel-sub));
+  box-shadow: 0 0 0 2px var(--camp-ink);
+}
+
+.dnd-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dnd-skill-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding: 7px 8px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  text-align: left;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.dnd-skill-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.dnd-skill-head strong {
+  font-size: 0.76rem;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dnd-skill-head em {
+  font-style: normal;
+  font-size: 0.64rem;
+  color: var(--camp-eyebrow);
+  flex-shrink: 0;
+}
+
+.dnd-skill-btn small {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: var(--camp-muted);
+}
+
+.dnd-skill-btn.is-selected {
+  border-color: var(--camp-magic-border);
+  background: color-mix(in srgb, var(--camp-magic-border) 18%, var(--camp-panel-sub));
+  box-shadow: 0 0 0 2px var(--camp-ink);
+}
+
+.dnd-embark-btn {
+  width: 100%;
+  min-height: 46px;
+  font-family: var(--camp-font-px);
+  font-size: 0.84rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 0 var(--camp-ink);
+}
+
+@media (min-width: 680px) {
+  .dnd-sprite-grid {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+  .dnd-skill-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 390px) {
+  .dnd-hero-preview {
+    gap: 8px;
+    padding: 8px;
+  }
+  .dnd-pedestal {
+    width: 78px;
+    height: 82px;
+  }
+  .dnd-pedestal .px-combat {
+    width: 64px !important;
+    height: 64px !important;
+  }
+  .dnd-sprite-btn .px-portrait {
+    width: 38px !important;
+    height: 38px !important;
+  }
+}
+
+/* ==========================================================================
+   15. PoE 2 x Diablo 4 Character Window (Paper-Doll, Linked Gems, Forge Anvil)
+   ========================================================================== */
+
+.arpg-char-modal {
+  padding: 10px 11px 12px !important;
+  gap: 8px !important;
+  border-color: var(--camp-brass-px) !important;
+}
+
+.arpg-char-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.arpg-char-id {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.arpg-char-id .px-portrait {
+  border: 2px solid var(--camp-brass-px);
+  border-radius: 3px;
+  background: var(--camp-portrait-bg);
+  flex-shrink: 0;
+}
+
+.arpg-char-titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.arpg-char-titles .camp-h2 {
+  margin: 0;
+  font-size: 0.94rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arpg-char-sub {
+  font-family: var(--camp-font-px);
+  font-size: 0.62rem;
+  color: var(--camp-eyebrow);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arpg-char-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.arpg-xp-strip {
+  height: 5px;
+  width: 100%;
+  background: var(--camp-felt-deep);
+  border: 1px solid var(--camp-ink);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.arpg-xp-strip span {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #a78bfa, #fbbf24);
+}
+
+.arpg-tabs {
+  width: 100%;
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.arpg-char-body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+/* Diablo 4 Paper-Doll */
+.arpg-paperdoll {
+  display: grid;
+  grid-template-columns: minmax(64px, 78px) minmax(0, 1fr) minmax(64px, 78px);
+  align-items: center;
+  gap: 8px;
+  padding: 10px 8px;
+  background:
+    radial-gradient(ellipse 68% 72% at 50% 52%, rgba(255, 204, 102, 0.14), transparent 72%),
+    var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+}
+
+.arpg-doll-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arpg-slot {
+  position: relative;
+  width: 100%;
+  min-height: 60px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.arpg-slot.is-empty {
+  border-style: dashed;
+}
+
+.arpg-slot.is-empty .px-icon {
+  opacity: 0.38;
+  filter: grayscale(0.8);
+}
+
+.arpg-slot.camp-rarity-normal.is-filled { border-color: #cbd5e1; }
+.arpg-slot.camp-rarity-magic  { border-color: var(--camp-magic-border); background: color-mix(in srgb, var(--camp-magic-border) 16%, var(--camp-felt-deep)); }
+.arpg-slot.camp-rarity-rare   { border-color: var(--camp-rare-border);  background: color-mix(in srgb, var(--camp-rare-border) 16%, var(--camp-felt-deep)); }
+.arpg-slot.camp-rarity-unique { border-color: var(--camp-unique-border); background: color-mix(in srgb, var(--camp-unique-border) 20%, var(--camp-felt-deep)); }
+
+.arpg-slot.is-selected,
+.arpg-stash-cell.is-selected,
+.arpg-forge-pick.is-selected {
+  outline-color: #ffe487 !important;
+  box-shadow: 0 0 0 2px #ffe487, 0 0 10px rgba(255, 228, 135, 0.45);
+}
+
+.arpg-slot-tag {
+  font-family: var(--camp-font-px);
+  font-size: 0.52rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--camp-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.arpg-slot.is-filled .arpg-slot-tag {
+  color: var(--camp-text);
+}
+
+.arpg-corrupt-dot {
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  font-style: normal;
+  font-size: 0.62rem;
+  color: #fb7185;
+  text-shadow: 0 1px #050712;
+}
+
+.arpg-doll-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.arpg-doll-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-height: 92px;
+}
+
+.arpg-doll-stage .px-combat {
+  position: relative;
+  z-index: 2;
+  animation: combatIdleBob 1.35s steps(2) infinite alternate;
+}
+
+.arpg-doll-pedestal {
+  width: 78px;
+  height: 14px;
+  margin-top: -10px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(255, 215, 115, 0.36), #0b0d1b 74%);
+  border: 2px solid var(--camp-brass-px);
+  z-index: 1;
+}
+
+.arpg-doll-trait {
+  font-family: var(--camp-font-px);
+  font-size: 0.6rem;
+  padding: 2px 7px;
+  border-radius: 2px;
+  background: var(--camp-panel-bg);
+  border: 1px solid var(--camp-brass-px);
+  color: var(--camp-eyebrow);
+  text-transform: uppercase;
+}
+
+/* Compact Stat Medallion Strip */
+.arpg-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.arpg-stat-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 4px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+  font-size: 0.72rem;
+  color: var(--camp-text);
+}
+
+.arpg-stat-pill.is-spirit {
+  border-color: var(--camp-corrupt-border);
+}
+
+.arpg-stat-abbr {
+  font-family: var(--camp-font-px);
+  font-size: 0.56rem;
+  color: var(--camp-muted);
+}
+
+/* PoE 2 Gilded Item Inspector / Anvil Card */
+.arpg-inspector,
+.arpg-anvil-card {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: var(--camp-px-shadow-sm);
+}
+
+.arpg-inspector.camp-rarity-magic,
+.arpg-anvil-card.camp-rarity-magic { border-color: var(--camp-magic-border); }
+.arpg-inspector.camp-rarity-rare,
+.arpg-anvil-card.camp-rarity-rare { border-color: var(--camp-rare-border); }
+.arpg-inspector.camp-rarity-unique,
+.arpg-anvil-card.camp-rarity-unique { border-color: var(--camp-unique-border); }
+
+.arpg-inspector-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--camp-brass-px) 45%, transparent);
+}
+
+.arpg-inspector-ico {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-brass-px);
+  border-radius: 2px;
+}
+
+.arpg-inspector-title {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.arpg-inspector-title strong {
+  font-family: var(--camp-font-px);
+  font-size: 0.82rem;
+  color: var(--camp-text);
+  line-height: 1.15;
+}
+
+.arpg-inspector-sub {
+  font-size: 0.68rem;
+  color: var(--camp-muted);
+  text-transform: uppercase;
+}
+
+.arpg-inspector-sub em { font-style: normal; font-weight: 700; }
+.arpg-inspector-sub .is-corrupt { color: var(--camp-corrupt); }
+
+.arpg-affix-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.78rem;
+  color: var(--camp-text);
+}
+
+.arpg-inspector-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 2px;
+}
+
+/* Diablo 4 Visual Stash Grid */
+.arpg-stash-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.arpg-stash-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.arpg-stash-cell {
+  position: relative;
+  min-height: 52px;
+  padding: 4px 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 1px solid var(--camp-ink);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  min-width: 0;
+}
+
+.arpg-stash-cell span {
+  font-family: var(--camp-font-px);
+  font-size: 0.5rem;
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  color: var(--camp-text);
+}
+
+.arpg-stash-cell.is-empty {
+  cursor: default;
+  background: var(--camp-felt-deep);
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--camp-wood-border) 42%, transparent);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+
+.arpg-stash-cell.camp-rarity-magic  { border-color: var(--camp-magic-border); }
+.arpg-stash-cell.camp-rarity-rare   { border-color: var(--camp-rare-border); }
+.arpg-stash-cell.camp-rarity-unique { border-color: var(--camp-unique-border); }
+
+.arpg-perks-collapse {
+  background: var(--camp-panel-sub);
+  border: 1px solid var(--camp-wood-border);
+  border-radius: 3px;
+  padding: 6px 8px;
+}
+
+.arpg-perks-collapse summary {
+  cursor: pointer;
+  font-family: var(--camp-font-px);
+  font-size: 0.64rem;
+  color: var(--camp-eyebrow);
+  text-transform: uppercase;
+}
+
+.arpg-perks-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 7px;
+}
+
+.arpg-bp-list {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 0.7rem;
+  color: var(--camp-muted);
+}
+
+.arpg-bp-list strong {
+  color: var(--camp-text);
+}
+
+/* Path of Exile 2 Linked Skill Gem Socket Chains */
+.arpg-spirit-bar {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-corrupt-border);
+  border-radius: 3px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.poe-chain-card {
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-brass-px);
+  outline: 2px solid var(--camp-ink);
+  border-radius: 3px;
+  padding: 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.poe-chain-card.is-locked {
+  border-color: var(--camp-wood-border);
+  border-style: dashed;
+}
+
+.poe-socket-chain {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  padding: 8px;
+  background: var(--camp-felt-deep);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+}
+
+.poe-socket {
+  position: relative;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 4px;
+  flex-shrink: 0;
+  border: 2px solid var(--camp-brass-px);
+  background: var(--camp-panel-bg);
+  color: var(--camp-text);
+}
+
+.poe-socket.is-active {
+  width: 50px;
+  height: 50px;
+  border-color: var(--camp-magic-border);
+  box-shadow: 0 0 8px rgba(96, 165, 250, 0.35);
+}
+
+.poe-socket.is-active em {
+  position: absolute;
+  bottom: -6px;
+  font-style: normal;
+  font-family: var(--camp-font-px);
+  font-size: 0.54rem;
+  padding: 0 4px;
+  background: var(--camp-ink);
+  color: #ffe487;
+  border: 1px solid var(--camp-brass-px);
+  border-radius: 2px;
+}
+
+.poe-socket.is-support {
+  width: 44px;
+  height: 44px;
+  padding: 0 0 5px;
+  border-radius: 50%;
+  border-color: var(--camp-wood-border);
+}
+
+.poe-socket.is-support.is-filled {
+  cursor: pointer;
+  border-color: var(--camp-spirit);
+  background: var(--camp-corrupt-bg);
+  box-shadow: 0 0 8px rgba(192, 132, 252, 0.4);
+}
+
+.poe-socket.is-support.is-filled .poe-sp-tag {
+  position: absolute;
+  bottom: -7px;
+  font-style: normal;
+  font-family: var(--camp-font-px);
+  font-size: 0.48rem;
+  line-height: 1.1;
+  padding: 1px 4px;
+  background: var(--camp-ink);
+  color: #e9d5ff;
+  border: 1px solid var(--camp-spirit);
+  border-radius: 2px;
+}
+
+.poe-socket.is-support.is-empty {
+  border-style: dashed;
+  color: var(--camp-muted);
+  font-family: var(--camp-font-px);
+  font-size: 0.9rem;
+}
+
+.poe-link-bar {
+  width: 14px;
+  height: 6px;
+  flex-shrink: 0;
+  background: var(--camp-wood-border);
+  border-top: 1px solid var(--camp-ink);
+  border-bottom: 1px solid var(--camp-ink);
+}
+
+.poe-link-bar.is-lit {
+  background: linear-gradient(180deg, #ffe487, #d97706);
+  box-shadow: 0 0 6px rgba(251, 191, 36, 0.55);
+}
+
+.poe-chain-summary {
+  margin-left: 10px;
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.poe-chain-summary strong {
+  font-family: var(--camp-font-px);
+  font-size: 0.78rem;
+  color: var(--camp-text);
+}
+
+.poe-chain-summary small {
+  font-size: 0.7rem;
+  line-height: 1.25;
+  color: var(--camp-muted);
+}
+
+.poe-gem-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+
+.poe-gem-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 4px;
+  background: var(--camp-panel-bg);
+  border: 2px solid var(--camp-wood-border);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  min-width: 0;
+}
+
+.poe-gem-tile span {
+  font-family: var(--camp-font-px);
+  font-size: 0.58rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.poe-gem-tile small {
+  font-size: 0.56rem;
+  color: var(--camp-eyebrow);
+}
+
+.poe-gem-tile.is-selected {
+  border-color: var(--camp-magic-border);
+  background: color-mix(in srgb, var(--camp-magic-border) 20%, var(--camp-panel-bg));
+}
+
+.poe-gem-tile:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+
+.poe-support-tray {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+/* PoE 2 Crafting Anvil & Currency Orb Tray */
+.arpg-vendor-bar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.arpg-vendor-bar .bb-btn {
+  width: 100%;
+  justify-content: center;
+  font-size: 0.64rem;
+  padding-inline: 6px;
+}
+
+.arpg-forge-strip {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 1px 4px;
+}
+
+.arpg-forge-pick {
+  position: relative;
+  width: 66px;
+  min-width: 66px;
+  padding: 5px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-wood-border);
+  outline: 1px solid var(--camp-ink);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+}
+
+.arpg-forge-pick span {
+  font-family: var(--camp-font-px);
+  font-size: 0.52rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.arpg-forge-pick em {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  font-style: normal;
+  font-family: var(--camp-font-px);
+  font-size: 0.45rem;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--camp-ink);
+  color: #ffe487;
+}
+
+.arpg-forge-pick.camp-rarity-magic  { border-color: var(--camp-magic-border); }
+.arpg-forge-pick.camp-rarity-rare   { border-color: var(--camp-rare-border); }
+.arpg-forge-pick.camp-rarity-unique { border-color: var(--camp-unique-border); }
+
+.arpg-forge-toast {
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 2px;
+  font-family: var(--camp-font-px);
+  font-size: 0.68rem;
+  background: var(--camp-gold-bg, rgba(251, 191, 36, 0.16));
+  border: 1px solid var(--camp-brass-px);
+  color: var(--camp-eyebrow);
+}
+
+.arpg-orb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.arpg-orb-btn {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 7px 8px;
+  background: var(--camp-panel-sub);
+  border: 2px solid var(--camp-brass-px);
+  outline: 1px solid var(--camp-ink);
+  border-radius: 3px;
+  cursor: pointer;
+  color: var(--camp-text);
+  text-align: left;
+  box-shadow: 0 2px 0 var(--camp-ink);
+}
+
+.arpg-orb-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  border-color: var(--camp-wood-border);
+  border-style: dashed;
+  box-shadow: none;
+}
+
+.arpg-orb-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.arpg-orb-top strong {
+  font-size: 0.74rem;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arpg-orb-btn small {
+  font-size: 0.66rem;
+  line-height: 1.2;
+  color: var(--camp-muted);
+}
+
+@media (min-width: 640px) {
+  .arpg-stash-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .arpg-orb-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 420px) {
+  .poe-socket-chain {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .poe-chain-summary {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
+  .poe-support-tray {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+html[data-reduced-motion="true"] .dnd-pedestal .px-combat,
+html[data-reduced-motion="true"] .arpg-doll-stage .px-combat {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dnd-pedestal .px-combat,
+  .arpg-doll-stage .px-combat {
+    animation: none !important;
+  }
+}

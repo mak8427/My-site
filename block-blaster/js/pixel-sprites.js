@@ -40,10 +40,22 @@ export const PIXEL_ANIM_BANNERS = Object.freeze({
     ...levelUrls('_anim'),
 });
 
+export const HERO_SPRITE_IDS = Object.freeze([
+    'paladin', 'wizard', 'rogue', 'ranger', 'barbarian',
+    'cleric', 'bard', 'necromancer', 'monk', 'artificer',
+    'tiefling', 'dragonborn', 'dwarf', 'elf_mage', 'druid',
+    'samurai', 'pirate', 'alchemist', 'valkyrie', 'knight_dark',
+]);
+
+export const PIXEL_HERO_SPRITES = Object.freeze(Object.fromEntries(
+    HERO_SPRITE_IDS.map((id) => [id, `assets/pixel/heroes/hero_${id}.png?v=1`]),
+));
+
 export const PIXEL_PORTRAITS = Object.freeze({
     croupier: 'assets/pixel/class_croupier.png?v=1',
     high_roller: 'assets/pixel/class_high_roller.png?v=1',
     cardsharp: 'assets/pixel/class_cardsharp.png?v=1',
+    ...PIXEL_HERO_SPRITES,
     pit_boss: 'assets/pixel/boss_pit_boss.png?v=1',
     roulette_queen: 'assets/pixel/boss_roulette_queen.png?v=1',
     mirror_dealer: 'assets/pixel/boss_mirror_dealer.png?v=1',

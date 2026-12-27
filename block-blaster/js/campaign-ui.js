@@ -19,8 +19,10 @@ import {
     SUP,
 } from './campaign-bridge.js';
 import {
-    MONSTERS, HERO_LEVEL_PERKS, awardHeroXp, buildEndlessFloorNode, computeHeroLevel, computeHeroProgress,
-    getActiveQuests, getEndlessWardenForFloor, getNextPlayableNode, resolveMonsterEncounter,
+    MONSTERS, HERO_LEVEL_PERKS, HERO_SPRITES, HERO_SPRITE_BY_ID, FANTASY_HERO_NAMES,
+    awardHeroXp, buildEndlessFloorNode, computeHeroLevel, computeHeroProgress,
+    getActiveQuests, getEndlessWardenForFloor, getHeroSpriteId, getNextPlayableNode,
+    resolveMonsterEncounter, rollDndStatBlock,
     BINDER_CAP,
     CHAPTERS,
     CLASSES,
@@ -618,11 +620,14 @@ export function createCampaignController(host) {
 
         modal: null,
         modalTab: 'gear', // 'gear' | 'skills' | 'forge'
+        charInspectId: null, // selected item id (or 'slot:lens' etc.) in PoE2/D4 paper-doll inspector
+        charActiveSkillSlot: 'a', // 'a' | 'b'
         forgeSelectedItemId: null,
         forgeMsg: '',
         salvageConfirmId: null,
         resultLoot: [],
         resultSummary: null,
+        creator: null, // D&D character creation draft state
 
         // The High Table (Chapter IV)
         matyTimerSec: 8, // 8 | 15 | 0 (No Timer)
@@ -796,78 +801,285 @@ export function createCampaignController(host) {
     }
 
     // =========================================================================
-    // SVG Branching Map Edges
+    // D&D Character Creation Tavern (20 Sprites, 4d6 Stat Roller, Trait & Skill)
     // =========================================================================
+
+    function ensureCreatorDraft() {
+        if (state.creator) return state.creator;
+        const firstHero = HERO_SPRITES[0];
+        const rolled = rollDndStatBlock();
+        state.creator = {
+            spriteId: firstHero.id,
+            heroName: FANTASY_HERO_NAMES[Math.floor(Math.random() * FANTASY_HERO_NAMES.length)],
+            customNameEdited: false,
+            classId: firstHero.recClass || 'croupier',
+            starterSkill: firstHero.recSkill || 'pivot',
+            rolls: rolled.rolls,
+            attributes: { ...rolled.attributes },
+            previewPose: 'idle',
+            rollAnimKey: 0,
+        };
+        return state.creator;
+    }
 
     function renderClassSelect() {
         const lang = getLang(host);
+        const it = lang === 'it';
         const canCancel = !!state.profile;
+        const draft = ensureCreatorDraft();
+        const heroDef = HERO_SPRITE_BY_ID[draft.spriteId] || HERO_SPRITES[0];
+        const clsDef = CLASSES[draft.classId] || CLASSES.croupier;
+        const starterSkills = ['pivot', 'chisel', 'mortar', 'midas', 'detonate', 'exchange'];
 
-        const cardsHtml = CLASS_LIST.map((cls) => {
-            const starter = SKILLS[cls.starterSkill];
-            const attrInfo = ATTR_META.find((a) => a.key === cls.primaryAttr) || ATTR_META[0];
+        const statDefs = [
+            { key: 'insight', dnd: 'INT', name: it ? 'Intuito' : 'Insight', icon: 'ui_insight', hint: it ? 'Anteprima set' : 'Tray preview' },
+            { key: 'resolve', dnd: 'CON', name: it ? 'Tenacia' : 'Resolve', icon: 'ui_resolve', hint: it ? 'Scudo miccia' : 'Fuse shield' },
+            { key: 'focus',   dnd: 'DEX', name: it ? 'Focus'   : 'Focus',   icon: 'ui_focus',   hint: it ? 'Energia & lanci' : 'Energy & casts' },
+        ];
+
+        const SHORT_SPRITE_LABELS = {
+            necromancer: 'Necro',
+            dragonborn: 'Dragon',
+            knight_dark: 'Knight',
+            elf_mage: 'Elf',
+            artificer: 'Artif',
+            alchemist: 'Alch',
+            barbarian: 'Barb',
+        };
+        const spriteGridHtml = HERO_SPRITES.map((h) => {
+            const sel = h.id === draft.spriteId;
+            const fullName = loc(h.name, lang);
+            const shortLbl = SHORT_SPRITE_LABELS[h.id] || fullName.split(' ').slice(-1)[0];
+            const ariaLbl = fullName.toLowerCase().split(/\s+/).includes(shortLbl.toLowerCase()) ? fullName : `${shortLbl} — ${fullName}`;
             return `
-              <article class="camp-tarot-card">
-                <span class="camp-tarot-sheen" aria-hidden="true"></span>
-                <div class="camp-tarot-head">
-                  <div class="camp-portrait-frame camp-tarot-portrait">
-                    ${pixelPortrait(cls.id, { size: 64, alt: loc(cls.name, lang) })}
-                  </div>
-                  <div>
-                    <span class="camp-tarot-subtitle">${esc(loc(cls.title, lang))}</span>
-                    <h3 class="camp-h2">${esc(loc(cls.name, lang))}</h3>
-                  </div>
+              <button type="button" class="dnd-sprite-btn ${sel ? 'is-selected' : ''}" data-pick-sprite="${esc(h.id)}"
+                style="--hero-accent:${esc(h.accent)};" aria-pressed="${sel ? 'true' : 'false'}"
+                aria-label="${esc(ariaLbl)}" title="${esc(fullName)}">
+                ${pixelPortrait(h.id, { size: 46, alt: '' })}
+                <span>${esc(shortLbl)}</span>
+              </button>
+            `;
+        }).join('');
+
+        const statsHtml = statDefs.map((s, idx) => {
+            const r = draft.rolls[s.key];
+            const rank = draft.attributes[s.key];
+            let droppedMarked = false;
+            const dicePips = (r?.dice || [4, 4, 4, 2]).map((d) => {
+                if (!droppedMarked && d === r?.dropped) {
+                    droppedMarked = true;
+                    return `<s class="dnd-die is-drop">${d}</s>`;
+                }
+                return `<span class="dnd-die">${d}</span>`;
+            }).join('');
+            return `
+              <div class="dnd-stat-card" data-roll-key="${draft.rollAnimKey}">
+                <div class="dnd-stat-top">
+                  <span class="dnd-stat-tag">${s.dnd}</span>
+                  <strong>${pixelIcon(s.icon, { size: 15 })} ${esc(s.name)}</strong>
                 </div>
-                <div class="camp-inline">
-                  <span class="camp-pill camp-pill-mint">${pixelIcon(`ui_${attrInfo.key}`, { size: 16 })} ${esc(attrInfo[lang])}</span>
-                  <span class="camp-pill camp-pill-gold">${pixelIcon(`skill_${cls.starterSkill}`, { size: 16 })} ${esc(loc(starter?.name, lang, cls.starterSkill))}</span>
+                <div class="dnd-stat-score">
+                  <b>${r?.total ?? (10 + rank * 2)}</b>
+                  <em>${esc(r?.mod ?? `+${rank}`)}</em>
                 </div>
-                <div class="camp-tarot-box">
-                  <strong>${esc(loc(cls.verbName, lang))}</strong>
+                <div class="dnd-dice-row" aria-label="Rolled dice">${dicePips}</div>
+                <div class="dnd-stat-foot">
+                  <span class="camp-pill camp-pill-mint camp-mono">RANK ${rank}</span>
+                  ${idx < 2 ? `<button type="button" class="dnd-swap-btn" data-swap-stat="${s.key}:${statDefs[idx + 1].key}" aria-label="Swap ${s.name} and ${statDefs[idx + 1].name}" title="Swap">⇄</button>` : ''}
                 </div>
-                <div class="camp-tarot-footer">
-                  <button type="button" class="bb-btn bb-btn-primary bb-btn-full" data-select-class="${esc(cls.id)}">
-                    ${esc(t('selectClass'))}
-                  </button>
-                </div>
-              </article>
+              </div>
+            `;
+        }).join('');
+
+        const traitsHtml = CLASS_LIST.map((c) => {
+            const sel = c.id === draft.classId;
+            return `
+              <button type="button" class="dnd-choice-pill ${sel ? 'is-selected' : ''}" data-pick-trait="${esc(c.id)}" aria-pressed="${sel ? 'true' : 'false'}">
+                <strong>${esc(loc(c.verbName, lang))}</strong>
+                <small>${esc(loc(c.title, lang))}</small>
+              </button>
+            `;
+        }).join('');
+
+        const skillsHtml = starterSkills.map((sid) => {
+            const sk = SKILLS[sid];
+            if (!sk) return '';
+            const sel = sid === draft.starterSkill;
+            return `
+              <button type="button" class="dnd-skill-btn ${sel ? 'is-selected' : ''}" data-pick-skill="${esc(sid)}" aria-pressed="${sel ? 'true' : 'false'}">
+                <span class="dnd-skill-head">${pixelIcon(`skill_${sid}`, { size: 18 })}<strong>${esc(loc(sk.name, lang))}</strong><em class="camp-mono">${sk.baseCost}⚡</em></span>
+                <small>${esc(loc(sk.shortDesc, lang))}</small>
+              </button>
             `;
         }).join('');
 
         overlayRoot.innerHTML = `
-          <div class="camp-root camp-class-screen">
-            <div class="camp-hero-banner">
-              <button type="button" id="campBurgerBtn" class="camp-burger-btn camp-burger-float" aria-label="Menu">☰</button>
-              <div class="camp-diorama-banner">
-                ${dioramaBanner('tavern_banner', lang === 'it' ? 'Tavolo da gioco della taverna' : 'Tabletop tavern campaign diorama')}
+          <div class="camp-root dnd-creator">
+            <div class="dnd-top-bar">
+              <button type="button" id="campBurgerBtn" class="camp-burger-btn" aria-label="Menu">☰</button>
+              <div class="dnd-title-group">
+                <span class="dnd-eyebrow">⚔ D&D ${it ? 'CREAZIONE PERSONAGGIO' : 'CHARACTER CREATION'}</span>
+                <h1>${it ? 'Forgia il Tuo Eroe' : 'Forge Your Hero'}</h1>
               </div>
-              <span class="camp-hero-eyebrow">${pixelIcon('ui_top_hat', { size: 16 })} Block Blaster · ${esc(ct(lang, 'modeCampaign'))} ${pixelIcon('ui_top_hat', { size: 16 })}</span>
-              <h2 class="camp-hero-title">${esc(ct(lang, 'chooseClass'))}</h2>
               ${canCancel ? `<button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campCancelClassSelect">${esc(t('cancel'))}</button>` : ''}
             </div>
-            <div class="camp-class-grid">${cardsHtml}</div>
+
+            <div class="dnd-sheet-layout">
+              <section class="dnd-card dnd-hero-preview" style="--hero-accent:${esc(heroDef.accent)};">
+                <button type="button" class="dnd-pedestal" id="dndPoseToggle" aria-label="${it ? 'Anteprima animazione eroe' : 'Preview hero battle stance'}" title="${it ? 'Tocca per animare' : 'Tap to animate'}">
+                  ${pxSprites.pixelCombatSprite('hero', draft.spriteId, { state: draft.previewPose, size: 74, alt: loc(heroDef.name, lang) })}
+                  <span class="dnd-pedestal-base" aria-hidden="true"></span>
+                </button>
+                <div class="dnd-identity">
+                  <div class="dnd-name-row">
+                    <label for="campHeroNameInput" class="camp-sr-only">${it ? 'Nome Eroe' : 'Hero Name'}</label>
+                    <input type="text" id="campHeroNameInput" class="dnd-name-input" maxlength="18" value="${esc(draft.heroName)}" placeholder="${it ? 'Nome Eroe…' : 'Hero Name…'}">
+                    <button type="button" class="dnd-dice-mini" id="dndRandNameBtn" aria-label="${it ? 'Nome casuale' : 'Random fantasy name'}" title="${it ? 'Nome casuale' : 'Random Name'}">🎲</button>
+                  </div>
+                  <div class="dnd-hero-meta">
+                    <span class="camp-pill camp-pill-gold">${esc(loc(heroDef.name, lang))}</span>
+                    <span class="camp-pill camp-pill-magic">${esc(loc(heroDef.archetype, lang))}</span>
+                  </div>
+                  <p class="dnd-trait-note">${esc(loc(clsDef.verbDesc, lang))}</p>
+                </div>
+              </section>
+
+              <section class="dnd-card">
+                <div class="dnd-sec-head">
+                  <strong>1 · ${it ? 'Scegli Sprite (20 Eroi)' : 'Choose Hero Sprite (20)'}</strong>
+                  <span class="camp-pill camp-mono">${HERO_SPRITES.findIndex((h) => h.id === draft.spriteId) + 1} / 20</span>
+                </div>
+                <div class="dnd-sprite-grid">${spriteGridHtml}</div>
+              </section>
+
+              <section class="dnd-card">
+                <div class="dnd-sec-head">
+                  <strong>2 · ${it ? 'Tira Statistiche (4d6)' : 'Roll Ability Scores (4d6)'}</strong>
+                  <div class="dnd-roll-actions">
+                    <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="dndStandardBtn">${it ? 'Standard' : 'Standard'}</button>
+                    <button type="button" class="bb-btn bb-btn-primary bb-btn-sm" id="dndRollStatsBtn">🎲 ${it ? 'TIRA DADI' : 'ROLL DICE'}</button>
+                  </div>
+                </div>
+                <div class="dnd-stat-grid">${statsHtml}</div>
+              </section>
+
+              <section class="dnd-card">
+                <div class="dnd-sec-head">
+                  <strong>3 · ${it ? 'Tratto di Casata & Abilità Iniziale' : 'House Trait & Starter Skill'}</strong>
+                </div>
+                <div class="dnd-trait-row">${traitsHtml}</div>
+                <div class="dnd-skill-grid">${skillsHtml}</div>
+              </section>
+            </div>
+
+            <button type="button" class="bb-btn bb-btn-primary dnd-embark-btn" id="dndEmbarkBtn">
+              ⚔ ${it ? `INIZIA AVVENTURA · ${esc(draft.heroName || loc(heroDef.name, lang))}` : `EMBARK AS ${esc(draft.heroName || loc(heroDef.name, lang))}`}
+            </button>
           </div>
         `;
 
-        bindTarotTilt(overlayRoot);
-
-        overlayRoot.querySelectorAll('[data-select-class]').forEach((btn) => {
-            btn.addEventListener('click', () => {
-                const cid = btn.getAttribute('data-select-class');
-                state.profile = createNewCampaignProfile(cid);
-                state.selectingClass = false;
-                state.forgeSelectedItemId = null;
-                state.salvageConfirmId = null;
-                state.hubTab = 'ch1';
-                host.sound?.playCardFlip?.('rare');
-                renderHub();
-            });
-        });
-
         overlayRoot.querySelector('#campBurgerBtn')?.addEventListener('click', () => host.openMenu?.());
-
         overlayRoot.querySelector('#campCancelClassSelect')?.addEventListener('click', () => {
             state.selectingClass = false;
+            renderHub();
+        });
+        overlayRoot.querySelector('#dndPoseToggle')?.addEventListener('click', () => {
+            const poses = ['idle', 'attack', 'hurt', 'victory'];
+            draft.previewPose = poses[(poses.indexOf(draft.previewPose) + 1) % poses.length];
+            host.sound?.playPickup?.();
+            renderClassSelect();
+        });
+        const nameInput = overlayRoot.querySelector('#campHeroNameInput');
+        nameInput?.addEventListener('input', (e) => {
+            draft.heroName = e.target.value;
+            draft.customNameEdited = true;
+            const btn = overlayRoot.querySelector('#dndEmbarkBtn');
+            if (btn) {
+                const nm = draft.heroName.trim() || loc(heroDef.name, lang);
+                btn.textContent = `⚔ ${it ? `INIZIA AVVENTURA · ${nm}` : `EMBARK AS ${nm}`}`;
+            }
+        });
+        overlayRoot.querySelector('#dndRandNameBtn')?.addEventListener('click', () => {
+            const pool = FANTASY_HERO_NAMES.filter((n) => n !== draft.heroName);
+            draft.heroName = pool[Math.floor(Math.random() * pool.length)] || 'Kaelen';
+            draft.customNameEdited = true;
+            host.sound?.playPickup?.();
+            renderClassSelect();
+        });
+        overlayRoot.querySelectorAll('[data-pick-sprite]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const sid = btn.getAttribute('data-pick-sprite');
+                const h = HERO_SPRITE_BY_ID[sid];
+                if (!h) return;
+                draft.spriteId = sid;
+                draft.previewPose = 'attack';
+                host.sound?.playPickup?.();
+                renderClassSelect();
+            });
+        });
+        overlayRoot.querySelector('#dndRollStatsBtn')?.addEventListener('click', () => {
+            const rolled = rollDndStatBlock();
+            draft.rolls = rolled.rolls;
+            draft.attributes = { ...rolled.attributes };
+            draft.rollAnimKey = (draft.rollAnimKey || 0) + 1;
+            draft.previewPose = 'victory';
+            host.sound?.playCardFlip?.('rare');
+            renderClassSelect();
+        });
+        overlayRoot.querySelector('#dndStandardBtn')?.addEventListener('click', () => {
+            draft.rolls = {
+                insight: { dice: [6, 5, 4, 2], dropped: 2, total: 15, mod: '+2', rank: 2 },
+                resolve: { dice: [5, 4, 4, 1], dropped: 1, total: 13, mod: '+1', rank: 1 },
+                focus:   { dice: [5, 5, 4, 2], dropped: 2, total: 14, mod: '+2', rank: 2 },
+            };
+            draft.attributes = { insight: 2, resolve: 1, focus: 2 };
+            draft.rollAnimKey = (draft.rollAnimKey || 0) + 1;
+            host.sound?.playPickup?.();
+            renderClassSelect();
+        });
+        overlayRoot.querySelectorAll('[data-swap-stat]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const [a, b] = btn.getAttribute('data-swap-stat').split(':');
+                const tmpR = draft.rolls[a];
+                draft.rolls[a] = draft.rolls[b];
+                draft.rolls[b] = tmpR;
+                const tmpA = draft.attributes[a];
+                draft.attributes[a] = draft.attributes[b];
+                draft.attributes[b] = tmpA;
+                host.sound?.playPickup?.();
+                renderClassSelect();
+            });
+        });
+        overlayRoot.querySelectorAll('[data-pick-trait]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                draft.classId = btn.getAttribute('data-pick-trait');
+                host.sound?.playPickup?.();
+                renderClassSelect();
+            });
+        });
+        overlayRoot.querySelectorAll('[data-pick-skill]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                draft.starterSkill = btn.getAttribute('data-pick-skill');
+                draft.previewPose = 'attack';
+                host.sound?.playPickup?.();
+                renderClassSelect();
+            });
+        });
+        overlayRoot.querySelector('#dndEmbarkBtn')?.addEventListener('click', () => {
+            state.profile = createNewCampaignProfile(draft.classId, {
+                heroSpriteId: draft.spriteId,
+                heroName: draft.heroName,
+                starterSkill: draft.starterSkill,
+                attributes: draft.attributes,
+                dndRolls: draft.rolls,
+            });
+            state.creator = null;
+            state.selectingClass = false;
+            state.forgeSelectedItemId = null;
+            state.charInspectId = null;
+            state.salvageConfirmId = null;
+            state.hubTab = 'ch1';
+            host.sound?.playCardFlip?.('unique');
             renderHub();
         });
     }
@@ -877,11 +1089,12 @@ export function createCampaignController(host) {
     function renderHubTopBar(lang) {
         const p = state.profile;
         const prog = computeHeroProgress(p);
+        const heroSpr = getHeroSpriteId(p);
         const pip = p.binder.length || p.shards >= 25 || Object.values(p.currencies || {}).some(n => n > 0);
         return `<div class="adventure-bar">
           <button type="button" id="campBurgerBtn" class="camp-burger-btn" aria-label="Menu">☰</button>
-          <b class="hero-lv-badge" title="XP ${prog.xpInLevel}/${prog.xpNeeded}">
-            ${pixelPortrait(p.classId, {size:28})}
+          <b class="hero-lv-badge" title="${esc(p.heroName || 'Hero')} · XP ${prog.xpInLevel}/${prog.xpNeeded}">
+            ${pixelPortrait(heroSpr, {size:28})}
             <span class="hero-lv-col">
               <span>LV. ${prog.level}</span>
               <span class="hero-xp-mini" aria-hidden="true"><i style="width:${prog.pct}%"></i></span>
@@ -955,7 +1168,7 @@ export function createCampaignController(host) {
               <span><b>LV. ${n.levelNum}</b> ${f ? friendIcon(f, 'skill', 15) : ''}
               <strong>${adventureName(n, lang)}</strong>
               <small>${roleTag}${subHint && !n.isSubBoss ? ` · ${subHint}` : (n.isSubBoss && subHint ? ` · ${subHint}` : '')}</small></span>
-              ${current(n) ? `<i>${pixelPortrait(p.classId, { size: 28 })}</i>` : done(n) ? '<em>✓ ★</em>' : ''}</button>`;
+              ${current(n) ? `<i>${pixelPortrait(getHeroSpriteId(p), { size: 28 })}</i>` : done(n) ? '<em>✓ ★</em>' : ''}</button>`;
         }).join('');
         const play = allCleared
             ? (it ? 'Gioca Dungeon Infinito ∞' : 'Play Endless Dungeon ∞')
@@ -1000,9 +1213,9 @@ export function createCampaignController(host) {
             <section class="endless-hero-card">
               <div class="endless-hero-top">
                 <div class="endless-hero-id">
-                  ${pixelPortrait(p.classId, { size: 42 })}
+                  ${pixelPortrait(getHeroSpriteId(p), { size: 42 })}
                   <div>
-                    <strong>${it ? 'EROE' : 'HERO'} LV. ${prog.level}</strong>
+                    <strong>${esc(p.heroName || (it ? 'EROE' : 'HERO'))} · LV. ${prog.level}</strong>
                     <small class="camp-mono">${prog.xpInLevel} / ${prog.xpNeeded} XP</small>
                   </div>
                 </div>
@@ -1917,162 +2130,327 @@ export function createCampaignController(host) {
         state.modalTab = tab;
         state.forgeMsg = '';
         state.salvageConfirmId = null;
+        state.charInspectSlot = null;
         state.modal = { type: 'character' };
         renderCharacterModal();
     }
 
     function renderGearTab(lang) {
-        const eff = computeEffectiveStats(state.profile);
-        const eq = state.profile.equipped;
-        const binder = state.profile.binder;
-        const slotKeys = ['lens', 'gauntlet', 'core', 'charm'];
+        const it = lang === 'it';
+        const p = state.profile;
+        const eff = computeEffectiveStats(p);
+        const eq = p.equipped || {};
+        const binder = p.binder || [];
+        const cls = CLASSES[p.classId] || CLASSES.croupier;
+        const heroSpr = getHeroSpriteId(p);
+        const heroProg = computeHeroProgress(p);
+        const spiritUsed = computeSpiritUsed(p);
+        const spiritCap = computeSpiritCap(p);
 
-        const attrCards = ATTR_META.map((a) => {
-            const rank = eff[a.key];
-            const tip = a.bps.map((b) => `${b.rank}: ${b[lang]}`).join(' · ');
-            return `
-              <div class="camp-attr-card" title="${esc(tip)}">
-                <div class="camp-row">
-                  <strong style="display:inline-flex;align-items:center;gap:6px;">${pixelIcon(`ui_${a.key}`, { size: 20 })} ${esc(a[lang])}</strong>
-                  <span class="camp-pill camp-pill-mint camp-mono">${rank}/${MAX_ATTR}</span>
-                </div>
-                <div class="camp-attr-pips" aria-hidden="true">
-                  ${[1, 2, 3, 4, 5, 6].map((n) => `<span class="camp-attr-pip ${n <= rank ? 'is-lit' : ''} ${a.bps.some((b) => b.rank === n) ? 'is-bp' : ''}"></span>`).join('')}
-                </div>
-                <span class="camp-muted" style="font-size:0.7rem;">${esc(tip)}</span>
-              </div>
-            `;
-        }).join('');
+        // Resolve which item or slot is currently inspected in the PoE 2 tooltip card
+        let inspectItem = null;
+        let inspectSource = null; // 'equipped' | 'stash' | 'empty_slot'
+        let inspectSlotKey = null;
 
-        const renderLines = (item) => {
-            const lines = getItemModLines(item, lang);
-            if (!lines.length) return `<li class="camp-muted">${lang === 'it' ? 'Nessun modificatore' : 'No modifiers'}</li>`;
-            return lines.map((l) => `<li>• ${esc(l)}</li>`).join('');
-        };
+        if (state.charInspectId) {
+            const eqEntry = Object.entries(eq).find(([, item]) => item && item.id === state.charInspectId);
+            if (eqEntry) {
+                inspectSlotKey = eqEntry[0];
+                inspectItem = eqEntry[1];
+                inspectSource = 'equipped';
+            } else {
+                const st = binder.find((item) => item.id === state.charInspectId);
+                if (st) {
+                    inspectItem = st;
+                    inspectSlotKey = st.slot;
+                    inspectSource = 'stash';
+                }
+            }
+        }
+        if (!inspectItem && state.charInspectSlot) {
+            inspectSlotKey = state.charInspectSlot;
+            if (eq[inspectSlotKey]) {
+                inspectItem = eq[inspectSlotKey];
+                inspectSource = 'equipped';
+            } else {
+                inspectSource = 'empty_slot';
+            }
+        }
+        if (!inspectItem && inspectSource !== 'empty_slot') {
+            const firstEq = ['lens', 'gauntlet', 'core', 'charm'].find((sk) => !!eq[sk]);
+            if (firstEq) {
+                inspectSlotKey = firstEq;
+                inspectItem = eq[firstEq];
+                inspectSource = 'equipped';
+                state.charInspectId = inspectItem.id;
+            } else if (binder.length > 0) {
+                inspectItem = binder[0];
+                inspectSlotKey = inspectItem.slot;
+                inspectSource = 'stash';
+                state.charInspectId = inspectItem.id;
+            }
+        }
 
-        const eqHtml = slotKeys.map((sk) => {
+        const renderPaperSlot = (sk) => {
             const slotDef = GEAR_SLOTS[sk];
             const item = eq[sk];
-            const rc = item ? rarityClass(item.rarity) : 'normal';
+            const rc = item ? rarityClass(item.rarity) : 'empty';
+            const isSel = (inspectSource === 'equipped' && inspectSlotKey === sk)
+                || (inspectSource === 'empty_slot' && inspectSlotKey === sk);
+            const label = loc(slotDef?.name, lang, sk);
             return `
-              <div class="camp-item-card camp-rarity-${rc}">
-                <div class="camp-row">
-                  <span class="bb-label" style="display:inline-flex;align-items:center;gap:6px;">${pixelIcon(`gear_${sk}`, { size: 20 })} ${esc(loc(slotDef?.name, lang, sk))}</span>
-                  ${item ? `<span class="camp-pill camp-tag-${rc}">${esc(item.rarity)}${item.corrupted ? ` · ${pixelIcon('chip_loaded_die', { size: 14 })}` : ''}</span>` : ''}
-                </div>
-                ${item ? `
-                  <strong>${esc(loc(item.name, lang))}</strong>
-                  <ul class="camp-affix-list">${renderLines(item)}</ul>
-                ` : `<p class="camp-muted">${esc(t('noneEquipped'))}</p>`}
-              </div>
+              <button type="button"
+                class="arpg-slot camp-rarity-${rc} ${isSel ? 'is-selected' : ''} ${item ? 'is-filled' : 'is-empty'}"
+                data-inspect-slot="${esc(sk)}"
+                aria-pressed="${isSel ? 'true' : 'false'}"
+                aria-label="${esc(`${label}${item ? `: ${loc(item.name, lang)}` : ` (${t('noneEquipped')})`}`)}">
+                <span class="arpg-slot-ico">${pixelIcon(`gear_${sk}`, { size: 28 })}</span>
+                <span class="arpg-slot-tag">${esc(label)}</span>
+                ${item?.corrupted ? `<span class="arpg-corrupt-dot" aria-hidden="true">✦</span>` : ''}
+              </button>
             `;
-        }).join('');
+        };
 
-        const binderHtml = binder.length === 0
-            ? `<p class="camp-muted">${lang === 'it' ? 'Il raccoglitore è vuoto. Supera incontri per trovare carte!' : 'Binder is empty. Clear encounters to earn loot cards!'}</p>`
-            : `<div class="camp-binder-grid">
-                ${binder.map((item) => {
-                    const rc = rarityClass(item.rarity);
-                    const slotName = loc(GEAR_SLOTS[item.slot]?.name, lang, item.slot);
-                    const confirming = state.salvageConfirmId === item.id;
-                    const salvageYield = RARITIES[item.rarity]?.salvageShards ?? 10;
-                    const salvageLabel = confirming
-                        ? (lang === 'it' ? `Conferma? (+${salvageYield})` : `Confirm? (+${salvageYield})`)
-                        : ct(lang, 'salvageBtn');
-                    return `
-                      <div class="camp-item-card camp-rarity-${rc}">
-                        <div class="camp-row">
-                          <span class="camp-pill camp-tag-${rc}">${pixelIcon(`gear_${item.slot}`, { size: 16 })} ${esc(slotName)} · ${esc(item.rarity)}</span>
-                          ${item.corrupted ? `<span class="camp-pill camp-pill-corrupt">${pixelIcon('chip_loaded_die', { size: 14 })} ${esc(ct(lang, 'corruptedTag'))}</span>` : ''}
-                        </div>
-                        <strong style="font-size:0.86rem;">${esc(loc(item.name, lang))}</strong>
-                        <ul class="camp-affix-list">${renderLines(item)}</ul>
-                        <div class="camp-row" style="margin-top:auto;padding-top:4px;">
-                          <button type="button" class="bb-btn bb-btn-primary bb-btn-sm" data-equip-id="${esc(item.id)}">${esc(ct(lang, 'equipBtn'))}</button>
-                          <button type="button" class="bb-btn ${confirming ? 'bb-btn-secondary' : 'bb-btn-ghost'} bb-btn-sm" data-salvage-id="${esc(item.id)}" aria-label="${esc(`${salvageLabel}: ${loc(item.name, lang)}`)}">${esc(salvageLabel)}</button>
-                        </div>
-                      </div>
-                    `;
-                }).join('')}
-              </div>`;
+        // Compact Diablo 4 / PoE 2 stat medallions
+        const statStripHtml = `
+          <div class="arpg-stat-strip">
+            ${ATTR_META.map((a) => {
+                const rank = eff[a.key];
+                const tip = a.bps.map((b) => `${b.rank}: ${b[lang]}`).join(' · ');
+                return `
+                  <div class="arpg-stat-pill" title="${esc(`${a[lang]} ${rank}/${MAX_ATTR} — ${tip}`)}">
+                    ${pixelIcon(`ui_${a.key}`, { size: 16 })}
+                    <span class="arpg-stat-abbr">${esc(a.key.slice(0, 3).toUpperCase())}</span>
+                    <strong class="camp-mono">${rank}</strong>
+                  </div>
+                `;
+            }).join('')}
+            <div class="arpg-stat-pill is-spirit" title="${esc(ct(lang, 'spiritLabel', spiritUsed, spiritCap))}">
+              ${pixelIcon('ui_spirit', { size: 16 })}
+              <span class="arpg-stat-abbr">SP</span>
+              <strong class="camp-mono">${spiritUsed}/${spiritCap}</strong>
+            </div>
+          </div>
+        `;
 
-        const heroProg = computeHeroProgress(state.profile);
+        // Single focused PoE 2 Gilded Item Inspector card
+        let inspectorHtml = '';
+        if (inspectItem) {
+            const rc = rarityClass(inspectItem.rarity);
+            const slotName = loc(GEAR_SLOTS[inspectItem.slot]?.name, lang, inspectItem.slot);
+            const lines = getItemModLines(inspectItem, lang);
+            const confirming = state.salvageConfirmId === inspectItem.id;
+            const salvageYield = RARITIES[inspectItem.rarity]?.salvageShards ?? 10;
+            const salvageLabel = confirming
+                ? (it ? `Conferma? (+${salvageYield})` : `Confirm? (+${salvageYield})`)
+                : `${ct(lang, 'salvageBtn')} (+${salvageYield})`;
+            const binderFull = binder.length >= BINDER_CAP;
+            inspectorHtml = `
+              <section class="arpg-inspector camp-rarity-${rc}" aria-live="polite">
+                <div class="arpg-inspector-head">
+                  <span class="arpg-inspector-ico">${pixelIcon(`gear_${inspectItem.slot}`, { size: 24 })}</span>
+                  <div class="arpg-inspector-title">
+                    <strong>${esc(loc(inspectItem.name, lang))}</strong>
+                    <span class="arpg-inspector-sub">
+                      ${esc(slotName)} · <em class="camp-tag-${rc}">${esc(inspectItem.rarity)}</em>
+                      ${inspectSource === 'equipped' ? ` · <b>${it ? 'EQUIPAGGIATO' : 'EQUIPPED'}</b>` : ''}
+                      ${inspectItem.corrupted ? ` · <b class="is-corrupt">${esc(ct(lang, 'corruptedTag'))}</b>` : ''}
+                    </span>
+                  </div>
+                </div>
+                <ul class="arpg-affix-list">
+                  ${lines.length
+                    ? lines.map((l) => `<li>◆ ${esc(l)}</li>`).join('')
+                    : `<li class="camp-muted">${it ? 'Nessun modificatore' : 'No modifiers'}</li>`}
+                </ul>
+                <div class="arpg-inspector-actions">
+                  ${inspectSource === 'stash'
+                    ? `<button type="button" class="bb-btn bb-btn-primary bb-btn-sm" data-equip-id="${esc(inspectItem.id)}">⚔ ${esc(ct(lang, 'equipBtn'))}</button>`
+                    : `<button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" data-unequip-slot="${esc(inspectSlotKey)}" ${binderFull ? 'disabled' : ''}>↓ ${it ? 'Rimuovi' : 'Unequip'}</button>`}
+                  <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" data-goto-forge="${esc(inspectItem.id)}">⚒ ${esc(t('tabForge'))}</button>
+                  ${inspectSource === 'stash'
+                    ? `<button type="button" class="bb-btn ${confirming ? 'bb-btn-secondary' : 'bb-btn-ghost'} bb-btn-sm" data-salvage-id="${esc(inspectItem.id)}" aria-label="${esc(`${salvageLabel}: ${loc(inspectItem.name, lang)}`)}">${esc(salvageLabel)}</button>`
+                    : ''}
+                </div>
+              </section>
+            `;
+        } else {
+            const slotName = inspectSlotKey ? loc(GEAR_SLOTS[inspectSlotKey]?.name, lang, inspectSlotKey) : (it ? 'Slot Vuoto' : 'Empty Slot');
+            inspectorHtml = `
+              <section class="arpg-inspector is-empty">
+                <p class="camp-muted" style="margin:0;">${esc(slotName)} — ${it ? 'Tocca un oggetto nello zaino qui sotto per equipaggiarlo o gioca un livello per trovare bottino!' : 'Tap an item in your Stash below to equip it, or clear encounters to find gear!'}</p>
+              </section>
+            `;
+        }
+
+        // Visual Diablo 4 Stash Grid (12 slots)
+        const stashCells = [];
+        for (let i = 0; i < BINDER_CAP; i++) {
+            const item = binder[i];
+            if (item) {
+                const rc = rarityClass(item.rarity);
+                const isSel = inspectSource === 'stash' && inspectItem?.id === item.id;
+                const shortName = loc(item.name, lang).split(' ').slice(-1)[0];
+                stashCells.push(`
+                  <button type="button"
+                    class="arpg-stash-cell camp-rarity-${rc} ${isSel ? 'is-selected' : ''}"
+                    data-inspect-item="${esc(item.id)}"
+                    aria-pressed="${isSel ? 'true' : 'false'}"
+                    aria-label="${esc(`${loc(item.name, lang)} (${item.rarity})`)}">
+                    ${pixelIcon(`gear_${item.slot}`, { size: 24 })}
+                    <span>${esc(shortName)}</span>
+                    ${item.corrupted ? `<i class="arpg-corrupt-dot" aria-hidden="true">✦</i>` : ''}
+                  </button>
+                `);
+            } else {
+                stashCells.push(`<div class="arpg-stash-cell is-empty" aria-hidden="true"></div>`);
+            }
+        }
+
         const perksHtml = HERO_LEVEL_PERKS.slice(0, 6).map((pk) => {
             const on = heroProg.level >= pk.level;
             return `<span class="camp-pill ${on ? 'camp-pill-mint' : 'is-muted'} camp-mono">LV.${pk.level} ${esc(loc(pk.label, lang))}${on ? ' ✓' : ''}</span>`;
         }).join('');
+
         return `
-          <div class="camp-card camp-card-brass" style="padding:9px 11px;gap:6px;">
-            <div class="camp-row">
-              <strong style="font-size:0.86rem;">${lang === 'it' ? 'EROE' : 'HERO'} LV. ${heroProg.level}</strong>
-              <span class="camp-pill camp-pill-magic camp-mono">${heroProg.xpInLevel} / ${heroProg.xpNeeded} XP</span>
+          <div class="arpg-paperdoll">
+            <div class="arpg-doll-col">
+              ${renderPaperSlot('lens')}
+              ${renderPaperSlot('gauntlet')}
             </div>
-            <div class="endless-xp-track" aria-hidden="true"><span style="width:${heroProg.pct}%"></span></div>
-            <div class="camp-inline" style="gap:4px;">${perksHtml}</div>
+            <div class="arpg-doll-center">
+              <div class="arpg-doll-stage">
+                ${pxSprites.pixelCombatSprite('hero', heroSpr, { state: 'idle', size: 80, alt: p.heroName || 'Hero' })}
+                <span class="arpg-doll-pedestal" aria-hidden="true"></span>
+              </div>
+              <span class="arpg-doll-trait">${esc(loc(cls.verbName, lang))}</span>
+            </div>
+            <div class="arpg-doll-col">
+              ${renderPaperSlot('core')}
+              ${renderPaperSlot('charm')}
+            </div>
           </div>
-          <div class="camp-attr-grid">${attrCards}</div>
-          <span class="bb-label">${esc(t('equippedGear'))}</span>
-          <div class="camp-gear-grid">${eqHtml}</div>
-          <div class="camp-row">
-            <span class="bb-label">${esc(t('binder'))}</span>
-            <span class="camp-pill camp-mono">${binder.length} / ${BINDER_CAP}</span>
+
+          ${statStripHtml}
+          ${inspectorHtml}
+
+          <div class="arpg-stash-wrap">
+            <div class="camp-row">
+              <span class="bb-label">${it ? 'Zaino Oggetti' : 'Inventory Stash'}</span>
+              <span class="camp-pill camp-mono">${binder.length} / ${BINDER_CAP}</span>
+            </div>
+            <div class="arpg-stash-grid">${stashCells.join('')}</div>
           </div>
-          ${binderHtml}
+
+          <details class="arpg-perks-collapse">
+            <summary>${it ? `Bonus Livello & Soglie Attributi (LV.${heroProg.level})` : `Level Perks & Stat Breakpoints (LV.${heroProg.level})`}</summary>
+            <div class="arpg-perks-body">
+              <div class="camp-inline" style="gap:4px;">${perksHtml}</div>
+              <div class="arpg-bp-list">
+                ${ATTR_META.map((a) => {
+                    const rank = eff[a.key];
+                    const tip = a.bps.map((b) => `${b.rank}: ${b[lang]}`).join(' · ');
+                    return `<div><strong>${esc(a[lang])} (${rank}/${MAX_ATTR}):</strong> <span>${esc(tip)}</span></div>`;
+                }).join('')}
+              </div>
+            </div>
+          </details>
         `;
     }
 
     function renderSkillsTab(lang) {
+        const it = lang === 'it';
         const spiritUsed = computeSpiritUsed(state.profile);
         const spiritCap = computeSpiritCap(state.profile);
         const spiritPct = Math.min(100, Math.round((spiritUsed / Math.max(1, spiritCap)) * 100));
         const loadout = state.profile.loadout;
         const ownedSkills = state.profile.ownedSkills || [];
 
-        const renderSlotCard = (which, label, skillId, supList, unlocked) => {
+        const renderChainCard = (which, label, skillId, supList, unlocked) => {
             if (!unlocked) {
                 return `
-                  <div class="camp-item-card">
+                  <div class="poe-chain-card is-locked">
                     <div class="camp-row">
                       <strong class="camp-h3">${esc(label)}</strong>
-                      <span class="camp-pill">${pixelIcon('ui_lock', { size: 14 })} ${lang === 'it' ? 'Sblocca al Cap. 2' : 'Unlocks in Ch. 2'}</span>
+                      <span class="camp-pill">${pixelIcon('ui_lock', { size: 14 })} ${it ? 'Sblocca all’Atto 2' : 'Unlocks in Act 2'}</span>
                     </div>
                   </div>
                 `;
             }
             const activeDef = skillId ? SKILLS[skillId] : null;
+            const otherSlotId = which === 'a' ? loadout.skillB : loadout.skillA;
+
+            const renderSupportSocket = (idx) => {
+                const sid = supList[idx];
+                const sg = sid ? SUPPORTS[sid] : null;
+                if (sg) {
+                    return `
+                      <button type="button" class="poe-socket is-support is-filled" data-toggle-sup="${which}:${esc(sg.id)}"
+                        title="${esc(`${loc(sg.name, lang)} (${sg.spirit}SP) — ${it ? 'Clicca per rimuovere' : 'Click to unsocket'}`)}"
+                        aria-label="${esc(`${it ? 'Rimuovi' : 'Unsocket'} ${loc(sg.name, lang)} ${sg.spirit}SP`)}">
+                        ${pixelIcon(`sup_${sg.id}`, { size: 22 })}
+                        <em class="poe-sp-tag">${sg.spirit}SP</em>
+                      </button>
+                    `;
+                }
+                return `<span class="poe-socket is-support is-empty" aria-hidden="true">+</span>`;
+            };
+
+            const gemOptions = Object.values(SKILLS).filter((sk) => ownedSkills.includes(sk.id) || sk.id === skillId);
+
             return `
-              <div class="camp-item-card camp-card-brass">
+              <section class="poe-chain-card">
                 <div class="camp-row">
-                  <strong class="camp-h3" style="display:inline-flex;align-items:center;gap:6px;">${activeDef ? pixelIcon(`skill_${activeDef.id}`, { size: 20 }) : ''}${esc(label)}</strong>
-                  <span class="camp-pill camp-pill-magic camp-mono">${supList.length}/2 Supports</span>
+                  <strong class="camp-h3">${esc(label)}</strong>
+                  <span class="camp-pill camp-pill-magic camp-mono">${supList.length} / 2 ${it ? 'Supporti' : 'Supports'}</span>
                 </div>
-                <label class="bb-field">
-                  <span class="bb-sublabel">${lang === 'it' ? 'Gemma Abilità Attiva' : 'Active Skill Gem'}</span>
-                  <select class="camp-select" data-skill-select="${which}">
-                    ${which === 'b' ? `<option value="" ${!skillId ? 'selected' : ''}>${lang === 'it' ? 'Nessuna' : 'None'}</option>` : ''}
-                    ${Object.values(SKILLS)
-                        .filter((sk) => ownedSkills.includes(sk.id) || sk.id === skillId)
-                        .map((sk) => {
-                            const reqOk = meetsSkillRequirements(state.profile, sk.id);
-                            const otherSlotId = which === 'a' ? loadout.skillB : loadout.skillA;
-                            const isDup = otherSlotId === sk.id && sk.id !== skillId;
-                            const disabled = (!reqOk || isDup) && sk.id !== skillId;
-                            const tag = isDup ? ' [Equipped]' : (!reqOk ? ' [Attr Req]' : '');
-                            return `<option value="${esc(sk.id)}" ${skillId === sk.id ? 'selected' : ''} ${disabled ? 'disabled' : ''}>${esc(loc(sk.name, lang))} (${sk.baseCost}E)${tag}</option>`;
-                        }).join('')}
-                  </select>
-                </label>
-                ${activeDef ? `<p class="camp-muted">${esc(loc(activeDef.desc, lang))}</p>` : ''}
+
+                <div class="poe-socket-chain" aria-label="${esc(label)}">
+                  <div class="poe-socket is-active ${activeDef ? 'is-filled' : 'is-empty'}">
+                    ${activeDef ? pixelIcon(`skill_${activeDef.id}`, { size: 28 }) : '<span>—</span>'}
+                    <em>${activeDef ? `${activeDef.baseCost}⚡` : ''}</em>
+                  </div>
+                  <span class="poe-link-bar ${supList[0] ? 'is-lit' : ''}" aria-hidden="true"></span>
+                  ${renderSupportSocket(0)}
+                  <span class="poe-link-bar ${supList[1] ? 'is-lit' : ''}" aria-hidden="true"></span>
+                  ${renderSupportSocket(1)}
+                  <div class="poe-chain-summary">
+                    <strong>${activeDef ? esc(loc(activeDef.name, lang)) : (it ? 'Nessuna Gemma' : 'No Skill Gem')}</strong>
+                    <small>${activeDef ? esc(loc(activeDef.desc, lang)) : (it ? 'Seleziona una gemma attiva qui sotto' : 'Pick an active skill gem below')}</small>
+                  </div>
+                </div>
+
+                <div class="poe-gem-picker" role="group" aria-label="${it ? 'Scegli Gemma Attiva' : 'Choose Active Gem'}">
+                  ${which === 'b' ? `
+                    <button type="button" class="poe-gem-tile ${!skillId ? 'is-selected' : ''}" data-pick-active-skill="${which}:">
+                      <span>∅</span><small>${it ? 'Vuoto' : 'None'}</small>
+                    </button>
+                  ` : ''}
+                  ${gemOptions.map((sk) => {
+                      const isSel = skillId === sk.id;
+                      const reqOk = meetsSkillRequirements(state.profile, sk.id);
+                      const isDup = otherSlotId === sk.id && sk.id !== skillId;
+                      const disabled = (!reqOk || isDup) && !isSel;
+                      return `
+                        <button type="button" class="poe-gem-tile ${isSel ? 'is-selected' : ''}"
+                          data-pick-active-skill="${which}:${esc(sk.id)}"
+                          aria-pressed="${isSel ? 'true' : 'false'}"
+                          ${disabled ? 'disabled' : ''}>
+                          ${pixelIcon(`skill_${sk.id}`, { size: 20 })}
+                          <span>${esc(loc(sk.name, lang))}</span>
+                          <small class="camp-mono">${sk.baseCost}⚡${isDup ? ' · EQ' : (!reqOk ? ' · REQ' : '')}</small>
+                        </button>
+                      `;
+                  }).join('')}
+                </div>
+
                 ${skillId ? `
-                  <div class="camp-support-grid">
+                  <div class="poe-support-tray">
                     ${SUPPORT_LIST.map((sg) => {
                         const isSocketed = supList.includes(sg.id);
                         const check = canToggleSupport(state.profile, which, sg.id);
                         const reasonDef = !check.ok ? (SUPPORT_REASON_TAGS[check.reason] || SUPPORT_REASON_TAGS.invalid_support) : null;
-                        const reasonText = reasonDef ? (lang === 'it' ? reasonDef.it : reasonDef.en) : '';
-                        const reasonHtml = reasonDef
-                            ? `<span class="camp-sup-reason" data-reason="${esc(check.reason || 'invalid_support')}">${reasonDef.icon ? pixelIcon(reasonDef.icon, { size: 12 }) : ''}${esc(reasonText)}</span>`
-                            : '';
+                        const reasonText = reasonDef ? (it ? reasonDef.it : reasonDef.en) : '';
                         return `
                           <button type="button"
                             class="camp-support-btn ${isSocketed ? 'is-socketed' : ''}"
@@ -2081,103 +2459,109 @@ export function createCampaignController(host) {
                             ${reasonText ? `title="${esc(reasonText)}"` : ''}
                             ${check.ok ? '' : 'disabled'}>
                             <div class="camp-row" style="flex-wrap:nowrap;">
-                              <strong style="font-size:0.8rem;display:inline-flex;align-items:center;gap:5px;min-width:0;">${pixelIcon(`sup_${sg.id}`, { size: 18 })}<span>${esc(loc(sg.name, lang))}</span>${isSocketed ? pixelIcon('ui_check', { size: 13 }) : ''}</strong>
-                              <span class="camp-pill camp-pill-corrupt camp-mono" style="flex-shrink:0;white-space:nowrap;">${sg.spirit} SP</span>
+                              <strong style="font-size:0.78rem;display:inline-flex;align-items:center;gap:5px;min-width:0;">${pixelIcon(`sup_${sg.id}`, { size: 17 })}<span>${esc(loc(sg.name, lang))}</span>${isSocketed ? pixelIcon('ui_check', { size: 12 }) : ''}</strong>
+                              <span class="camp-pill camp-pill-corrupt camp-mono" style="flex-shrink:0;">${sg.spirit}SP</span>
                             </div>
-                            ${reasonHtml}
-                            <span class="camp-muted" style="font-size:0.72rem;">${esc(loc(sg.desc, lang))}</span>
-                            <span class="camp-muted" style="font-size:0.68rem;color:var(--accent);">${esc(loc(sg.ghostEffect, lang))}</span>
+                            ${reasonDef ? `<span class="camp-sup-reason" data-reason="${esc(check.reason || 'invalid_support')}">${reasonDef.icon ? pixelIcon(reasonDef.icon, { size: 12 }) : ''}${esc(reasonText)}</span>` : ''}
+                            <span class="camp-muted" style="font-size:0.7rem;">${esc(loc(sg.desc, lang))}</span>
                           </button>
                         `;
                     }).join('')}
                   </div>
                 ` : ''}
-              </div>
+              </section>
             `;
         };
 
         return `
-          <div class="camp-card" style="padding:10px 12px;">
+          <div class="arpg-spirit-bar">
             <div class="camp-row">
               <span class="bb-label" style="display:inline-flex;align-items:center;gap:6px;">${pixelIcon('ui_spirit', { size: 18 })} ${esc(ct(lang, 'spiritLabel', spiritUsed, spiritCap))}</span>
-              <span class="camp-pill camp-pill-corrupt camp-mono">${spiritUsed} / ${spiritCap}</span>
+              <span class="camp-pill camp-pill-corrupt camp-mono">${spiritUsed} / ${spiritCap} SP</span>
             </div>
             <div class="camp-spirit-track" aria-hidden="true">
               <div class="camp-spirit-fill" style="width:${spiritPct}%;"></div>
             </div>
           </div>
-          ${renderSlotCard('a', lang === 'it' ? 'Abilità Slot A' : 'Active Slot A', loadout.skillA, loadout.skillASupports || [], true)}
-          ${renderSlotCard('b', lang === 'it' ? 'Abilità Slot B' : 'Active Slot B', loadout.skillB, loadout.skillBSupports || [], !!state.profile.secondSkillUnlocked)}
+          ${renderChainCard('a', it ? 'Catena Abilità A' : 'Skill Chain A', loadout.skillA, loadout.skillASupports || [], true)}
+          ${renderChainCard('b', it ? 'Catena Abilità B' : 'Skill Chain B', loadout.skillB, loadout.skillBSupports || [], !!state.profile.secondSkillUnlocked)}
         `;
     }
 
     function renderForgeTab(lang) {
-        const allItems = [
-            ...Object.values(state.profile.equipped).filter(Boolean),
-            ...(state.profile.binder || []),
-        ];
-        if ((!state.forgeSelectedItemId || !allItems.some((i) => i.id === state.forgeSelectedItemId)) && allItems.length > 0) {
-            state.forgeSelectedItemId = allItems[0].id;
-        } else if (allItems.length === 0) {
+        const it = lang === 'it';
+        const eqEntries = Object.values(state.profile.equipped || {}).filter(Boolean).map((item) => ({ item, isEq: true }));
+        const stEntries = (state.profile.binder || []).map((item) => ({ item, isEq: false }));
+        const allEntries = [...eqEntries, ...stEntries];
+        if ((!state.forgeSelectedItemId || !allEntries.some((e) => e.item.id === state.forgeSelectedItemId)) && allEntries.length > 0) {
+            state.forgeSelectedItemId = allEntries[0].item.id;
+        } else if (allEntries.length === 0) {
             state.forgeSelectedItemId = null;
         }
-        const selected = allItems.find((i) => i.id === state.forgeSelectedItemId) || null;
+        const selected = allEntries.find((e) => e.item.id === state.forgeSelectedItemId)?.item || null;
         const currencies = state.profile.currencies || {};
         const shards = state.profile.shards || 0;
         const binderFull = (state.profile.binder?.length || 0) >= BINDER_CAP;
 
         return `
-          <div class="camp-row">
-            <span class="camp-pill camp-pill-mint camp-mono">${pixelIcon('ui_shard', { size: 18 })} ${esc(ct(lang, 'shardsLabel', shards))}</span>
-            <div class="camp-inline">
-              <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="campBuyChipBtn" ${shards < 25 ? 'disabled' : ''}>
-                ${esc(t('buyChip'))} (25 ${pixelIcon('ui_shard', { size: 14 })})
-              </button>
-              <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="campBuyMysteryBtn" ${(shards < 40 || binderFull) ? 'disabled' : ''}>
-                ${esc(t('buyMystery'))} (40 ${pixelIcon('ui_shard', { size: 14 })})
-              </button>
-            </div>
+          <div class="arpg-vendor-bar">
+            <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="campBuyChipBtn" ${shards < 25 ? 'disabled' : ''}>
+              ${esc(t('buyChip'))} (25)
+            </button>
+            <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="campBuyMysteryBtn" ${(shards < 40 || binderFull) ? 'disabled' : ''}>
+              ${esc(t('buyMystery'))} (40)
+            </button>
           </div>
 
-          ${state.forgeMsg ? `<p class="camp-pill camp-pill-gold">${esc(state.forgeMsg)}</p>` : ''}
-
-          <label class="bb-field">
-            <span class="bb-sublabel">${lang === 'it' ? 'Seleziona Carta da Forgiare' : 'Select Item to Craft'}</span>
-            <select class="camp-select" id="campForgeItemSelect">
-              ${allItems.length === 0 ? `<option value="">${lang === 'it' ? 'Nessun oggetto disponibile' : 'No items available'}</option>` : ''}
-              ${allItems.map((it) => `
-                <option value="${esc(it.id)}" ${selected && selected.id === it.id ? 'selected' : ''}>
-                  [${esc(loc(GEAR_SLOTS[it.slot]?.name, lang, it.slot))}] ${esc(loc(it.name, lang))} (${esc(it.rarity)})${it.corrupted ? ' [CORRUPTED]' : ''}
-                </option>
-              `).join('')}
-            </select>
-          </label>
-
-          ${allItems.length === 0 ? `<p class="camp-muted camp-forge-empty-hint">${esc(t('forgeEmptyHint'))}</p>` : ''}
+          ${allEntries.length > 0 ? `
+            <div class="arpg-forge-strip" role="group" aria-label="${it ? 'Seleziona oggetto da forgiare' : 'Select item to craft'}">
+              ${allEntries.map(({ item, isEq }) => {
+                  const rc = rarityClass(item.rarity);
+                  const isSel = selected && selected.id === item.id;
+                  return `
+                    <button type="button" class="arpg-forge-pick camp-rarity-${rc} ${isSel ? 'is-selected' : ''}"
+                      data-forge-pick="${esc(item.id)}" aria-pressed="${isSel ? 'true' : 'false'}"
+                      title="${esc(loc(item.name, lang))}">
+                      ${pixelIcon(`gear_${item.slot}`, { size: 22 })}
+                      <span>${esc(loc(item.name, lang).split(' ').slice(-1)[0])}</span>
+                      ${isEq ? '<em>EQ</em>' : ''}
+                    </button>
+                  `;
+              }).join('')}
+            </div>
+          ` : `<p class="camp-muted camp-forge-empty-hint">${esc(t('forgeEmptyHint'))}</p>`}
 
           ${selected ? `
-            <div class="camp-item-card camp-rarity-${rarityClass(selected.rarity)}">
-              <div class="camp-row">
-                <strong style="display:inline-flex;align-items:center;gap:6px;">${pixelIcon(`gear_${selected.slot}`, { size: 20 })} ${esc(loc(selected.name, lang))}</strong>
-                <span class="camp-pill camp-tag-${rarityClass(selected.rarity)}">${esc(selected.rarity)}${selected.corrupted ? ` · ${esc(ct(lang, 'corruptedTag'))}` : ''}</span>
+            <section class="arpg-anvil-card camp-rarity-${rarityClass(selected.rarity)}">
+              <div class="arpg-inspector-head">
+                <span class="arpg-inspector-ico">${pixelIcon(`gear_${selected.slot}`, { size: 28 })}</span>
+                <div class="arpg-inspector-title">
+                  <strong>${esc(loc(selected.name, lang))}</strong>
+                  <span class="arpg-inspector-sub">
+                    ${esc(loc(GEAR_SLOTS[selected.slot]?.name, lang, selected.slot))} · <em class="camp-tag-${rarityClass(selected.rarity)}">${esc(selected.rarity)}</em>
+                    ${selected.corrupted ? ` · <b class="is-corrupt">${esc(ct(lang, 'corruptedTag'))}</b>` : ''}
+                  </span>
+                </div>
               </div>
-              <ul class="camp-affix-list">
-                ${getItemModLines(selected, lang).map((l) => `<li>• ${esc(l)}</li>`).join('') || `<li class="camp-muted">${lang === 'it' ? 'Nessun modificatore' : 'No modifiers'}</li>`}
+              <ul class="arpg-affix-list">
+                ${getItemModLines(selected, lang).map((l) => `<li>◆ ${esc(l)}</li>`).join('') || `<li class="camp-muted">${it ? 'Nessun modificatore' : 'No modifiers'}</li>`}
               </ul>
-            </div>
-          ` : ''}
+              ${state.forgeMsg ? `<p class="arpg-forge-toast">${esc(state.forgeMsg)}</p>` : ''}
+            </section>
+          ` : (state.forgeMsg ? `<p class="arpg-forge-toast">${esc(state.forgeMsg)}</p>` : '')}
 
-          <div class="camp-forge-chips">
+          <div class="arpg-orb-grid">
             ${CRAFTING_CHIP_LIST.map((ch) => {
                 const count = currencies[ch.id] ?? 0;
                 const canUse = !!selected && count > 0 && !selected.corrupted;
                 return `
-                  <button type="button" class="camp-wager-card" data-apply-chip="${esc(ch.id)}" ${canUse ? '' : 'disabled'}>
-                    <div class="camp-row" style="flex-wrap:nowrap;">
-                      <strong style="font-size:0.82rem;display:inline-flex;align-items:center;gap:6px;min-width:0;">${pixelIcon(`chip_${ch.id}`, { size: 22 })}<span>${esc(loc(ch.name, lang))}</span></strong>
-                      <span class="camp-pill camp-pill-gold camp-mono camp-chip-count" style="flex-shrink:0;white-space:nowrap;">×${count}</span>
+                  <button type="button" class="arpg-orb-btn" data-apply-chip="${esc(ch.id)}" ${canUse ? '' : 'disabled'}>
+                    <div class="arpg-orb-top">
+                      ${pixelIcon(`chip_${ch.id}`, { size: 24 })}
+                      <strong>${esc(loc(ch.name, lang))}</strong>
+                      <span class="camp-pill camp-pill-gold camp-mono camp-chip-count">×${count}</span>
                     </div>
-                    <span class="camp-muted" style="font-size:0.72rem;">${esc(loc(ch.desc, lang))}</span>
+                    <small>${esc(loc(ch.desc, lang))}</small>
                   </button>
                 `;
             }).join('')}
@@ -2187,6 +2571,11 @@ export function createCampaignController(host) {
 
     function renderCharacterModal() {
         const lang = getLang(host);
+        const it = lang === 'it';
+        const p = state.profile;
+        const heroSpr = getHeroSpriteId(p);
+        const heroDef = HERO_SPRITE_BY_ID[heroSpr];
+        const heroProg = computeHeroProgress(p);
         const tabBody = state.modalTab === 'skills'
             ? renderSkillsTab(lang)
             : state.modalTab === 'forge'
@@ -2195,20 +2584,32 @@ export function createCampaignController(host) {
 
         openModalHtml(`
           <div class="camp-modal-backdrop" id="campModalBackdrop">
-            <div class="camp-modal camp-modal-wide" role="dialog" aria-modal="true" aria-labelledby="campCharTitle">
-              <div class="camp-modal-head">
-                <h2 class="camp-h2" id="campCharTitle" style="display:inline-flex;align-items:center;gap:8px;">${pixelIcon('node_forge', { size: 22 })} ${esc(t('characterForge'))}</h2>
-                <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
+            <div class="camp-modal camp-modal-wide arpg-char-modal" role="dialog" aria-modal="true" aria-labelledby="campCharTitle">
+              <div class="arpg-char-head">
+                <div class="arpg-char-id">
+                  ${pixelPortrait(heroSpr, { size: 42 })}
+                  <div class="arpg-char-titles">
+                    <h2 class="camp-h2" id="campCharTitle">${esc(p.heroName || (it ? 'Eroe' : 'Hero'))}</h2>
+                    <span class="arpg-char-sub">LV.${heroProg.level} · ${esc(heroDef ? loc(heroDef.name, lang) : loc((CLASSES[p.classId] || CLASSES.croupier).name, lang))}</span>
+                  </div>
+                </div>
+                <div class="arpg-char-head-right">
+                  <span class="camp-pill camp-pill-mint camp-mono">${pixelIcon('ui_shard', { size: 14 })} ${p.shards || 0}</span>
+                  <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
+                </div>
               </div>
-              <div class="bb-seg" role="tablist" aria-label="Character tabs">
-                <button type="button" role="tab" class="${state.modalTab === 'gear' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'gear'}" data-char-tab="gear">${esc(t('tabGear'))}</button>
-                <button type="button" role="tab" class="${state.modalTab === 'skills' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'skills'}" data-char-tab="skills">${esc(t('tabSkills'))}</button>
-                <button type="button" role="tab" class="${state.modalTab === 'forge' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'forge'}" data-char-tab="forge">${esc(t('tabForge'))}</button>
+              <div class="arpg-xp-strip" title="XP ${heroProg.xpInLevel}/${heroProg.xpNeeded}">
+                <span style="width:${heroProg.pct}%"></span>
               </div>
-              <div style="display:flex;flex-direction:column;gap:12px;">${tabBody}</div>
+              <div class="bb-seg arpg-tabs" role="tablist" aria-label="Character tabs">
+                <button type="button" role="tab" class="${state.modalTab === 'gear' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'gear'}" data-char-tab="gear">⚔ ${esc(t('tabGear'))}</button>
+                <button type="button" role="tab" class="${state.modalTab === 'skills' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'skills'}" data-char-tab="skills">✦ ${esc(t('tabSkills'))}</button>
+                <button type="button" role="tab" class="${state.modalTab === 'forge' ? 'is-active' : ''}" aria-selected="${state.modalTab === 'forge'}" data-char-tab="forge">⚒ ${esc(t('tabForge'))}</button>
+              </div>
+              <div class="arpg-char-body">${tabBody}</div>
               <div class="camp-row camp-modal-foot camp-char-foot">
-                <button class="bb-btn bb-btn-secondary" id="campNewClassBtn">${esc(t("newClass"))}</button>
-                <button type="button" class="bb-btn bb-btn-ghost" id="campCharCloseFoot">${esc(t('close'))}</button>
+                <button type="button" class="bb-btn bb-btn-secondary bb-btn-sm" id="campNewClassBtn">${esc(t('newClass'))}</button>
+                <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campCharCloseFoot">${esc(t('close'))}</button>
               </div>
             </div>
           </div>
@@ -2228,7 +2629,26 @@ export function createCampaignController(host) {
                 });
             });
 
-            // Gear tab events
+            // Gear tab events (Paper-doll + Stash + Inspector)
+            root.querySelectorAll('[data-inspect-slot]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const sk = btn.getAttribute('data-inspect-slot');
+                    state.charInspectSlot = sk;
+                    state.charInspectId = state.profile.equipped?.[sk]?.id || null;
+                    state.salvageConfirmId = null;
+                    host.sound?.playPickup?.();
+                    renderCharacterModal();
+                });
+            });
+            root.querySelectorAll('[data-inspect-item]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.charInspectId = btn.getAttribute('data-inspect-item');
+                    state.charInspectSlot = null;
+                    state.salvageConfirmId = null;
+                    host.sound?.playPickup?.();
+                    renderCharacterModal();
+                });
+            });
             root.querySelectorAll('[data-equip-id]').forEach((btn) => {
                 btn.addEventListener('click', () => {
                     const id = btn.getAttribute('data-equip-id');
@@ -2238,11 +2658,38 @@ export function createCampaignController(host) {
                     const prev = state.profile.equipped[item.slot];
                     if (prev) state.profile.binder.push(prev);
                     state.profile.equipped[item.slot] = item;
+                    state.charInspectId = item.id;
+                    state.charInspectSlot = item.slot;
                     state.salvageConfirmId = null;
                     persist();
                     host.sound?.playPlace?.();
                     renderCharacterModal();
                     if (state.view === 'hub') renderHub();
+                });
+            });
+            root.querySelectorAll('[data-unequip-slot]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const sk = btn.getAttribute('data-unequip-slot');
+                    const item = state.profile.equipped?.[sk];
+                    if (!item || state.profile.binder.length >= BINDER_CAP) return;
+                    state.profile.equipped[sk] = null;
+                    state.profile.binder.push(item);
+                    state.charInspectId = item.id;
+                    state.charInspectSlot = null;
+                    persist();
+                    host.sound?.playPickup?.();
+                    renderCharacterModal();
+                    if (state.view === 'hub') renderHub();
+                });
+            });
+            root.querySelectorAll('[data-goto-forge]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.forgeSelectedItemId = btn.getAttribute('data-goto-forge');
+                    state.modalTab = 'forge';
+                    state.forgeMsg = '';
+                    state.salvageConfirmId = null;
+                    host.sound?.playPickup?.();
+                    renderCharacterModal();
                 });
             });
             root.querySelectorAll('[data-salvage-id]').forEach((btn) => {
@@ -2258,6 +2705,7 @@ export function createCampaignController(host) {
                     const res = salvageItem(state.profile, id);
                     if (res?.ok) {
                         if (state.forgeSelectedItemId === id) state.forgeSelectedItemId = null;
+                        if (state.charInspectId === id) state.charInspectId = null;
                         host.sound?.playCraftChip?.();
                         renderCharacterModal();
                         if (state.view === 'hub') renderHub();
@@ -2265,14 +2713,14 @@ export function createCampaignController(host) {
                 });
             });
 
-            // Skills tab events
-            root.querySelectorAll('[data-skill-select]').forEach((sel) => {
-                sel.addEventListener('change', () => {
-                    const which = sel.getAttribute('data-skill-select');
-                    const val = sel.value || null;
+            // Skills tab events (PoE 2 Linked Gem Chains)
+            root.querySelectorAll('[data-pick-active-skill]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    const raw = btn.getAttribute('data-pick-active-skill') || '';
+                    const [which, valRaw] = raw.split(':');
+                    const val = valRaw || null;
                     const other = which === 'a' ? state.profile.loadout.skillB : state.profile.loadout.skillA;
                     if (val && (val === other || !meetsSkillRequirements(state.profile, val))) {
-                        renderCharacterModal();
                         return;
                     }
                     if (which === 'a') {
@@ -2307,11 +2755,14 @@ export function createCampaignController(host) {
                 });
             });
 
-            // Forge tab events
-            root.querySelector('#campForgeItemSelect')?.addEventListener('change', (e) => {
-                state.forgeSelectedItemId = e.target.value;
-                state.forgeMsg = '';
-                renderCharacterModal();
+            // Forge tab events (Visual item strip + Anvil + 5 Orbs)
+            root.querySelectorAll('[data-forge-pick]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.forgeSelectedItemId = btn.getAttribute('data-forge-pick');
+                    state.forgeMsg = '';
+                    host.sound?.playPickup?.();
+                    renderCharacterModal();
+                });
             });
             root.querySelectorAll('[data-apply-chip]').forEach((btn) => {
                 btn.addEventListener('click', () => {
@@ -2573,7 +3024,7 @@ export function createCampaignController(host) {
         const combat = state.combat || { heroState: 'idle', enemyState: 'idle', vfxKind: null, dmgPop: null, prevHpPct: 100 };
         const hp = computeCombatHp(st);
         const lagPct = Math.max(hp.pct, combat.prevHpPct ?? hp.pct);
-        const heroId = state.profile?.classId || 'croupier';
+        const heroId = getHeroSpriteId(state.profile);
         const enemyKey = isBoss ? friend.spriteKey : monster.spriteKey;
         const enemyTitle = isBoss
             ? `${node.isEndless ? `∞ F${node.endlessFloor} · ` : ''}${friendName(friend, lang)}`
@@ -3468,10 +3919,10 @@ export function createCampaignController(host) {
           <div class="camp-card camp-build-strip">
             <div class="camp-build-head" style="display:flex;align-items:center;gap:10px;">
               <div class="camp-portrait-frame camp-portrait-sm">
-                ${pixelPortrait(activeCls.id, { size: 32, alt: loc(activeCls.name, lang) })}
+                ${pixelPortrait(getHeroSpriteId(state.profile), { size: 32, alt: state.profile?.heroName || loc(activeCls.name, lang) })}
               </div>
               <div style="min-width:0;flex:1;">
-                <strong style="display:block;font-size:0.84rem;line-height:1.2;">${esc(loc(activeCls.name, lang))}</strong>
+                <strong style="display:block;font-size:0.84rem;line-height:1.2;">${esc(state.profile?.heroName || loc(activeCls.name, lang))}</strong>
                 <span class="camp-muted" style="font-size:0.72rem;">${esc(loc(activeCls.verbName, lang))}</span>
               </div>
             </div>
