@@ -195,7 +195,7 @@ async function boot() {
         return new Promise((resolve) => {
             const link = document.createElement('link');
             link.rel = 'stylesheet';
-            link.href = 'campaign.css?v=6';
+            link.href = 'campaign.css?v=7';
             link.onload = () => resolve();
             link.onerror = () => resolve();
             document.head.appendChild(link);

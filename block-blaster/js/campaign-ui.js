@@ -59,7 +59,7 @@ const QUADRANT_NAMES = ['TL', 'TR', 'BL', 'BR'];
 const TRAY_SKILLS = new Set([SKILL.PIVOT, SKILL.EXCHANGE]);
 
 // =========================================================================
-// The Friends' Table (Chapter IV) — gimmick label tables matching rust/src/campaign/state.rs 1:1
+// The High Table (Chapter IV) — gimmick label tables matching rust/src/campaign/state.rs 1:1
 // =========================================================================
 const LANE_NONE = 255;
 const FRIEND_RIVAL_KINDS = new Set([BOSS.ISA, BOSS.CAWA, BOSS.STEFANO, BOSS.FERDI, BOSS.MATY]);
@@ -206,7 +206,7 @@ const ATTR_META = [
 const UI_TEXT = {
     en: {
         campaignSubtitle: 'Pick your tabletop archetype. Each class unlocks a Turn-1 signature verb.',
-        selectClass: 'Select Class',
+        selectClass: 'Deal',
         cancel: 'Cancel',
         close: 'Close',
         characterForge: 'Character & Forge',
@@ -258,14 +258,13 @@ const UI_TEXT = {
         vaultRelics: 'Vault Relics',
         traysToSpin: 'trays to spin',
         traysToShift: 'trays to shift',
-        friendsTabFull: 'Ch. 4 · Friends',
-        friendsTabShort: 'Friends',
-        friendsTable: 'Friends’ Table',
-        challengersTitle: 'The Challenger’s Table',
-        challengersSub: 'Pick any friend and battle them right now. Exhibition bouts never cost Chips.',
-        exhibitionToggle: '0-Chip Exhibition',
-        balancedToggle: 'Balanced Lv.3 Deck',
-        battle: 'Battle',
+        friendsTabFull: 'HIGH TABLE',
+        friendsTabShort: 'BOSSES',
+        friendsTable: 'BOSS SELECT',
+        challengersTitle: 'THE HIGH TABLE',
+        exhibitionToggle: '0-CHIP',
+        balancedToggle: 'LV.3 DECK',
+        battle: 'Fight',
         defeated: 'Defeated',
         lockedOnMap: 'Locked on map',
         exhibitionBadge: 'Exhibition',
@@ -286,7 +285,7 @@ const UI_TEXT = {
     },
     it: {
         campaignSubtitle: 'Scegli il tuo eroe al tavolo. Ogni classe sblocca un potere unico al Turno 1.',
-        selectClass: 'Scegli Classe',
+        selectClass: 'Gioca',
         cancel: 'Annulla',
         close: 'Chiudi',
         characterForge: 'Personaggio e Forgia',
@@ -338,13 +337,12 @@ const UI_TEXT = {
         vaultRelics: 'Reliquie Caveau',
         traysToSpin: 'set al giro',
         traysToShift: 'set al cambio',
-        friendsTabFull: 'Cap. 4 · Amici',
-        friendsTabShort: 'Amici',
-        friendsTable: 'Tavolo Amici',
-        challengersTitle: 'Il Tavolo degli Sfidanti',
-        challengersSub: 'Scegli un amico e sfidalo subito. Le esibizioni non costano mai Fiche.',
-        exhibitionToggle: 'Esibizione 0 Fiche',
-        balancedToggle: 'Mazzo Bilanciato Lv.3',
+        friendsTabFull: 'GRAN TAVOLO',
+        friendsTabShort: 'BOSS',
+        friendsTable: 'SFIDA BOSS',
+        challengersTitle: 'IL GRAN TAVOLO',
+        exhibitionToggle: '0 FICHE',
+        balancedToggle: 'MAZZO LV.3',
         battle: 'Sfida',
         defeated: 'Sconfitto',
         lockedOnMap: 'Bloccato sulla mappa',
@@ -621,10 +619,10 @@ export function createCampaignController(host) {
         resultLoot: [],
         resultSummary: null,
 
-        // The Friends' Table (Chapter IV)
+        // The High Table (Chapter IV)
         matyTimerSec: 8, // 8 | 15 | 0 (No Timer)
-        exhibitionMode: true, // Challenger's Table: 0-Chip Exhibition (default ON)
-        balancedDeck: true, // Challenger's Table: Balanced Lv.3 Deck (default ON)
+        exhibitionMode: true, // High Table: 0-CHIP (default ON)
+        balancedDeck: true, // High Table: LV.3 DECK (default ON)
         bossSpeech: null, // { text, key, at }
         bossStatus: '',
         dropPopAt: 0, // Stefano Starr Drop reveal pop timestamp
@@ -849,11 +847,8 @@ export function createCampaignController(host) {
                   <span class="camp-pill camp-pill-gold">${pixelIcon(`skill_${cls.starterSkill}`, { size: 16 })} ${esc(loc(starter?.name, lang, cls.starterSkill))}</span>
                 </div>
                 <div class="camp-tarot-box">
-                  <span class="camp-tarot-box-label">${lang === 'it' ? 'Potere Turno 1' : 'Turn-1 Signature Verb'}</span>
                   <strong>${esc(loc(cls.verbName, lang))}</strong>
-                  <p>${esc(loc(cls.verbDesc, lang))}</p>
                 </div>
-                <p class="camp-muted" style="font-size:0.78rem;">${esc(loc(cls.flavor, lang))}</p>
                 <div class="camp-tarot-footer">
                   <button type="button" class="bb-btn bb-btn-primary bb-btn-full" data-select-class="${esc(cls.id)}">
                     ${esc(t('selectClass'))}
@@ -871,7 +866,6 @@ export function createCampaignController(host) {
               </div>
               <span class="camp-hero-eyebrow">${pixelIcon('ui_top_hat', { size: 16 })} Block Blaster · ${esc(ct(lang, 'modeCampaign'))} ${pixelIcon('ui_top_hat', { size: 16 })}</span>
               <h2 class="camp-hero-title">${esc(ct(lang, 'chooseClass'))}</h2>
-              <p class="camp-muted">${esc(t('campaignSubtitle'))}</p>
               ${canCancel ? `<button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campCancelClassSelect">${esc(t('cancel'))}</button>` : ''}
             </div>
             <div class="camp-class-grid">${cardsHtml}</div>
@@ -935,7 +929,7 @@ export function createCampaignController(host) {
             { id: 'ch1', label: `${t('chapterShort')} 1`, unlocked: true, icon: '' },
             { id: 'ch2', label: `${t('chapterShort')} 2`, unlocked: unlocked >= 1, icon: '' },
             { id: 'ch3', label: `${t('chapterShort')} 3`, unlocked: unlocked >= 2, icon: '' },
-            // Chapter IV · The Friends' Table is ALWAYS unlocked (compact label on narrow phones).
+            // Chapter IV · The High Table is ALWAYS unlocked (compact label on narrow phones).
             { id: 'ch4', label: t('friendsTabFull'), short: t('friendsTabShort'), unlocked: true, icon: friendIcon(FRIENDS.maty, 'map', 18), isFriends: true },
             { id: 'atlas', label: ct(lang, 'tabAtlas'), unlocked: true, icon: pixelIcon('node_atlas', { size: 18 }) },
         ];
@@ -992,6 +986,29 @@ export function createCampaignController(host) {
     }
 
     function renderChapterMap(chapter, lang) {
+        if (chapter.isGauntlet) {
+            const it = lang === 'it';
+            return `<section class="boss-ladder">
+              <h2 class="camp-h2">${it ? 'Torneo Boss' : 'Boss Gauntlet'}</h2>
+              ${chapter.nodes.map(node => {
+                const f = FRIENDS[node.friendId];
+                const done = isNodeCompleted(node.id);
+                const open = isNodeAvailable(chapter, node);
+                const hp = node.encounter.bossHp;
+                const final = f.seat === 8;
+                return `<button type="button" class="boss-rung ${final ? 'throne' : ''}"
+                    style="--friend-accent:${esc(f.accent)}" data-node-id="${esc(node.id)}"
+                    ${!open ? 'disabled' : done ? '' : 'aria-current="step"'}>
+                  ${final ? `<span class="throne-art">${dioramaBanner('dada_citadel_banner', it ? 'Cittadella' : 'Citadel')}</span>` : ''}
+                  <b>0${f.seat}</b>${friendPortrait(f, 48)}
+                  <span><strong>${esc(friendName(f, lang))} ${final ? (it ? '★ Boss finale' : '★ Final boss') : ''}</strong>
+                    <small>${esc(loc(f.gimmickName, lang))}</small></span>
+                  <span>${done ? `<em>${esc(t('defeated'))}</em>` : hp ? hp.toLocaleString(lang) + (it ? ' PV' : ' HP') : it ? 'VS IA' : 'VS AI'}
+                    ${open ? '' : pixelIcon('ui_lock', {size: 14})}</span>
+                </button>`;
+              }).join('')}
+            </section>`;
+        }
         const rowsMap = new Map();
         for (const n of chapter.nodes) {
             const r = n.row ?? 0;
@@ -1655,7 +1672,7 @@ export function createCampaignController(host) {
     }
 
     // =========================================================================
-    // 3b. The Friends' Table — Friend Briefing & Challenger's Table Exhibition Modal
+    // 3b. The High Table — Friend Briefing & High Table Exhibition Modal
     // =========================================================================
 
     function renderFriendBriefing(friend, lang, isMaty) {
@@ -1678,7 +1695,6 @@ export function createCampaignController(host) {
               </div>
             </div>
             <div class="camp-tarot-box camp-friend-gimmick">
-              <span class="camp-tarot-box-label">${esc(t('gimmick'))}</span>
               <strong class="camp-friend-gimmick-name">${friendIcon(friend, 'skill', 20)}<span>${esc(loc(friend.gimmickName, lang))}</span></strong>
               <p>${esc(loc(friend.gimmickShort, lang))}</p>
             </div>
@@ -1715,12 +1731,11 @@ export function createCampaignController(host) {
             const canBattle = !!node && (exhibition || isNodeAvailable(ch4, node));
             return `
               <article class="camp-friend-card ${beaten ? 'is-defeated' : ''}" style="--friend-accent:${esc(f.accent)};">
+                <strong class="seat-stripe">#0${f.seat} ${f.seat === 8 ? pixelIcon('ui_crown', { size: 16 }) + (lang === 'it' ? ' FINALE' : ' FINAL') : ''}</strong>
                 ${beaten ? `<span class="camp-friend-defeated" title="${esc(t('defeated'))}">${pixelIcon('ui_check', { size: 14 })}<span class="camp-sr-only">${esc(t('defeated'))}</span></span>` : ''}
-                <span class="camp-portrait-frame camp-friend-card-portrait">${friendPortrait(f, 56, name)}</span>
+                <span class="camp-portrait-frame camp-friend-card-portrait">${friendPortrait(f, 68, name)}</span>
                 <h3 class="camp-friend-card-name">${esc(name)}</h3>
-                <span class="camp-friend-role">${esc(loc(f.role, lang))}</span>
                 <span class="camp-friend-gimmick-line">${friendIcon(f, 'skill', 18)}<span>${esc(loc(f.gimmickName, lang))}</span></span>
-                <p class="camp-friend-summary">${esc(loc(f.gimmickShort, lang))}</p>
                 <button type="button" class="bb-btn bb-btn-primary bb-btn-sm bb-btn-full camp-friend-battle" data-battle-friend="${esc(f.id)}"
                   ${canBattle ? `aria-label="${esc(`${t('battle')}: ${name}`)}"` : 'disabled'}>
                   ${canBattle
@@ -1736,9 +1751,7 @@ export function createCampaignController(host) {
             <div class="camp-modal camp-modal-wide camp-challengers-modal" role="dialog" aria-modal="true" aria-labelledby="campChallengersTitle">
               <div class="camp-modal-head">
                 <div>
-                  <span class="camp-pill camp-pill-gold">${friendIcon(FRIENDS.dada, 'map', 16)} ${esc(loc(ch4?.name, lang))}</span>
                   <h2 class="camp-h2" id="campChallengersTitle" style="margin-top:6px;">${esc(t('challengersTitle'))}</h2>
-                  <p class="camp-muted" style="margin-top:3px;">${esc(t('challengersSub'))}</p>
                 </div>
                 <button type="button" class="bb-close-x" id="campModalClose" aria-label="${esc(t('close'))}">×</button>
               </div>
@@ -1750,11 +1763,6 @@ export function createCampaignController(host) {
                   <span class="camp-toggle-dot" aria-hidden="true"></span>${pixelIcon('ui_star', { size: 16 })}<span>${esc(t('balancedToggle'))}</span>
                 </button>
               </div>
-              <p class="camp-muted camp-challenger-hint">${exhibition
-                ? esc(t('exhibitionNoLoot'))
-                : esc(lang === 'it'
-                    ? 'Modalità Campagna: perdere costa 1 Fiche; solo amici sbloccati sulla mappa.'
-                    : 'Campaign mode: a bust costs 1 Chip; only friends unlocked on the map.')}</p>
               <div class="camp-challengers-grid">${cardsHtml}</div>
               <div class="camp-row camp-modal-foot">
                 <button type="button" class="bb-btn bb-btn-ghost" id="campChallengersClose">${esc(t('close'))}</button>
@@ -1797,7 +1805,7 @@ export function createCampaignController(host) {
         openBriefingModal(launchNode);
     }
 
-    // Exhibition "Balanced Lv.3 Deck": class starter + complementary skill, 1 support each, 4/3/4 attributes.
+    // Exhibition "LV.3 DECK": class starter + complementary skill, 1 support each, 4/3/4 attributes.
     // Equipped gear (incl. Signature Uniques) still applies, so players can test their Friend Uniques.
     function buildBalancedDeckConfig() {
         const cls = CLASSES[state.profile?.classId] || CLASSES.croupier;
@@ -2564,7 +2572,7 @@ export function createCampaignController(host) {
                 const p2 = b.phase === 2;
                 const seals = ((b.hazardLo & ~b.armorLo) | (b.hazardHi & ~b.armorHi)) !== 0;
                 parts.push(gmPill(p2 ? 'is-sovereign' : 'is-architect', compact
-                    ? (p2 ? 'P2' : 'P1')
+                    ? (p2 ? 'P2' : '[SYSTEM] P1')
                     : (p2 ? 'PHASE 2 · SOVEREIGN' : 'PHASE 1 · ARCHITECT')));
                 const d = DADA_DIRECTIVES[b.arg];
                 const traysLeft = Math.max(0, (b.deadline || 0) - trayIdx + 1);
@@ -2687,6 +2695,10 @@ export function createCampaignController(host) {
         `;
     }
 
+    function mobileRetreat() {
+        return `<button type="button" id="campMobileRetreatBtn" aria-label="${esc(t('retreat'))}">↩</button>`;
+    }
+
     function renderFriendStrip(st, lang) {
         const friend = friendForKind(st.bossKind);
         if (!friend) return '';
@@ -2699,12 +2711,13 @@ export function createCampaignController(host) {
         }
         return `
           <div class="camp-friend-strip" style="--friend-accent:${esc(friend.accent)};">
-            <span class="camp-friend-strip-portrait">${friendPortrait(friend, 36, name)}</span>
+            <span class="camp-friend-strip-portrait">${friendPortrait(friend, 38, name)}</span>
             <div class="camp-friend-strip-main">
               <strong class="camp-friend-strip-name">${esc(name)}</strong>
               ${stat}
             </div>
             <div class="camp-friend-strip-gm">${renderFriendGimmick(st, lang, true)}</div>
+            ${mobileRetreat()}
             ${speechToastHtml(lang)}
           </div>
         `;
@@ -3528,10 +3541,9 @@ export function createCampaignController(host) {
               <div class="camp-mobile-hud is-friend">
                 ${renderFriendStrip(st, lang)}
                 <div class="camp-mhud-line">
-                  <span class="camp-pill camp-pill-mint camp-mono">${st.score || 0} × ${fmtMult(st.multQuarter)}</span>
+                  <span class="score-pair"><b>PTS ${st.score || 0}</b> × <b>MULT ${fmtMult(st.multQuarter)}</b></span>
                   <span class="camp-pill camp-mono">${movesLeft} ${lang === 'it' ? 'mosse' : 'moves'}</span>
                   <span class="camp-mhud-obj camp-mono" title="${esc(objectiveLabel(st.objectiveKind, lang))}">${objShort}</span>
-                  <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm camp-mhud-retreat" id="campMobileRetreatBtn">${esc(t('retreat'))}</button>
                 </div>
                 <div class="camp-obj-bar-wrap" style="height:6px;" aria-hidden="true">
                   <div class="camp-obj-bar-fill" style="width:${prog.pct}%;"></div>
@@ -3551,11 +3563,11 @@ export function createCampaignController(host) {
               <div class="camp-mobile-hud">
                 <div class="camp-row">
                   <div class="camp-inline">
-                    <span class="camp-pill camp-pill-mint camp-mono">${st.score || 0} × ${fmtMult(st.multQuarter)}</span>
+                    <span class="score-pair"><b>PTS ${st.score || 0}</b> × <b>MULT ${fmtMult(st.multQuarter)}</b></span>
                     <span class="camp-pill camp-mono">${esc(mobileMovesText)}</span>
                     ${state.rival ? `<span class="camp-pill camp-pill-danger camp-mono ${state.rivalPulse ? 'is-rival-moved' : ''}">${pixelIcon('node_rival', { size: 14 })} ${rivalEffectiveScore()}${rivalBonusHtml()}</span>` : ''}
                   </div>
-                  <button type="button" class="bb-btn bb-btn-ghost bb-btn-sm" id="campMobileRetreatBtn">${esc(t('retreat'))}</button>
+                  ${mobileRetreat()}
                 </div>
                 <div class="camp-row">
                   ${mobileObjHtml}
@@ -3579,7 +3591,7 @@ export function createCampaignController(host) {
                 return `
                   <button type="button"
                     class="camp-mobile-skill-btn ${isT ? 'is-targeting' : ''}"
-                    data-cast-slot="${slot.idx}"
+                    data-skill="${esc(def?.id || '')}" data-cast-slot="${slot.idx}"
                     ${slot.canCast || isT ? '' : 'disabled'}>
                     <span style="display:inline-flex;align-items:center;gap:5px;">${skIconHtml}<span>${esc(sName)}</span></span>
                     <span class="camp-mono" style="font-size:0.7rem;display:inline-flex;align-items:center;gap:2px;">${slot.cost ?? def?.baseCost ?? 2}${pixelIcon('ui_energy', { size: 13 })}</span>
@@ -3600,8 +3612,7 @@ export function createCampaignController(host) {
                   <div class="camp-energy-pips ${energyFull ? 'is-full' : ''}" aria-hidden="true">${energyPips}</div>
                   <span class="camp-pill camp-pill-gold camp-mono">${castsBadgeHtml}</span>
                 </div>
-                ${rescueBannerHtml}
-                ${targetingBannerHtml}
+                ${targetingBannerHtml || rescueBannerHtml}
                 <div class="camp-mobile-skill-row">
                   ${mSkills}
                   ${mVerb}
@@ -4132,7 +4143,7 @@ export function createCampaignController(host) {
         const rivalBonus = state.player?.boss?.rivalBonus || st.boss?.rivalBonus || 0;
         const effRivalScore = state.rival ? (state.rival.score || 0) + rivalBonus : null;
 
-        // 0-Chip Exhibition (Challenger's Table): no Chips, loot, stats or map progress either way.
+        // 0-CHIP (High Table): no Chips, loot, stats or map progress either way.
         if (node.isExhibition) {
             if (isWin) host.sound?.playObjective?.();
             else if (host.sound?.playGameOver) host.sound.playGameOver();
@@ -4214,7 +4225,7 @@ export function createCampaignController(host) {
                             state.profile.unlockedChapter = Math.max(state.profile.unlockedChapter, 2);
                             bonusNotes.push('Chapter III Unlocked!');
                         } else if (chIdx === 3) {
-                            bonusNotes.push(getLang(host) === 'it' ? 'Tavolo degli Amici Conquistato!' : 'The Friends’ Table Conquered!');
+                            bonusNotes.push(getLang(host) === 'it' ? 'Gran Tavolo conquistato!' : 'High Table conquered!');
                             if (node.unlocksAtlasCrown && !state.profile.atlasCrown) {
                                 state.profile.atlasCrown = true;
                                 bonusNotes.push('Atlas Crown Earned!');
