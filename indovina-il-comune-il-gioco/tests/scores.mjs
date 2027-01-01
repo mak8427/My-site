@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {once} from 'node:events';
 import {leaderboard} from '../server/leaderboard.mjs';
+import {validateNickname} from '../js/name-filter.js';
 import {beginReplay, replayRun} from '../js/ranked-run.js';
 import {createEmptyState, registerCorrectGuess, registerMiss} from '../js/game-state.js';
 import {restoreDeck, draws, draw, resolve} from '../js/deck.js';
@@ -41,9 +42,28 @@ const get = (code = '032', options) => fetch('http://127.0.0.1:' + server.addres
 const token = 'a'.repeat(32);
 const post = (body, code) => get(code, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token, ...body})});
 try {
+    // Unit-test nickname profanity / slur filter (exact, leetspeak, separators, repeats, homoglyphs)
+    for (const bad of [
+        'negro', 'NEGRO', 'N3gr0', 'n.e.g.r.o', 'n e g r o', 'nnnegrooo', 'n1gg3r',
+        'frocio', 'PorcoDio', 'vaffanculo', 'H1tler', 'f.u.c.k', 'culo', 'c_a_z_z_o',
+    ]) {
+        const res = validateNickname(bad);
+        assert.equal(res.ok, false, `Expected "${bad}" to be blocked`);
+        assert.equal(res.reason, 'inappropriate', `Expected "${bad}" reason=inappropriate`);
+    }
+    for (const okName of ['Èlia_7', 'Torino', 'Negrar', 'Massimo', 'Cassino', 'Sesto', 'Cuneo', 'Davide M.']) {
+        assert.equal(validateNickname(okName).ok, true, `Expected "${okName}" to be allowed`);
+    }
+
     const data = {name: 'Èlia_7', ...run('032-trieste', 6)};
     assert.equal((await get('bad')).status, 404);
     assert.equal((await post({...data, name: '<script>'})).status, 400);
+    const badRes = await post({...data, name: 'negro'});
+    assert.equal(badRes.status, 400);
+    assert.equal((await badRes.json()).error, 'inappropriate_name');
+    const leetRes = await post({...data, name: 'N3.gr0'});
+    assert.equal(leetRes.status, 400);
+    assert.equal((await leetRes.json()).error, 'inappropriate_name');
     assert.equal((await post({...data, score: 10000000})).status, 422);
     for (const event of [data.replay.events[1], [0, data.replay.hand[0]], ['001001', 0, false]]) {
         const copy = structuredClone(data);
@@ -60,7 +80,7 @@ try {
     assert.equal((await (await post({remove:true})).json()).rows.length, 1);
     assert.equal((await (await post({name: 'Torino', ...run('001-torino', 312)}, '001')).json()).rows[0].found, 312);
     assert.equal((await post({name: 'a'.repeat(30000)})).status, 413);
-    for (let i=0;i<8;i++) await post({remove:true});
+    for (let i=0;i<6;i++) await post({remove:true});
     assert.equal((await post(data)).status, 429);
     console.log('Replay, province isolation, score validation, rank, removal and limits passed');
 } finally {

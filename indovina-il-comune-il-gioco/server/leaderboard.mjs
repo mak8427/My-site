@@ -4,13 +4,13 @@ import {readFileSync, writeFileSync, renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {replayRun} from '../js/ranked-run.js';
+import {validateNickname, isProfaneName} from '../js/name-filter.js';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const data = file => read(new URL('../' + file, import.meta.url));
 const provinces = new Map(data('data/provinces-manifest.json').provinces.map(p => [p.provinceCode, p]));
 const top = 20;
 const maxBytes = 24 * 1024;
-const names = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,15}$/u;
 
 function load(file) {
     try { return read(file); }
@@ -49,7 +49,10 @@ export function leaderboard(directory) {
             if (url.pathname !== '/scores' || !province) return reply(404);
             const file = join(directory, province.provinceCode + '.json');
             const display = (rows, extra) => reply(200, {
-                rows: rows.map(({name, score, found}) => ({name, score, found})), ...extra
+                rows: rows
+                    .filter(row => !isProfaneName(row.name))
+                    .map(({name, score, found}) => ({name, score, found})),
+                ...extra
             });
             if (req.method === 'GET') return display(load(file));
             if (req.method !== 'POST') return reply(405);
@@ -79,8 +82,11 @@ export function leaderboard(directory) {
                 rows.splice(old, 1);
                 status = 'removed';
             } else {
-                const name = typeof body.name === 'string' ? body.name.normalize('NFC').trim() : '';
-                if (!names.test(name)) return reply(400);
+                const check = validateNickname(body.name);
+                if (!check.ok) {
+                    return reply(400, check.reason === 'inappropriate' ? {error: 'inappropriate_name'} : {});
+                }
+                const name = check.name;
                 const entries = new Map(data(province.assets.metadata).municipalities.map(m => [m.istatCode, m]));
                 let result;
                 try { result = replayRun(entries, body.replay); }

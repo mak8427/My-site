@@ -1,3 +1,5 @@
+import {validateNickname} from './name-filter.js';
+
 const key = 'comune:leaderboard';
 function player() {
     try { return JSON.parse(localStorage.getItem(key)) || {}; }
@@ -71,14 +73,17 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                 form.append(field, post);
                 form.onsubmit = event => {
                     event.preventDefault();
-                    const name = field.value.normalize('NFC').trim();
-                    if (!/^[\p{L}\p{N}][\p{L}\p{N} _.-]{0,15}$/u.test(name)) {
-                        status.textContent = t('Start with a letter or number. Use letters, numbers, spaces, . - or _',
-                            'Inizia con una lettera o un numero. Usa lettere, numeri, spazi, . - o _');
+                    const check = validateNickname(field.value);
+                    if (!check.ok) {
+                        status.textContent = check.reason === 'inappropriate'
+                            ? t('That nickname is not allowed. Choose another.',
+                                'Questo soprannome non è consentito. Scegline un altro.')
+                            : t('Start with a letter or number. Use letters, numbers, spaces, . - or _',
+                                'Inizia con una lettera o un numero. Usa lettere, numeri, spazi, . - o _');
                         field.focus();
                         return;
                     }
-                    request({name, score: state.score, replay: state.replay});
+                    request({name: check.name, score: state.score, replay: state.replay});
                 };
                 area.append(form, el('p', t('Public nickname, score and towns found. Only your best score on this browser counts.',
                     'Nome, punti e numero di comuni saranno pubblici. Vale il tuo record su questo browser.')));
@@ -136,6 +141,15 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                 const response = await fetch(url, {...options, cache: 'no-store', signal: AbortSignal.timeout(10000)});
                 if (response.status === 429) {
                     status.textContent = t('Try again in a minute.', 'Riprova tra un minuto.');
+                    return;
+                }
+                if (response.status === 400) {
+                    let errBody = {};
+                    try { errBody = await response.json(); } catch {}
+                    status.textContent = errBody?.error === 'inappropriate_name'
+                        ? t('That nickname is not allowed. Choose another.',
+                            'Questo soprannome non è consentito. Scegline un altro.')
+                        : t('Invalid nickname.', 'Soprannome non valido.');
                     return;
                 }
                 if (response.status === 422) {
