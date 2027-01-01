@@ -24,7 +24,7 @@ function el(tag, text, className) {
     return node;
 }
 
-export function showScores({current, state, provinces, t, fmt, modal, button}) {
+export function showScores({current, state, provinces, t, fmt, modal, button, autoFocus = false, onMissed = null}) {
     const content = modal(t('Leaderboard', 'Classifica'));
     const select = el('select');
     select.setAttribute('aria-label', t('Map', 'Mappa'));
@@ -87,6 +87,10 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                 };
                 area.append(form, el('p', t('Public nickname, score and towns found. Only your best score on this browser counts.',
                     'Nome, punti e numero di comuni saranno pubblici. Vale il tuo record su questo browser.')));
+                if (autoFocus) {
+                    autoFocus = false;
+                    requestAnimationFrame(() => field.focus());
+                }
             } else if (here) {
                 area.append(el('p', state.score
                     ? t('Start a new run to post. This save predates the leaderboard.', 'Inizia una nuova partita per pubblicare. Questo salvataggio precede la classifica.')
@@ -98,6 +102,9 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                     remove.onclick = () => request({remove: true});
                 }, 'remove-score');
                 area.append(remove);
+            }
+            if (here && state.surrendered && typeof onMissed === 'function') {
+                area.append(button(t('See missed places', 'Vedi luoghi mancati'), () => onMissed(), ''));
             }
         }
 

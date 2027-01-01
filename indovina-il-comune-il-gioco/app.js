@@ -558,9 +558,13 @@ function finishBySurrender() {
         store.saveBestScore(current.provinceCode,bestScore);
     }
     save();stats();caption();renderHintBox();
-    feedback(t('Run ended — post your score or inspect missed places!','Partita terminata — pubblica i punti o guarda i luoghi mancati!'));
+    feedback(t('Run ended — post your score to the leaderboard!','Partita terminata — pubblica il punteggio in classifica!'));
     play(392,330,262);
-    records();
+    if(provinces&&state.score>0&&state.replay) {
+        ranking({autoFocus:true,onMissed:records});
+    } else {
+        records();
+    }
 }
 
 function restart() {
@@ -957,11 +961,12 @@ async function loadProvince(province) {
 $('plus').onclick=()=>{if(board&&mapReady)board.magnify(1.35)};
 $('minus').onclick=()=>{if(board&&mapReady)board.magnify(1/1.35)};
 $('center').onclick=()=>{if(board&&mapReady){board.reset();board.focus(null);selectedCode=null;renderHintBox();caption()}};
-async function ranking() {
+async function ranking(opts) {
     if(!state||busy||!provinces) return;
+    const options=(opts&&typeof opts==='object'&&!('target' in opts))?opts:{};
     try {
         scoresModule??=await import('./js/leaderboard.js');
-        if(state&&!busy) scoresModule.showScores({current,state,provinces,t,fmt,modal,button});
+        if(state&&!busy) scoresModule.showScores({current,state,provinces,t,fmt,modal,button,...options});
     } catch(error) {
         console.error(error);
     }
