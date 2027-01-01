@@ -1,4 +1,4 @@
-import {validateNickname} from './name-filter.js';
+import {sanitizeNickname} from './name-filter.js';
 
 const key = 'comune:leaderboard';
 function player() {
@@ -73,16 +73,16 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                 form.append(field, post);
                 form.onsubmit = event => {
                     event.preventDefault();
-                    const check = validateNickname(field.value);
+                    let seed;
+                    try { seed = identity().token; } catch {}
+                    const check = sanitizeNickname(field.value, seed);
                     if (!check.ok) {
-                        status.textContent = check.reason === 'inappropriate'
-                            ? t('That nickname is not allowed. Choose another.',
-                                'Questo soprannome non è consentito. Scegline un altro.')
-                            : t('Start with a letter or number. Use letters, numbers, spaces, . - or _',
-                                'Inizia con una lettera o un numero. Usa lettere, numeri, spazi, . - o _');
+                        status.textContent = t('Start with a letter or number. Use letters, numbers, spaces, . - or _',
+                            'Inizia con una lettera o un numero. Usa lettere, numeri, spazi, . - o _');
                         field.focus();
                         return;
                     }
+                    if (check.replaced) field.value = check.name;
                     request({name: check.name, score: state.score, replay: state.replay});
                 };
                 area.append(form, el('p', t('Public nickname, score and towns found. Only your best score on this browser counts.',
@@ -157,12 +157,12 @@ export function showScores({current, state, provinces, t, fmt, modal, button}) {
                     return;
                 }
                 if (!response.ok) throw Error();
-                const {rows, rank, status: outcome} = await response.json();
+                const {rows, rank, status: outcome, name: assignedName} = await response.json();
                 if (payload) {
                     const saved = player();
                     if (rank) saved.posted[code] = true;
                     else delete saved.posted[code];
-                    if (payload.name) saved.name = payload.name;
+                    if (assignedName || payload.name) saved.name = assignedName || payload.name;
                     try { localStorage.setItem(key, JSON.stringify(saved)); } catch {}
                 }
                 if (!panel.isConnected) return;

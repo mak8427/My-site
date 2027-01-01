@@ -123,9 +123,41 @@ export function isProfaneName(raw) {
     return false;
 }
 
+export const ANIMAL_NAMES = [
+    'Volpe', 'Gufo', 'Riccio', 'Lupo', 'Tasso', 'Gatto',
+    'Cervo', 'Orso', 'Falco', 'Lontra', 'Panda', 'Tigre',
+    'Aquila', 'Cigno', 'Delfino', 'Corvo', 'Lince', 'Capra',
+    'Puma', 'Rana', 'Foca', 'Alce', 'Geco', 'Toro',
+];
+
+export function generateAnimalNickname(seed) {
+    let hash;
+    if (typeof seed === 'string' && seed.length > 0) {
+        hash = 2166136261;
+        for (let i = 0; i < seed.length; i++) {
+            hash ^= seed.charCodeAt(i);
+            hash = Math.imul(hash, 16777619) >>> 0;
+        }
+    } else {
+        hash = Math.floor(Math.random() * 0xffffffff) >>> 0;
+    }
+    const animal = ANIMAL_NAMES[hash % ANIMAL_NAMES.length];
+    const num = 10 + ((hash >>> 8) % 90); // 10..99
+    return `${animal}${num}`;
+}
+
 export function validateNickname(raw) {
     const name = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
     if (!isValidNameFormat(name)) return {ok: false, reason: 'format', name};
     if (isProfaneName(name)) return {ok: false, reason: 'inappropriate', name};
     return {ok: true, reason: null, name};
+}
+
+export function sanitizeNickname(raw, seed) {
+    const name = typeof raw === 'string' ? raw.normalize('NFC').trim() : '';
+    if (!isValidNameFormat(name)) return {ok: false, reason: 'format', name, replaced: false};
+    if (isProfaneName(name)) {
+        return {ok: true, reason: null, name: generateAnimalNickname(seed), replaced: true};
+    }
+    return {ok: true, reason: null, name, replaced: false};
 }

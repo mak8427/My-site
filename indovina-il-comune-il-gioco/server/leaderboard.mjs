@@ -4,7 +4,7 @@ import {readFileSync, writeFileSync, renameSync} from 'node:fs';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {replayRun} from '../js/ranked-run.js';
-import {validateNickname, isProfaneName} from '../js/name-filter.js';
+import {sanitizeNickname, isProfaneName, generateAnimalNickname} from '../js/name-filter.js';
 
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const data = file => read(new URL('../' + file, import.meta.url));
@@ -49,9 +49,11 @@ export function leaderboard(directory) {
             if (url.pathname !== '/scores' || !province) return reply(404);
             const file = join(directory, province.provinceCode + '.json');
             const display = (rows, extra) => reply(200, {
-                rows: rows
-                    .filter(row => !isProfaneName(row.name))
-                    .map(({name, score, found}) => ({name, score, found})),
+                rows: rows.map(({id, name, score, found}) => ({
+                    name: isProfaneName(name) ? generateAnimalNickname(id || name) : name,
+                    score,
+                    found,
+                })),
                 ...extra
             });
             if (req.method === 'GET') return display(load(file));
@@ -82,10 +84,8 @@ export function leaderboard(directory) {
                 rows.splice(old, 1);
                 status = 'removed';
             } else {
-                const check = validateNickname(body.name);
-                if (!check.ok) {
-                    return reply(400, check.reason === 'inappropriate' ? {error: 'inappropriate_name'} : {});
-                }
+                const check = sanitizeNickname(body.name, id);
+                if (!check.ok) return reply(400);
                 const name = check.name;
                 const entries = new Map(data(province.assets.metadata).municipalities.map(m => [m.istatCode, m]));
                 let result;
@@ -93,13 +93,16 @@ export function leaderboard(directory) {
                 catch { return reply(422); }
                 if (result.score !== body.score) return reply(422);
                 if (old >= 0 && rows[old].score >= result.score) {
-                    return display(rows, {status: 'kept', rank: old + 1});
+                    return display(rows, {status: 'kept', rank: old + 1, name: rows[old].name});
                 }
                 if (old >= 0) rows.splice(old, 1);
                 rows.push({id, name, ...result});
                 rows.sort((a, b) => b.score - a.score);
-                if (rows.length > top && rows.pop().id === id) return display(rows, {status: 'outside'});
+                if (rows.length > top && rows.pop().id === id) return display(rows, {status: 'outside', name});
                 status = 'posted';
+                writeFileSync(file + '.new', JSON.stringify(rows), {mode: 0o600});
+                renameSync(file + '.new', file);
+                return display(rows, {status, rank: rows.findIndex(row => row.id === id) + 1, name});
             }
             writeFileSync(file + '.new', JSON.stringify(rows), {mode: 0o600});
             renameSync(file + '.new', file);
