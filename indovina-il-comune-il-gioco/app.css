@@ -453,3 +453,10 @@ summary {cursor:pointer}
   .hint-buy { height:28px; font-size:15px; padding:0 8px 2px }
   .hint-dossier span { font-size:10px; padding:1px 5px }
 }
+.record-tabs {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:8px;
+}
+.record-tabs .key { height:38px; font-size:20px; padding:0 8px 2px }
+.record-tabs .key[aria-pressed="true"] { background:var(--gold); color:#291d33; text-shadow:0 2px #fff3aa }

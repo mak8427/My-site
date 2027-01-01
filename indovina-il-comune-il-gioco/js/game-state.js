@@ -3,6 +3,7 @@ export function createEmptyState() {
         foundCodes: [],
         startedAt: null,
         completedAt: null,
+        surrendered: false,
         lastFoundCode: null,
         score: 0,
         activeStreak: 0,
@@ -26,12 +27,16 @@ export function restoreState(rawState, validCodes) {
         ? rawState.foundCodes.filter(code => validSet.has(code))
         : [];
 
+    const surrendered = Boolean(rawState.surrendered) && foundCodes.length > 0 && foundCodes.length < validSet.size;
     const state = {
         ...createEmptyState(),
         foundCodes: Array.from(new Set(foundCodes)),
         startedAt: foundCodes.length > 0 && Number.isFinite(rawState.startedAt) ? rawState.startedAt : null,
         completedAt:
-            foundCodes.length === validSet.size && Number.isFinite(rawState.completedAt) ? rawState.completedAt : null,
+            (foundCodes.length === validSet.size || surrendered) && Number.isFinite(rawState.completedAt)
+                ? rawState.completedAt
+                : null,
+        surrendered,
         lastFoundCode: validSet.has(rawState.lastFoundCode) ? rawState.lastFoundCode : null,
         score: Number.isFinite(rawState.score) ? Math.max(0, Math.round(rawState.score)) : 0,
         activeStreak: Number.isFinite(rawState.activeStreak) ? Math.max(0, Math.round(rawState.activeStreak)) : 0,
@@ -121,6 +126,18 @@ export function completeIfNeeded(state, totalCount) {
     if (state.completedAt || state.foundCodes.length !== totalCount) {
         return state;
     }
+    state.surrendered = false;
     state.completedAt = Date.now();
+    return state;
+}
+
+export function surrenderRun(state) {
+    if (state.completedAt) {
+        return state;
+    }
+    state.surrendered = true;
+    state.completedAt = Date.now();
+    state.activeStreak = 0;
+    state.lastCorrectAt = null;
     return state;
 }

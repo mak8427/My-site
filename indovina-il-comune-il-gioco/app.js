@@ -1,6 +1,6 @@
 import { beginReplay } from './js/ranked-run.js';
 import { normalizeGuess, formatElapsed } from './js/normalize.js';
-import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, registerHint, completeIfNeeded, getElapsedMs } from './js/game-state.js';
+import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, registerHint, completeIfNeeded, surrenderRun, getElapsedMs } from './js/game-state.js';
 import { scoreGuess, getLiveMultiplier, getLiveStreak } from './js/scoring.js';
 import { MAX_HINT_LEVEL, getHintCost, buildNameMask, buildTerritoryDossier, hintTierLabel } from './js/hints.js';
 import { cards, cardFace, tint } from './js/cards.js';
@@ -210,7 +210,8 @@ function feedback(message,kind='') {
 function caption(code) {
     const town=entries?.get(code);
     const lvl=town&&state?.hints?.[code]?state.hints[code]:0;
-    const labelText=town ? (found.has(code)?town.officialName:(lvl>0?buildNameMask(town.officialName,lvl):'???')) : '';
+    const revealed=found.has(code)||Boolean(state?.surrendered);
+    const labelText=town ? (revealed?town.officialName:(lvl>0?buildNameMask(town.officialName,lvl):'???')) : '';
     $mapCaption.textContent=town ?
         labelText+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
         (coarsePointer.matches?t('Drag to rotate · Pinch to zoom','Trascina per ruotare · Pizzica per lo zoom'):
@@ -371,13 +372,14 @@ function stats() {
     $bar.style.width=count*100/entries.size+'%';
     const kc=kindCopy();
     $log.textContent=state.completedAt?t('Results','Risultati'):kc.listBtn[lang];
+    $('restart').textContent=(!state.completedAt&&count>0)?t('Give up','Arrenditi'):t('New run','Nuova partita');
     const pending=state.deck.pending;
     const available=pending||draws(state)>0;
     $deck.classList.toggle('ready',Boolean(available&&!state.completedAt));
     $draw.textContent=state.completedAt?t('Deck','Mazzo'):pending?t('Pick a card','Scegli carta'):available?t('Draw card','Pesca carta'):t('Draw pile','Mazzo');
     $stock.textContent=state.deck.stock.length;
     $stock.title=state.deck.stock.length+t(' cards left',' carte rimaste');
-    $until.textContent=state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
+    $until.textContent=state.surrendered?t('Run ended','Terminata'):state.completedAt?t('Run complete','Completata'):pending?t('Swap or discard','Scambia o scarta'):available?
         (draws(state)===1?t('1 draw ready','1 pesca pronta'):draws(state)+t(' draws ready',' pescate pronte')):
         t('Next in ','Mancano ')+(interval-count%interval)+kc.unit[lang];
     input.disabled=busy||Boolean(state.completedAt);
@@ -424,7 +426,7 @@ function render() {
     label('guess',input.placeholder);
     label('province',t('Change country or map','Cambia paese o mappa')+' · '+current.label);
     stats();hand(true);caption();renderHintBox();
-    feedback(state.completedAt?kc.complete[lang]:state.foundCodes.length?
+    feedback(state.surrendered?t('Run ended — post your score or inspect missed places!','Partita terminata — pubblica i punti o guarda i luoghi mancati!'):state.completedAt?kc.complete[lang]:state.foundCodes.length?
         t('Keep going!','Continua!'):kc.prompt[lang]);
 }
 
@@ -482,7 +484,10 @@ function showDeck() {
 
 function records() {
     const kc=kindCopy();
-    const content=modal(state.completedAt?kc.complete[lang]:kc.foundTitle[lang]);
+    const title=state.surrendered
+        ? t('Run ended','Partita terminata')
+        : (state.completedAt ? kc.complete[lang] : kc.foundTitle[lang]);
+    const content=modal(title);
     const info=document.createElement('p');
     info.textContent=current.label+' · '+state.foundCodes.length+' / '+entries.size+' · '+(100*state.foundCodes.length/entries.size).toFixed(1)+'%';
     const statsLine=document.createElement('p');
@@ -490,28 +495,96 @@ function records() {
     const best=document.createElement('p');
     best.textContent=t('Best time ','Tempo record ')+(bestTime?formatElapsed(bestTime.elapsedMs):'—')+' · '+t('Best score ','Record ')+(bestScore?fmt(bestScore.score):'—');
     content.append(info,statsLine,best);
-    if(provinces) content.append(button(t('Leaderboard','Classifica'),ranking,'yellow'));
-    if(state.completedAt)content.append(button(t('New run','Nuova partita'),restart));
-    const list=document.createElement('div');list.className='list';
-    for(let i=state.foundCodes.length-1;i>=0;i--) {
-        const code=state.foundCodes[i];
-        list.append(button(entries.get(code).officialName,()=>{dialog.close();if(board&&mapReady)board.focus(code,true)}));
+    if(provinces) {
+        const postLabel=state.score>0&&state.replay
+            ? t('Post '+fmt(state.score)+' to Leaderboard','Pubblica '+fmt(state.score)+' in Classifica')
+            : t('Leaderboard','Classifica');
+        content.append(button(postLabel,ranking,'yellow'));
     }
-    content.append(list);
+    if(state.completedAt) content.append(button(t('New run','Nuova partita'),startFreshRun));
+
+    const list=document.createElement('div');list.className='list';
+    if(state.surrendered) {
+        let showMissed=true;
+        const missedCodes=[...entries.keys()].filter(code=>!found.has(code))
+            .sort((a,b)=>entries.get(a).officialName.localeCompare(entries.get(b).officialName));
+        const tabs=document.createElement('div');
+        tabs.className='record-tabs';
+        const btnMissed=document.createElement('button');
+        btnMissed.type='button';btnMissed.className='key';
+        btnMissed.textContent=t(`Missed (${missedCodes.length})`,`Mancati (${missedCodes.length})`);
+        const btnFound=document.createElement('button');
+        btnFound.type='button';btnFound.className='key';
+        btnFound.textContent=t(`Found (${state.foundCodes.length})`,`Trovati (${state.foundCodes.length})`);
+        const fillList=()=>{
+            btnMissed.setAttribute('aria-pressed',String(showMissed));
+            btnFound.setAttribute('aria-pressed',String(!showMissed));
+            const codes=showMissed?missedCodes:[...state.foundCodes].reverse();
+            list.replaceChildren(...codes.map(code=>
+                button(entries.get(code).officialName,()=>{
+                    dialog.close();
+                    if(board&&mapReady){board.focus(code,true);caption(code)}
+                })
+            ));
+        };
+        btnMissed.onclick=()=>{showMissed=true;fillList()};
+        btnFound.onclick=()=>{showMissed=false;fillList()};
+        tabs.append(btnMissed,btnFound);
+        content.append(tabs,list);
+        fillList();
+    } else {
+        for(let i=state.foundCodes.length-1;i>=0;i--) {
+            const code=state.foundCodes[i];
+            list.append(button(entries.get(code).officialName,()=>{dialog.close();if(board&&mapReady)board.focus(code,true)}));
+        }
+        content.append(list);
+    }
+}
+
+function startFreshRun() {
+    dialog.close();
+    state=createEmptyState();restoreDeck(state);beginReplay(state);
+    found.clear();selectedCode=null;
+    if(board&&mapReady){board.clearFound();board.focus(null);board.reset()}
+    input.value='';save();render();play(523,659,784);
+}
+
+function finishBySurrender() {
+    if(!state||busy||state.completedAt) return;
+    surrenderRun(state);
+    selectedCode=null;
+    if(state.score>0&&(!bestScore||state.score>bestScore.score)) {
+        bestScore={score:state.score,completedAt:state.completedAt};
+        store.saveBestScore(current.provinceCode,bestScore);
+    }
+    save();stats();caption();renderHintBox();
+    feedback(t('Run ended — post your score or inspect missed places!','Partita terminata — pubblica i punti o guarda i luoghi mancati!'));
+    play(392,330,262);
+    records();
 }
 
 function restart() {
     if(!state||busy)return;
+    const inProgress=!state.completedAt&&state.foundCodes.length>0;
+    if(inProgress) {
+        const content=modal(t('Give up?','Ti arrendi?'));
+        const description=document.createElement('p');
+        description.textContent=t(
+            `End your run in ${current.label} with ${state.foundCodes.length} / ${entries.size} found and ${fmt(state.score)} pts? You can post your score to the leaderboard and see every missed place.`,
+            `Termina la partita a ${current.label} con ${state.foundCodes.length} / ${entries.size} trovati e ${fmt(state.score)} punti? Potrai pubblicare il punteggio in classifica e vedere tutti i luoghi mancati.`
+        );
+        content.append(
+            description,
+            button(t(`End & post ${fmt(state.score)} pts`,`Termina e pubblica ${fmt(state.score)} pt`),finishBySurrender,'yellow'),
+            button(t('Shuffle & restart','Mescola e ricomincia'),startFreshRun,'red'),
+            button(t('Keep playing','Continua'),()=>dialog.close())
+        );
+        return;
+    }
     const content=modal(t('New run?','Nuova partita?'));
     const description=document.createElement('p');
     description.textContent=t('Reset progress in ','Azzera i progressi a ')+current.label+t(' and deal three new cards. Your records stay saved.',' e distribuisci tre nuove carte. I record restano salvati.');
-    content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),()=>{
-        dialog.close();
-        state=createEmptyState();restoreDeck(state);beginReplay(state);
-        found.clear();selectedCode=null;
-        if(board&&mapReady){board.clearFound();board.focus(null);board.reset()}
-        input.value='';save();render();play(523,659,784);
-    },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
+    content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),startFreshRun,'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
 }
 
 function flagIcon(code) {
