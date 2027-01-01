@@ -1,7 +1,8 @@
 import { beginReplay } from './js/ranked-run.js';
 import { normalizeGuess, formatElapsed } from './js/normalize.js';
-import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, completeIfNeeded, getElapsedMs } from './js/game-state.js';
+import { createEmptyState, restoreState, registerCorrectGuess, registerMiss, registerHint, completeIfNeeded, getElapsedMs } from './js/game-state.js';
 import { scoreGuess, getLiveMultiplier, getLiveStreak } from './js/scoring.js';
+import { MAX_HINT_LEVEL, getHintCost, buildNameMask, buildTerritoryDossier, hintTierLabel } from './js/hints.js';
 import { cards, cardFace, tint } from './js/cards.js';
 import { restoreDeck, draws, draw, resolve, interval } from './js/deck.js';
 import * as store from './js/storage.js';
@@ -11,7 +12,7 @@ const dialog=document.querySelector('dialog');
 const input=$('guess');
 const $board=$('board'),$loading=$('loading'),$score=$('score'),$mult=$('mult'),$streak=$('streak'),$time=$('time');
 const $found=$('found'),$bar=$('bar'),$best=$('best'),$log=$('log'),$deck=$('deck'),$draw=$('draw'),$stock=$('stock'),$until=$('until');
-const $submit=$('submit'),$ranking=$('ranking'),$feedback=$('feedback'),$hand=$('hand'),$provinceName=$('province-name'),$provinceFlag=$('province-flag'),$mapCaption=$('map-caption'),$burst=$('burst');
+const $submit=$('submit'),$ranking=$('ranking'),$feedback=$('feedback'),$hand=$('hand'),$provinceName=$('province-name'),$provinceFlag=$('province-flag'),$mapCaption=$('map-caption'),$hintBox=$('hint-box'),$burst=$('burst');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 const coarsePointer=matchMedia('(pointer:coarse)');
 let lang=store.loadLanguage(navigator.language.startsWith('it')?'it':'en')==='it'?1:0;
@@ -92,6 +93,7 @@ const DE_SEARCH_EXTRAS={
 
 let current,state,entries,answers,provinces,bestScore,bestTime,busy=false,mapReady=false;
 let found=new Set();
+let selectedCode=null;
 let sound=false,audio;
 let board=null,boardPromise=null,scoresModule=null;
 let tickTimer=0;
@@ -207,15 +209,131 @@ function feedback(message,kind='') {
 }
 function caption(code) {
     const town=entries?.get(code);
+    const lvl=town&&state?.hints?.[code]?state.hints[code]:0;
+    const labelText=town ? (found.has(code)?town.officialName:(lvl>0?buildNameMask(town.officialName,lvl):'???')) : '';
     $mapCaption.textContent=town ?
-        (found.has(code)?town.officialName:'???')+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
+        labelText+' · '+town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches') :
         (coarsePointer.matches?t('Drag to rotate · Pinch to zoom','Trascina per ruotare · Pizzica per lo zoom'):
         t('Drag to rotate · Scroll to zoom','Trascina per ruotare · Scorri per lo zoom'));
+}
+function renderHintBox() {
+    if(!$hintBox) return;
+    if(!selectedCode||!state||!entries||found.has(selectedCode)||state.completedAt) {
+        $hintBox.hidden=true;
+        $hintBox.replaceChildren();
+        return;
+    }
+    const town=entries.get(selectedCode);
+    if(!town) {
+        $hintBox.hidden=true;
+        $hintBox.replaceChildren();
+        return;
+    }
+    const level=state.hints?.[selectedCode]||0;
+    const nextLevel=level+1;
+    const cost=nextLevel<=MAX_HINT_LEVEL?getHintCost(town,nextLevel,state.hintsUsed||0):0;
+    const canAfford=nextLevel<=MAX_HINT_LEVEL&&state.score>=cost;
+    const comboActive=getLiveStreak(state)>0;
+
+    const head=document.createElement('div');
+    head.className='hint-head';
+    const mask=document.createElement('strong');
+    mask.className='hint-mask';
+    mask.textContent=level>0?buildNameMask(town.officialName,level):t('Unknown place','Luogo sconosciuto');
+    const meta=document.createElement('span');
+    meta.className='hint-meta';
+    meta.textContent=town.areaKm2.toFixed(1)+' km² · '+town.baseChips+' '+t('chips','fiches');
+    const dismiss=document.createElement('button');
+    dismiss.type='button';
+    dismiss.className='hint-close';
+    dismiss.setAttribute('aria-label',t('Close hint','Chiudi indizio'));
+    dismiss.textContent='×';
+    dismiss.onclick=()=>{selectedCode=null;if(board&&mapReady)board.focus(null);renderHintBox();caption()};
+    head.append(mask,meta,dismiss);
+
+    const nodes=[head];
+    if(level>=3) {
+        const dossier=document.createElement('div');
+        dossier.className='hint-dossier';
+        for(const fact of buildTerritoryDossier(town,entries,found,lang)) {
+            const chip=document.createElement('span');
+            chip.textContent=fact;
+            dossier.append(chip);
+        }
+        nodes.push(dossier);
+    }
+
+    const foot=document.createElement('div');
+    foot.className='hint-foot';
+    if(nextLevel<=MAX_HINT_LEVEL) {
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.className='key yellow hint-buy';
+        btn.disabled=!canAfford;
+        const tierName=hintTierLabel(nextLevel,lang);
+        btn.textContent=`${t('Hint','Indizio')} ${nextLevel}/${MAX_HINT_LEVEL} · ${tierName} (−${fmt(cost)})`;
+        btn.onclick=()=>buyHint(selectedCode);
+        foot.append(btn);
+        const note=document.createElement('small');
+        note.className='hint-note';
+        if(!canAfford) {
+            note.textContent=t(`Need ${fmt(cost)} pts`,`Servono ${fmt(cost)} pt`);
+        } else if(comboActive) {
+            note.textContent=t('Resets streak','Azzera la serie');
+        } else if(state.hintsUsed>0) {
+            note.textContent=t(`Hints used: ${state.hintsUsed}`,`Indizi usati: ${state.hintsUsed}`);
+        }
+        if(note.textContent) foot.append(note);
+    } else {
+        const done=document.createElement('small');
+        done.className='hint-done';
+        done.textContent=t('All 4 hints revealed — type the name!','Tutti i 4 indizi svelati — scrivi il nome!');
+        foot.append(done);
+    }
+    nodes.push(foot);
+    $hintBox.replaceChildren(...nodes);
+    $hintBox.hidden=false;
+}
+function buyHint(code) {
+    if(!state||busy||state.completedAt||!entries||found.has(code)) return;
+    const town=entries.get(code);
+    if(!town) return;
+    const level=state.hints?.[code]||0;
+    const nextLevel=level+1;
+    if(nextLevel>MAX_HINT_LEVEL) return;
+    const cost=getHintCost(town,nextLevel,state.hintsUsed||0);
+    if(state.score<cost) {
+        feedback(t(`You need ${fmt(cost)} points for this hint.`,`Servono ${fmt(cost)} punti per questo indizio.`),'error');
+        play(196,147);
+        return;
+    }
+    state.replay?.events.push(['H',code]);
+    registerHint(state,{code,level:nextLevel,cost});
+    save();stats();caption(code);renderHintBox();
+    flash($score);
+    // Negative point pop over map tile
+    const p=board&&mapReady&&board.scale?board.position(code):{x:$board.clientWidth/2,y:$board.clientHeight/2};
+    const w=board&&mapReady&&board.w?board.w:$board.clientWidth;
+    $burst.style.left=Math.max(70,Math.min(w-70,p.x))+'px';
+    $burst.style.top=Math.max(120,p.y)+'px';
+    $burst.textContent='−'+fmt(cost);
+    $burst.hidden=false;
+    for(const a of $burst.getAnimations())a.cancel();
+    clearTimeout(burst.timer);
+    animate($burst,[{opacity:0,transform:'translate(-50%,-90%) scale(.7)'},{opacity:1,offset:.2,transform:'translate(-50%,-150%) scale(1.05)'},{opacity:0,transform:'translate(-50%,-180%)'}],900);
+    if(reduced.matches) $burst.hidden=true;
+    burst.timer=setTimeout(()=>$burst.hidden=true,890);
+    feedback(t(`Hint ${nextLevel}/${MAX_HINT_LEVEL}: ${hintTierLabel(nextLevel,0)} (−${fmt(cost)} pts)`,
+        `Indizio ${nextLevel}/${MAX_HINT_LEVEL}: ${hintTierLabel(nextLevel,1)} (−${fmt(cost)} pt)`));
+    play(440,554);
+    if(!coarsePointer.matches&&!input.disabled) input.focus();
 }
 function selectTile(code) {
     if(busy||!entries||!board||!mapReady) return;
     board.focus(code);
+    selectedCode=(code&&!found.has(code))?code:null;
     caption(code);
+    renderHintBox();
     if(code) play(392);
 }
 function save() {store.saveSession(current.provinceCode,state)}
@@ -305,7 +423,7 @@ function render() {
     input.placeholder=kc.placeholder[lang];
     label('guess',input.placeholder);
     label('province',t('Change country or map','Cambia paese o mappa')+' · '+current.label);
-    stats();hand(true);caption();
+    stats();hand(true);caption();renderHintBox();
     feedback(state.completedAt?kc.complete[lang]:state.foundCodes.length?
         t('Keep going!','Continua!'):kc.prompt[lang]);
 }
@@ -390,7 +508,7 @@ function restart() {
     content.append(description,button(t('Shuffle & restart','Mescola e ricomincia'),()=>{
         dialog.close();
         state=createEmptyState();restoreDeck(state);beginReplay(state);
-        found.clear();
+        found.clear();selectedCode=null;
         if(board&&mapReady){board.clearFound();board.focus(null);board.reset()}
         input.value='';save();render();play(523,659,784);
     },'red'),button(t('Cancel','Annulla'),()=>dialog.close()));
@@ -579,8 +697,8 @@ function provincesMenu(initialCountry,onlyKind=null) {
 function help() {
     const content=modal(t('How to play','Come si gioca'));
     content.innerHTML=t(
-        '<p>Choose a country &amp; map at the top — Italy’s 110 provinces, US states &amp; counties, or Germany’s states &amp; districts. Type a name and press Enter. Each find turns gold. Find them all to set a record.</p><p><b>Chips × Mult = Score</b>Smaller regions by area pay more. Find a neighbor of your last find for +70 chips, or touch any other find for +30. Answer within 8 seconds for +0.35× per step. A miss breaks the streak. Mult caps at ×5.</p><p><b>Your hand</b>All three cards apply automatically. Bonuses without × add chips. Start with one draw and earn another every five finds. Swap one card or discard the draw. Your hand and map save per region.</p><p><b>Map controls</b>Drag to rotate and tilt. Scroll or pinch to zoom. Drag when zoomed in to pan. Tap a region for its area and chips. The compass shows north.</p>',
-        '<p>Scegli paese e mappa in alto — le 110 province italiane, gli stati e le contee USA, oppure i Länder e i distretti tedeschi. Scrivi un nome e premi Invio. Le aree trovate diventano dorate. Trovale tutte per stabilire un record.</p><p><b>Fiches × Moltiplicatore = Punti</b>Le aree meno estese valgono di più. Se confina con l’ultima trovata ottieni 70 fiches extra, con altre già trovate 30. Entro 8 secondi guadagni +0,35× per passo. Un errore interrompe la serie. Il limite è ×5.</p><p><b>La tua mano</b>Le tre carte sono sempre attive. I bonus senza × aggiungono fiches. Una pesca subito e una ogni cinque scoperte. Sostituisci una carta o scarta la nuova. I progressi si salvano per ogni mappa.</p><p><b>Comandi</b>Trascina per ruotare e inclinare. Scorri o pizzica per lo zoom. Trascina con lo zoom attivo per spostarti. Tocca un’area per superficie e fiches. La bussola indica il nord.</p>')+
+        '<p>Choose a country &amp; map at the top — Italy’s 110 provinces, US states &amp; counties, or Germany’s states &amp; districts. Type a name and press Enter. Each find turns gold. Find them all to set a record.</p><p><b>Chips × Mult = Score</b>Smaller regions by area pay more. Find a neighbor of your last find for +70 chips, or touch any other find for +30. Answer within 8 seconds for +0.35× per step. A miss breaks the streak. Mult caps at ×5.</p><p><b>Paid Hints</b>Tap any unfound area to spend points for progressive clues: 1) Initials, 2) Ending, 3) Geographic dossier, 4) More letters. Costs scale with tile value and total hints used, and buying a hint resets your active streak.</p><p><b>Your hand</b>All three cards apply automatically. Bonuses without × add chips. Start with one draw and earn another every five finds. Swap one card or discard the draw. Your hand and map save per region.</p><p><b>Map controls</b>Drag to rotate and tilt. Scroll or pinch to zoom. Drag when zoomed in to pan. Tap a region for its area and chips. The compass shows north.</p>',
+        '<p>Scegli paese e mappa in alto — le 110 province italiane, gli stati e le contee USA, oppure i Länder e i distretti tedeschi. Scrivi un nome e premi Invio. Le aree trovate diventano dorate. Trovale tutte per stabilire un record.</p><p><b>Fiches × Moltiplicatore = Punti</b>Le aree meno estese valgono di più. Se confina con l’ultima trovata ottieni 70 fiches extra, con altre già trovate 30. Entro 8 secondi guadagni +0,35× per passo. Un errore interrompe la serie. Il limite è ×5.</p><p><b>Indizi a Punti</b>Tocca un’area non trovata per spendere punti e sbloccare indizi progressivi: 1) Iniziali, 2) Finale, 3) Indizi geografici, 4) Più lettere. Il costo cresce con il valore dell’area e gli indizi usati, e azzera la serie attiva.</p><p><b>La tua mano</b>Le tre carte sono sempre attive. I bonus senza × aggiungono fiches. Una pesca subito e una ogni cinque scoperte. Sostituisci una carta o scarta la nuova. I progressi si salvano per ogni mappa.</p><p><b>Comandi</b>Trascina per ruotare e inclinare. Scorri o pizzica per lo zoom. Trascina con lo zoom attivo per spostarti. Tocca un’area per superficie e fiches. La bussola indica il nord.</p>')+
         '<a href="/playground/">← '+t('Beyond research','Oltre la ricerca')+'</a><details><summary>'+t('Credits','Crediti')+'</summary>Three.js · ISTAT · U.S. Census Bureau (us-atlas) · Eurostat GISCO (NUTS 2024) · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a> · Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration. <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Attribution</a>. '+t('Terrain height is exaggerated.','Le altezze sono amplificate.')+'</details>';
 }
 function flash(el) {
@@ -626,6 +744,7 @@ function submit(value) {
     registerCorrectGuess(state,{code,...event,timestamp});
     completeIfNeeded(state,entries.size);
     found.add(code);
+    if(selectedCode===code) selectedCode=null;
     if(board&&mapReady){board.markFound(code);board.focus(code,true)}
     if(state.completedAt) {
         const elapsedMs=getElapsedMs(state);
@@ -636,7 +755,7 @@ function submit(value) {
             bestScore={score:state.score,completedAt:state.completedAt};store.saveBestScore(current.provinceCode,bestScore);
         }
     }
-    save();stats();caption();burst(event,code);
+    save();stats();caption();renderHintBox();burst(event,code);
     feedback(entry.officialName+' · '+event.chips+' × '+event.multiplier.toFixed(2)+' = +'+fmt(event.points),'good');
     play(523,659,784,...event.triggered.map((_,i)=>988+i*120));
     if(state.foundCodes.length%interval===0) flash($deck);
@@ -724,6 +843,7 @@ async function loadProvince(province) {
         restoreDeck(state,raw);
         beginReplay(state,raw);
         found=new Set(state.foundCodes);
+        selectedCode=null;
         bestTime=store.loadBestTime(code);bestScore=store.loadBestScore(code);
         store.saveLastProvince(code);
         store.saveLastProvinceInfo(province);
@@ -763,7 +883,7 @@ async function loadProvince(province) {
 
 $('plus').onclick=()=>{if(board&&mapReady)board.magnify(1.35)};
 $('minus').onclick=()=>{if(board&&mapReady)board.magnify(1/1.35)};
-$('center').onclick=()=>{if(board&&mapReady){board.reset();board.focus(null);caption()}};
+$('center').onclick=()=>{if(board&&mapReady){board.reset();board.focus(null);selectedCode=null;renderHintBox();caption()}};
 async function ranking() {
     if(!state||busy||!provinces) return;
     try {

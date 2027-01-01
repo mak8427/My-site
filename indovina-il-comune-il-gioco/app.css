@@ -354,3 +354,102 @@ summary {cursor:pointer}
   .country-tabs .key { font-size:18px; gap:5px }
   .country-tabs .key .flag { display:inline-block; width:15px; height:10px }
 }
+
+/* Progressive Paid Hint Card */
+#hint-box {
+  position:absolute;
+  left:50%;
+  bottom:24px;
+  transform:translateX(-50%);
+  z-index:5;
+  width:min(430px, calc(100% - 96px));
+  padding:8px 10px;
+  background:#17162ef2;
+  border:2px solid var(--gold);
+  border-radius:10px;
+  box-shadow:0 6px 20px #00000088;
+  display:grid;
+  gap:6px;
+}
+#hint-box[hidden] { display:none }
+.hint-head {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+.hint-mask {
+  font:22px/1.05 var(--title);
+  color:var(--gold);
+  letter-spacing:.06em;
+  white-space:pre-wrap;
+  overflow-wrap:anywhere;
+  flex:1;
+  min-width:0;
+}
+.hint-meta {
+  font:11px/1.1 var(--mono);
+  color:var(--dim);
+  white-space:nowrap;
+  flex-shrink:0;
+}
+.hint-close {
+  flex:none;
+  width:24px;
+  height:24px;
+  border:0;
+  border-radius:6px;
+  background:#ffffff14;
+  color:var(--paper);
+  font:16px/1 var(--mono);
+  cursor:pointer;
+}
+.hint-close:hover { background:#ffffff26 }
+.hint-dossier {
+  display:flex;
+  flex-wrap:wrap;
+  gap:4px;
+}
+.hint-dossier span {
+  font:11px/1.2 var(--mono);
+  padding:2px 6px;
+  border-radius:5px;
+  background:#ffffff12;
+  border:1px solid #ffffff22;
+  color:var(--aqua);
+}
+.hint-foot {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  flex-wrap:wrap;
+}
+.hint-buy {
+  height:32px;
+  padding:0 10px 2px;
+  font-size:18px;
+  letter-spacing:.01em;
+}
+.hint-buy:disabled {
+  opacity:.5;
+  cursor:not-allowed;
+}
+.hint-note, .hint-done {
+  font:11px/1.2 var(--mono);
+  color:var(--dim);
+}
+.hint-done { color:var(--aqua) }
+@media(max-width:640px) {
+  #hint-box {
+    left:8px;
+    transform:none;
+    bottom:18px;
+    width:calc(100% - 58px);
+    padding:6px 8px;
+    gap:4px;
+  }
+  .hint-mask { font-size:18px }
+  .hint-meta { display:none }
+  .hint-buy { height:28px; font-size:15px; padding:0 8px 2px }
+  .hint-dossier span { font-size:10px; padding:1px 5px }
+}

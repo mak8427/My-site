@@ -10,7 +10,9 @@ export function createEmptyState() {
         highestMultiplier: 1,
         lastCorrectAt: null,
         lastGuessWasMiss: false,
-        activeModifiers: []
+        activeModifiers: [],
+        hints: {},
+        hintsUsed: 0
     };
 }
 
@@ -39,8 +41,24 @@ export function restoreState(rawState, validCodes) {
             : 1,
         lastCorrectAt: Number.isFinite(rawState.lastCorrectAt) ? rawState.lastCorrectAt : null,
         lastGuessWasMiss: Boolean(rawState.lastGuessWasMiss),
-        activeModifiers: Array.isArray(rawState.activeModifiers) ? rawState.activeModifiers.slice(0, 3) : []
+        activeModifiers: Array.isArray(rawState.activeModifiers) ? rawState.activeModifiers.slice(0, 3) : [],
+        hints: {},
+        hintsUsed: 0
     };
+
+    if (rawState.hints && typeof rawState.hints === 'object') {
+        let total = 0;
+        for (const [code, lvl] of Object.entries(rawState.hints)) {
+            const n = Math.floor(Number(lvl));
+            if (validSet.has(code) && n >= 1 && n <= 4) {
+                state.hints[code] = n;
+                total += n;
+            }
+        }
+        state.hintsUsed = Number.isFinite(rawState.hintsUsed)
+            ? Math.max(total, Math.floor(rawState.hintsUsed))
+            : total;
+    }
 
     return state;
 }
@@ -84,6 +102,18 @@ export function registerMiss(state) {
     state.activeStreak = 0;
     state.lastCorrectAt = null;
     state.lastGuessWasMiss = true;
+    return state;
+}
+
+export function registerHint(state, { code, level, cost }) {
+    state.score = Math.max(0, state.score - Math.max(0, Math.round(cost)));
+    state.hints ??= {};
+    state.hints[code] = level;
+    state.hintsUsed = (state.hintsUsed || 0) + 1;
+    // Buying a hint breaks the active speed combo without triggering Recovery Line.
+    state.activeStreak = 0;
+    state.lastCorrectAt = null;
+    state.lastGuessWasMiss = false;
     return state;
 }
 

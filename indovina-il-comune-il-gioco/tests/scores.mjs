@@ -5,8 +5,9 @@ import {join} from 'node:path';
 import {once} from 'node:events';
 import {leaderboard} from '../server/leaderboard.mjs';
 import {validateNickname, sanitizeNickname, ANIMAL_NAMES} from '../js/name-filter.js';
+import {getHintCost, buildNameMask, buildTerritoryDossier, MAX_HINT_LEVEL} from '../js/hints.js';
 import {beginReplay, replayRun} from '../js/ranked-run.js';
-import {createEmptyState, registerCorrectGuess, registerMiss} from '../js/game-state.js';
+import {createEmptyState, registerCorrectGuess, registerMiss, registerHint} from '../js/game-state.js';
 import {restoreDeck, draws, draw, resolve} from '../js/deck.js';
 import {scoreGuess} from '../js/scoring.js';
 
@@ -62,6 +63,54 @@ try {
         assert.equal(san.ok, true);
         assert.equal(san.replaced, false);
         assert.equal(san.name, okName);
+    }
+
+    // Unit-test quantitative progressive hints (cost curve, anti-OP invariants, masks, dossier & replay)
+    {
+        const {municipalities} = JSON.parse(readFileSync(new URL('../data/provinces/032-trieste/municipalities.json', import.meta.url)));
+        const entries = new Map(municipalities.map(m => [m.istatCode, m]));
+        const sample = municipalities[0];
+        const c1 = getHintCost(sample, 1, 0);
+        const c2 = getHintCost(sample, 2, 1);
+        const c3 = getHintCost(sample, 3, 2);
+        const c4 = getHintCost(sample, 4, 3);
+        assert.ok(c1 < c2 && c2 < c3 && c3 < c4, 'Hint tiers must strictly escalate in cost');
+        // Quantitative anti-OP check: Tier 1+2 cumulative cost exceeds raw baseChips
+        assert.ok(c1 + c2 > sample.baseChips, 'Cumulative Tier 1+2 cost must exceed baseChips');
+        // Masks never reveal 100% of a word (even 2-letter names)
+        assert.equal(buildNameMask('Ro', 1), 'R _');
+        assert.equal(buildNameMask('Ro', 2), 'R _');
+        assert.equal(buildNameMask('Torino', 1), 'T _ _ _ _ _');
+        assert.equal(buildNameMask('Torino', 2), 'T _ _ _ _ o');
+        assert.notEqual(buildNameMask('Torino', 4).replace(/\s+/g, ''), 'Torino');
+        const dossier = buildTerritoryDossier(sample, entries, new Set([municipalities[1].istatCode]), 0);
+        assert.ok(dossier.length >= 3, 'Dossier should provide at least 3 geographic/structural facts');
+
+        // Replay verification with paid hints (including combo reset & exact point deduction)
+        const hState = createEmptyState();
+        restoreDeck(hState);
+        beginReplay(hState);
+        const m0 = municipalities[0], m1 = municipalities[1];
+        const ev0 = scoreGuess({state: hState, entry: m0, lastEntry: null, timestamp: 1});
+        hState.replay.events.push([m0.istatCode, 0, false]);
+        registerCorrectGuess(hState, {code: m0.istatCode, timestamp: 1, ...ev0});
+        // Buy Tier 1 hint on m1 (must succeed since ev0.points >= cost, and resets activeStreak to 0)
+        const hCost = getHintCost(m1, 1, 0);
+        assert.ok(hState.score >= hCost);
+        hState.replay.events.push(['H', m1.istatCode]);
+        registerHint(hState, {code: m1.istatCode, level: 1, cost: hCost});
+        assert.equal(hState.activeStreak, 0, 'Buying a hint must reset active streak');
+        assert.equal(hState.lastGuessWasMiss, false, 'Buying a hint must not trigger Recovery Line');
+        const ev1 = scoreGuess({state: hState, entry: m1, lastEntry: m0, timestamp: 2000});
+        hState.replay.events.push([m1.istatCode, 1999, false]);
+        registerCorrectGuess(hState, {code: m1.istatCode, timestamp: 2000, ...ev1});
+        assert.deepEqual(replayRun(entries, hState.replay), {score: hState.score, found: 2});
+
+        // Tampered hint replay (trying to buy >4 hints on same town) must be rejected
+        const badReplay = structuredClone(hState.replay);
+        badReplay.events.push(['H', municipalities[2].istatCode], ['H', municipalities[2].istatCode],
+            ['H', municipalities[2].istatCode], ['H', municipalities[2].istatCode], ['H', municipalities[2].istatCode]);
+        assert.throws(() => replayRun(entries, badReplay), /Insufficient score|Hint limit/);
     }
 
     const data = {name: 'Èlia_7', ...run('032-trieste', 6)};

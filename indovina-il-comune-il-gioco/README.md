@@ -39,7 +39,7 @@ stop the service, remove the row in the relevant province JSON and restart.
 
 Run `node tests/scores.mjs` here to test with a temporary private store.
 Production uses the systemd unit in server/ with Node 20.20+. Install the
-server module, js/{game-state,scoring,deck,ranked-run,name-filter}.js, the province
+server module, js/{game-state,scoring,deck,ranked-run,name-filter,hints}.js, the province
 manifest and data/provinces/*/municipalities.json under /opt/comune-scores/
 preserving relative paths. Restart the service when changing scoring or data.
 The unit owns /var/lib/comune-scores/ outside the web root. Use one process.

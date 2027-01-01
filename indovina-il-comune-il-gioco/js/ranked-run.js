@@ -1,6 +1,7 @@
-import {createEmptyState, registerCorrectGuess, registerMiss} from './game-state.js';
+import {createEmptyState, registerCorrectGuess, registerMiss, registerHint} from './game-state.js';
 import {scoreGuess, MODIFIER_POOL} from './scoring.js';
 import {draw, resolve, draws, interval} from './deck.js';
+import {getHintCost, MAX_HINT_LEVEL} from './hints.js';
 
 // Only record accepted towns, relative times, streak breaks and resolved draws.
 // No typed guesses, names or wall-clock timestamps are needed for verification.
@@ -17,7 +18,7 @@ export function replayRun(entries, replay) {
     const pool = MODIFIER_POOL.map(card => card.id);
     if (!Array.isArray(hand) || hand.length !== 3 || new Set(hand).size !== 3 ||
         !hand.every(id => pool.includes(id)) || !Array.isArray(events) ||
-        events.length > entries.size + 1 + Math.floor(entries.size / interval)) throw Error('Invalid run');
+        events.length > entries.size * (MAX_HINT_LEVEL + 1) + 1 + Math.floor(entries.size / interval)) throw Error('Invalid run');
 
     const state = createEmptyState();
     state.activeModifiers = [...hand];
@@ -25,6 +26,17 @@ export function replayRun(entries, replay) {
     let previous = 0;
     for (const action of events) {
         if (!Array.isArray(action) || state.foundCodes.length === entries.size) throw Error('Invalid event');
+        if (action.length === 2 && action[0] === 'H') {
+            const code = action[1];
+            const entry = entries.get(code);
+            if (!entry || state.foundCodes.includes(code)) throw Error('Invalid hint');
+            const nextLevel = (state.hints[code] || 0) + 1;
+            if (nextLevel > MAX_HINT_LEVEL) throw Error('Hint limit exceeded');
+            const cost = getHintCost(entry, nextLevel, state.hintsUsed);
+            if (state.score < cost) throw Error('Insufficient score for hint');
+            registerHint(state, {code, level: nextLevel, cost});
+            continue;
+        }
         if (action.length === 2) {
             const [slot, card] = action;
             if (![-1, 0, 1, 2].includes(slot) || !draws(state)) throw Error('Invalid draw');
